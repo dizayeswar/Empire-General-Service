@@ -27,13 +27,13 @@ function extractMap(src) {
 function extractProjectTasks(src) {
   const mapSrc = extractMap(src);
   const out = {};
-  for (const p of ['ec', 'es', 'wd', 'ww', 'ww2', 'ra']) {
+  for (const p of ['ec', 'es', 'wd', 'ww', 'ww2', 'ra', 'e3']) {
     const needle = p + ':';
     const i = mapSrc.indexOf(needle);
     if (i < 0) { out[p] = null; continue; }
     let block = mapSrc.slice(i, i + 5000);
     // Cut at the next project key (supports mobile + portal indentation).
-    const reCut = /\n\s+(ec|es|wd|ww2|ww|ra)\s*:/g;
+    const reCut = /\n\s+(ec|es|wd|ww2|ww|ra|e3)\s*:/g;
     let end = block.length;
     let cm;
     while ((cm = reCut.exec(block))) {

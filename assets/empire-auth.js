@@ -189,7 +189,7 @@ var EMPIRE_SECTION_FOLD_GROUPS = [
     parent: 'cleaning',
     children: [
       'cleaning_dash', 'cleaning_analytics', 'cleaning_monthly',
-      'cleaning_ec', 'cleaning_es', 'cleaning_wd', 'cleaning_ww', 'cleaning_ww2', 'cleaning_ra'
+      'cleaning_ec', 'cleaning_es', 'cleaning_wd', 'cleaning_ww', 'cleaning_ww2', 'cleaning_ra', 'cleaning_e3'
     ]
   },
   { parent: 'civil_department', children: ['civil_jobs', 'civil_field', 'civil_add', 'civil_report', 'civil_analytics'] },
@@ -457,7 +457,7 @@ function empireCanAccessDept(requiredDept) {
   var moduleKeysByDept = {
     cleaning: [
       'cleaning', 'cleaning_dash', 'cleaning_analytics', 'cleaning_monthly',
-      'cleaning_ec', 'cleaning_es', 'cleaning_wd', 'cleaning_ww', 'cleaning_ww2', 'cleaning_ra'
+      'cleaning_ec', 'cleaning_es', 'cleaning_wd', 'cleaning_ww', 'cleaning_ww2', 'cleaning_ra', 'cleaning_e3'
     ],
     'civil department': ['civil_department', 'civil_jobs', 'civil_field', 'civil_add', 'civil_report', 'civil_analytics'],
     'civil issue': [

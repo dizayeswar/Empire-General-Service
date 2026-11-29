@@ -152,6 +152,7 @@ export const MODULE_ACCESS_KEYS = [
   "cleaning_ww",
   "cleaning_ww2",
   "cleaning_ra",
+  "cleaning_e3",
   "civil_department",
   "civil_jobs",
   "civil_field",
@@ -265,6 +266,7 @@ const MODULE_DEPTS: Record<ModuleAccessKey, string[]> = {
   cleaning_ww: ["cleaning"],
   cleaning_ww2: ["cleaning"],
   cleaning_ra: ["cleaning"],
+  cleaning_e3: ["cleaning"],
   civil_department: ["civil department"],
   civil_jobs: ["civil department"],
   civil_field: ["civil department"],
@@ -400,7 +402,7 @@ const SECTION_FOLD_GROUPS: SectionFoldGroup[] = [
     parent: "cleaning",
     children: [
       "cleaning_dash", "cleaning_analytics", "cleaning_monthly",
-      "cleaning_ec", "cleaning_es", "cleaning_wd", "cleaning_ww", "cleaning_ww2", "cleaning_ra",
+      "cleaning_ec", "cleaning_es", "cleaning_wd", "cleaning_ww", "cleaning_ww2", "cleaning_ra", "cleaning_e3",
     ],
   },
   {
@@ -484,6 +486,7 @@ const CLEANING_PROJECT_KEYS: Record<string, ModuleAccessKey> = {
   ww: "cleaning_ww",
   ww2: "cleaning_ww2",
   ra: "cleaning_ra",
+  e3: "cleaning_e3",
 };
 
 export function maxAccessLevel(...levels: AccessLevel[]): AccessLevel {
@@ -540,6 +543,7 @@ export function applyCleaningProjectScopeToAccess(
     a.cleaning_ww,
     a.cleaning_ww2,
     a.cleaning_ra,
+    a.cleaning_e3,
   );
   return a;
 }
@@ -907,7 +911,7 @@ export function normalizeProjectsField(raw: unknown, userDept: unknown): string[
   if (dept === "all") return [];
   let s = String(raw || "").trim().toLowerCase();
   if (!s || s === "all") return [];
-  const valid: Record<string, number> = { ec: 1, es: 1, wd: 1, ww: 1, ww2: 1, ra: 1 };
+  const valid: Record<string, number> = { ec: 1, es: 1, wd: 1, ww: 1, ww2: 1, ra: 1, e3: 1 };
   if (s.indexOf(",") === -1) return valid[s] ? [s] : [];
   const out: string[] = [];
   for (const p of s.split(",")) {

@@ -10,8 +10,12 @@
     wd: 'West Diamond',
     ww: 'West Wing',
     ww2: '(New) West Wing',
-    ra: 'Royal Apartment'
+    ra: 'Royal Apartment',
+    e3: 'E3 Towers (T2, T3, T4, T5)'
   };
+  /* E3 company: one project for the four towers T2–T5, one supervisor. All other projects are E2. */
+  var PROJECT_COMPANY = { e3: 'E3' };
+  function projectCompany(p) { return PROJECT_COMPANY[p] || 'E2'; }
   var TASK_MAP = {
     ec: { groups: [
       { labelKey: 'dailyTasks', daily: true, freq: 'daily', tasks: ['Cleaning area', 'Cleaning road', 'Floor mopping', 'Elevator mopping', 'Cleaning basement', 'Ground mopping', 'Around building cleaning (ride-on scrubber dryer)'] },
@@ -35,6 +39,10 @@
     ]},
     ra: { groups: [
       { labelKey: 'dailyTasks', daily: true, freq: 'daily', tasks: ['Cleaning garden', 'Cleaning area', 'Cleaning road', 'Cleaning trash can', 'Cleaning basement', 'Ground mopping', 'Elevator mopping', 'Floor mopping'] },
+      { labelKey: 'extraTasks', extra: true, daily: false, freq: 'extra', tasks: ['Extra'] }
+    ]},
+    e3: { groups: [
+      { labelKey: 'dailyTasks', daily: true, freq: 'daily', tasks: ['Cleaning basement', 'Cleaning grounds', 'Cleaning road and area', 'Cleaning floors', 'Cleaning elevators', 'Carwash floors', 'Washing around buildings'] },
       { labelKey: 'extraTasks', extra: true, daily: false, freq: 'extra', tasks: ['Extra'] }
     ]}
   };
@@ -138,14 +146,20 @@
 
   function userProjects() {
     var scoped = typeof empireGetProjects === 'function' ? empireGetProjects() : null;
+    var list;
     if (scoped && scoped.length) {
-      return scoped.map(function (p) { return String(p || '').trim().toLowerCase(); }).filter(function (p) { return !!TASK_MAP[p]; });
-    }
-    // Cleaning supervisors must be assigned projects in Users sheet — never show all.
-    if (typeof empireIsCleaningSupervisor === 'function' && empireIsCleaningSupervisor()) {
+      list = scoped.map(function (p) { return String(p || '').trim().toLowerCase(); }).filter(function (p) { return !!TASK_MAP[p]; });
+    } else if (typeof empireIsCleaningSupervisor === 'function' && empireIsCleaningSupervisor()) {
+      // Cleaning supervisors must be assigned projects in Users sheet — never show all.
       return [];
+    } else {
+      list = Object.keys(TASK_MAP);
     }
-    return Object.keys(TASK_MAP);
+    // E2 / E3: show only the chosen company's projects. A supervisor whose projects are all in the
+    // other company (e.g. the E3 supervisor on an E2 login) still sees his own projects.
+    var company = typeof empireGetCompany === 'function' ? empireGetCompany() : 'E2';
+    var inCompany = list.filter(function (p) { return projectCompany(p) === company; });
+    return inCompany.length || !(scoped && scoped.length) ? inCompany : list;
   }
 
   function dailyGroup(p) {

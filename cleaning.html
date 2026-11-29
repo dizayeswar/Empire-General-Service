@@ -30,17 +30,24 @@
     </div>
     <script src="config.js?v=2026-09-15-sec-acc"></script>
     <script src="assets/empire-api.js?v=2026-09-15-sec-acc"></script>
-    <script src="assets/empire-auth.js?v=2026-09-19-user-autofill"></script>
+    <script src="assets/empire-auth.js?v=2026-11-29-e3-cleaning"></script>
     <script src="assets/empire-core.js?v=2026-09-15-sec-acc"></script>
     <script src="assets/empire-hub-stats.js?v=2026-09-15-sec-acc"></script>
     <script>
         const sections = [
-            { icon:'🧹', name:'Cleaning', desc:'Daily reports, task checklists & monthly report.', link:'cleaning-dashboard.html', active:true, accessDept:'cleaning' },
+            { icon:'🧹', name:'Cleaning', desc:'Daily reports, task checklists & monthly report.', link:'cleaning-dashboard.html', active:true, accessDept:'cleaning', companies:['E2','E3'] },
             { icon:'🧱', name:'Civil Issue', desc:'Building issues found during cleaning rounds — log photos & track repairs.', link:'civil-issue.html', active:true, accessDept:'civil issue' },
             { icon:'🏗️', name:'Civil Department', desc:'Jobs, monthly reports & civil issues — all in one place.', link:'civil-department.html', active:true, accessDept:'civil department,civil issue' },
             { icon:'⚡', name:'Electrical Department', desc:'Jobs, field reports, electric minus, monthly reports & electric issues — all in one place.', link:'electrical.html', active:true, accessDept:'electrical department,electric issue' },
             { icon:'🧯', name:'Fire Fighting & Mechanical', desc:'Fire safety systems & mechanical equipment — inspections and maintenance.', link:'fire-issue.html', active:true, accessDept:'fire' }
         ];
+
+        /* E2 / E3: E3 has only the Cleaning section. No list = E2 only. */
+        function sectionInCompany(c) {
+            var list = (c && c.companies) || ['E2'];
+            var cur = typeof empireGetCompany === 'function' ? empireGetCompany() : 'E2';
+            return list.indexOf(cur) !== -1;
+        }
 
         function canSeeSection(accessDept) {
             if (empireIsAdminSession()) return true;
@@ -52,7 +59,7 @@
             grid.innerHTML = '';
             var count = 0;
             sections.forEach(function (c) {
-                if (!canSeeSection(c.accessDept)) return;
+                if (!sectionInCompany(c) || !canSeeSection(c.accessDept)) return;
                 count++;
                 var el = document.createElement('a');
                 el.href = c.link;

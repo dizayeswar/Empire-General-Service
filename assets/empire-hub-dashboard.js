@@ -104,9 +104,11 @@ function hdSetBody(card, html) {
 
 /* ---------- 1. Cleaning: Monthly Completion (same math as cleaning-dashboard.html) ---------- */
 
-var HD_CLEAN_PROJECTS = ['ec', 'es', 'wd', 'ww', 'ww2', 'ra'];
-var HD_CLEAN_NAMES = { ec: 'Empire Complex', es: 'Empire Square', wd: 'West Diamond', ww: 'West Wing', ww2: '(New) West Wing', ra: 'Royal Apartment' };
-var HD_CLEAN_SUPERVISORS = { ec: 'Ibrahim', es: 'Ibrahim', wd: 'Rawa', ww: 'Emad', ww2: 'Muhamad', ra: 'Rawa' };
+var HD_CLEAN_PROJECTS = ['ec', 'es', 'wd', 'ww', 'ww2', 'ra', 'e3'];
+var HD_CLEAN_NAMES = { ec: 'Empire Complex', es: 'Empire Square', wd: 'West Diamond', ww: 'West Wing', ww2: '(New) West Wing', ra: 'Royal Apartment', e3: 'E3 Towers (T2, T3, T4, T5)' };
+var HD_CLEAN_SUPERVISORS = { ec: 'Ibrahim', es: 'Ibrahim', wd: 'Rawa', ww: 'Emad', ww2: 'Muhamad', ra: 'Rawa', e3: 'E3 Supervisor' };
+/* E2 / E3: only e3 belongs to E3. */
+var HD_CLEAN_COMPANY = { e3: 'E3' };
 /* Daily task names per project — keep in step with taskMap in cleaning-dashboard.html. Every project also has 1 Extra per week. */
 var HD_CLEAN_DAILY = {
   ec: ['Cleaning area', 'Cleaning road', 'Floor mopping', 'Elevator mopping', 'Cleaning basement', 'Ground mopping', 'Around building cleaning (ride-on scrubber dryer)'],
@@ -114,7 +116,8 @@ var HD_CLEAN_DAILY = {
   wd: ['Cleaning garden', 'Cleaning area', 'Cleaning road', 'Floor mopping', 'Rooftops cleaning', 'Elevator mopping', 'Cleaning basement', 'Ground cleaning (ride-on scrubber dryer)', 'Around building cleaning (ride-on scrubber dryer)', 'Restaurant floor cleaning (ride-on scrubber dryer)', 'Washing garbage room', 'Cleaning glass'],
   ww: ['Elevator mopping', 'Floor mopping', 'Ground mopping and washing', 'Basement mopping and washing', 'Cleaning trash can', 'Cleaning garden', 'Cleaning area', 'Cleaning road', 'Cleaning basement'],
   ww2: ['Elevator mopping', 'Floor mopping', 'Ground mopping and washing', 'Basement mopping and washing', 'Cleaning trash can', 'Cleaning garden', 'Cleaning area', 'Cleaning road', 'Cleaning basement', 'Ground cleaning (ride-on scrubber dryer)', 'Basement garbage room washing (WW12-WW15)'],
-  ra: ['Cleaning garden', 'Cleaning area', 'Cleaning road', 'Cleaning trash can', 'Cleaning basement', 'Ground mopping', 'Elevator mopping', 'Floor mopping']
+  ra: ['Cleaning garden', 'Cleaning area', 'Cleaning road', 'Cleaning trash can', 'Cleaning basement', 'Ground mopping', 'Elevator mopping', 'Floor mopping'],
+  e3: ['Cleaning basement', 'Cleaning grounds', 'Cleaning road and area', 'Cleaning floors', 'Cleaning elevators', 'Carwash floors', 'Washing around buildings']
 };
 
 function hdCleanPeriod(x) {
@@ -135,8 +138,9 @@ function hdCleanPeriod(x) {
 
 function hdCleanProjects() {
   var scoped = typeof empireGetProjects === 'function' ? empireGetProjects() : null;
-  if (!scoped) return HD_CLEAN_PROJECTS.slice();
-  return HD_CLEAN_PROJECTS.filter(function (p) { return scoped.indexOf(p) !== -1; });
+  var list = scoped ? HD_CLEAN_PROJECTS.filter(function (p) { return scoped.indexOf(p) !== -1; }) : HD_CLEAN_PROJECTS.slice();
+  var company = typeof empireGetCompany === 'function' ? empireGetCompany() : 'E2';
+  return list.filter(function (p) { return (HD_CLEAN_COMPANY[p] || 'E2') === company; });
 }
 
 function hdCleanCompletion(p, mv, photos) {
