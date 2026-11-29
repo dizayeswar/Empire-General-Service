@@ -232,7 +232,13 @@
     'Gates between properties': 'دەروازەکانی نێوان موڵکەکان',
     'Basement garbage room washing (WW12-WW15)': 'شوشتنی ژووری زبڵی ژێرزەمین (WW12-WW15)',
     'Area washing': 'شوشتنی ناوچە',
-    'Washing around building': 'شوشتنی دەوروبەری بینا'
+    'Washing around building': 'شوشتنی دەوروبەری بینا',
+    'Cleaning grounds': 'خاوێنکردنەوەی زەوی',
+    'Cleaning road and area': 'خاوێنکردنەوەی ڕێگا و ناوچە',
+    'Cleaning floors': 'خاوێنکردنەوەی نهۆمەکان',
+    'Cleaning elevators': 'خاوێنکردنەوەی لیفتەکان',
+    'Carwash floors': 'شوشتنی نهۆمی ئۆتۆمبێل',
+    'Washing around buildings': 'شوشتنی دەوروبەری بیناکان'
   };
 
   var FREQ_CKB = {

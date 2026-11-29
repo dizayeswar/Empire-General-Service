@@ -213,7 +213,7 @@
 
   <script src="config.js?v=2026-09-27-gailan-sig"></script>
   <script src="assets/empire-api.js?v=2026-11-09-e2-e3"></script>
-  <script src="assets/empire-auth.js?v=2026-11-09-e2-e3"></script>
+  <script src="assets/empire-auth.js?v=2026-11-29-e3-cleaning"></script>
   <script src="assets/empire-core.js?v=2026-09-27-gailan-sig"></script>
   <script src="assets/empire-sw-update.js?v=2026-09-27-gailan-sig"></script>
   <script src="assets/empire-sig-clean.js?v=2026-11-09-sig-fullsize"></script>
@@ -239,6 +239,7 @@
       { key: 'cleaning_ww', label: 'West Wing', child: true, parent: 'cleaning' },
       { key: 'cleaning_ww2', label: '(New) West Wing', child: true, parent: 'cleaning' },
       { key: 'cleaning_ra', label: 'Royal Apartment', child: true, parent: 'cleaning' },
+      { key: 'cleaning_e3', label: 'E3 Towers (T2–T5)', child: true, parent: 'cleaning' },
       { key: 'civil_department', label: 'Civil Department (desk)', n: 3, group: true },
       { key: 'civil_jobs', label: 'Jobs', child: true, parent: 'civil_department' },
       { key: 'civil_field', label: 'Field Reports', child: true, parent: 'civil_department' },
@@ -607,14 +608,14 @@
     function projectsFromCleaningAccess(access) {
       var map = {
         cleaning_ec: 'ec', cleaning_es: 'es', cleaning_wd: 'wd',
-        cleaning_ww: 'ww', cleaning_ww2: 'ww2', cleaning_ra: 'ra'
+        cleaning_ww: 'ww', cleaning_ww2: 'ww2', cleaning_ra: 'ra', cleaning_e3: 'e3'
       };
       var got = [];
       Object.keys(map).forEach(function (k) {
         if (access[k] && access[k] !== 'none') got.push(map[k]);
       });
       if (!got.length) return document.getElementById('f-projects').value.trim();
-      if (got.length === 6) return '';
+      if (got.length === Object.keys(map).length) return '';
       return got.join(',');
     }
 

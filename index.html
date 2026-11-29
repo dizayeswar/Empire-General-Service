@@ -83,15 +83,15 @@
 
     <script src="config.js?v=2026-09-15-sec-acc"></script>
     <script src="assets/empire-api.js?v=2026-11-09-e2-e3"></script>
-    <script src="assets/empire-auth.js?v=2026-11-09-e2-e3"></script>
+    <script src="assets/empire-auth.js?v=2026-11-29-e3-cleaning"></script>
     <script src="assets/empire-core.js?v=2026-09-15-sec-acc"></script>
     <script src="assets/empire-sw-update.js?v=2026-09-15-sec-acc"></script>
     <script src="assets/empire-hub-stats.js?v=2026-09-15-sec-acc"></script>
-    <script src="assets/empire-hub-dashboard.js?v=2026-11-28-hub-dashboard"></script>
+    <script src="assets/empire-hub-dashboard.js?v=2026-11-29-e3-cleaning"></script>
     <script src="assets/empire-hub-mobile.js?v=2026-11-29-hub-mobile"></script>
     <script>
         const categories = [
-            { icon:'🧹', name:'Cleaning Department', desc:'Daily reports, issues found on rounds & more.', link:'cleaning.html', active:true, accessDept:'cleaning', expandable:true },
+            { icon:'🧹', name:'Cleaning Department', desc:'Daily reports, issues found on rounds & more.', link:'cleaning.html', active:true, accessDept:'cleaning', expandable:true, companies:['E2','E3'] },
             { icon:'🏗️', name:'Civil Department', desc:'Daily maintenance jobs, monthly reports & civil issues — all in one place.', link:'civil-department.html', active:true, accessDept:'civil department,civil issue' },
             { icon:'⛑️', name:'HSE Department', desc:'Safety observations, incidents and the monthly HSE report.', link:'hse-inspection.html', active:true, accessDept:'hse' },
             { icon:'⚡', name:'Electrical Department', desc:'Jobs, field reports, electric minus, monthly reports & electric issues.', link:'electrical.html', active:true, accessDept:'electrical department,electric issue' },
@@ -107,7 +107,7 @@
         ];
 
         const CLEANING_SECTIONS = [
-            { icon:'🧹', name:'Cleaning', desc:'Daily reports, task checklists & monthly report.', link:'cleaning-dashboard.html', accessDept:'cleaning' },
+            { icon:'🧹', name:'Cleaning', desc:'Daily reports, task checklists & monthly report.', link:'cleaning-dashboard.html', accessDept:'cleaning', companies:['E2','E3'] },
             { icon:'🧱', name:'Civil Issue', desc:'Building issues found during cleaning rounds — log photos & track repairs.', link:'civil-issue.html', accessDept:'civil issue' },
             { icon:'🧯', name:'Fire Fighting & Mechanical', desc:'Fire safety systems & mechanical equipment — inspections and maintenance.', link:'fire-issue.html', accessDept:'fire' }
         ];
@@ -296,7 +296,7 @@
         }
 
         function visibleCleaningSections() {
-            return CLEANING_SECTIONS.filter(function (s) { return canSeeCleaningSection(s.accessDept); });
+            return CLEANING_SECTIONS.filter(function (s) { return tileInCompany(s) && canSeeCleaningSection(s.accessDept); });
         }
 
         function setCleaningExpanded(tile, open) {
