@@ -227,12 +227,17 @@
       h += '<p style="margin:0;color:#8a90a0;">No approved leave this month.</p>';
     } else {
       h += '<div style="display:flex;flex-direction:column;gap:6px;">' + inMonth.map(function (x) {
-        return '<div style="display:flex;gap:8px;align-items:center;border:1px solid #efe8ed;border-radius:10px;padding:6px 10px;">' +
-          '<span style="width:10px;height:10px;border-radius:50%;background:' + (isDeduction(x) ? DEDUCT_RED : LEAVE_BLUE) + ';flex:none;"></span>' +
-          '<strong style="flex:1;' + (isDeduction(x) ? 'color:#a23a39;' : '') + '">' + esc(label(x)) + (isDeduction(x) ? ' — deduction' : '') + '</strong>' +
-          '<span style="color:#5b6478;">' + esc(fmt(x.start) + (x.end && x.end !== x.start ? ' – ' + fmt(x.end) : '')) + '</span>' +
-          '<span style="color:#5b6478;white-space:nowrap;">' + esc(x.daysText || (x.days + ' days')) + '</span>' +
-          (x.num ? '<span style="color:#8a90a0;">#' + esc(x.num) + '</span>' : '') + '</div>';
+        // Two lines so it fits a phone: name + #num on top, dates and days below (dates never break mid-date).
+        return '<div style="border:1px solid #efe8ed;border-radius:10px;padding:8px 10px;">' +
+          '<div style="display:flex;gap:8px;align-items:center;">' +
+            '<span style="width:10px;height:10px;border-radius:50%;background:' + (isDeduction(x) ? DEDUCT_RED : LEAVE_BLUE) + ';flex:none;"></span>' +
+            '<strong style="flex:1;min-width:0;' + (isDeduction(x) ? 'color:#a23a39;' : '') + '">' + esc(label(x)) + (isDeduction(x) ? ' — deduction' : '') + '</strong>' +
+            (x.num ? '<span style="color:#8a90a0;flex:none;">#' + esc(x.num) + '</span>' : '') +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:2px 12px;margin:4px 0 0 18px;color:#5b6478;">' +
+            '<span style="white-space:nowrap;">' + esc(fmt(x.start) + (x.end && x.end !== x.start ? ' – ' + fmt(x.end) : '')) + '</span>' +
+            '<span style="white-space:nowrap;">' + esc(x.daysText || (x.days + ' days')) + '</span>' +
+          '</div></div>';
       }).join('') + '</div>';
     }
     h += '<p style="margin:12px 0 0;color:#5b6478;font-size:13px;">Approved leave in ' + state.year + ': <strong style="color:#232a3d;">' +
