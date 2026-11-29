@@ -1,0 +1,421 @@
+/* Empire General Service — hub on phones: app look (header, hero, shortcuts, bottom tab bar).
+ * Only applies at phone width. The desktop hub is unchanged. */
+
+.m-only { display: none; }
+
+@media (max-width: 760px) {
+  :root {
+    --m-brand: #8d015d;
+    --m-brand-2: #b8237f;
+    --m-brand-soft: #fbe9f3;
+    --m-ink: #1f1424;
+    --m-safe-top: env(safe-area-inset-top, 0px);
+    --m-safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  html[data-theme='dark'] { --m-brand-soft: rgba(255, 255, 255, 0.1); }
+
+  .m-only { display: block; }
+
+  /* Phone shell */
+  #adminView.hub-dashboard {
+    background:
+      radial-gradient(120% 60% at 100% 0%, rgba(141, 1, 93, 0.14), transparent 60%),
+      radial-gradient(90% 50% at 0% 0%, rgba(24, 95, 165, 0.10), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+    padding-bottom: calc(96px + var(--m-safe-bottom));
+  }
+  #adminView .hub-toolbar,
+  #adminView > footer { display: none; }
+  #adminView .hub-main { padding: 0 16px 24px; }
+  .login-landing .topbar { padding-top: calc(10px + var(--m-safe-top)); }
+
+  /* Header: avatar + hello + actions */
+  .m-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: calc(14px + var(--m-safe-top)) 16px 14px;
+  }
+  .m-avatar {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 18px;
+    color: #fff;
+    background: linear-gradient(135deg, var(--m-brand) 0%, #185fa5 100%);
+    box-shadow: 0 6px 14px rgba(141, 1, 93, 0.28);
+  }
+  .m-hello { flex: 1; min-width: 0; }
+  .m-hello small { display: block; color: var(--text-soft); font-size: 13px; }
+  .m-hello strong { display: block; font-size: 19px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .m-head-actions { display: flex; align-items: center; gap: 8px; }
+  .m-icon-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 50% !important;
+    border: 1px solid var(--card-border);
+    background: var(--card);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    box-shadow: 0 4px 12px var(--shadow) !important;
+    transform: none !important;
+  }
+  .m-icon-btn svg { width: 20px; height: 20px; }
+  .m-head .company-switch button { padding: 7px 11px; }
+
+  /* Hero card */
+  .m-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 24px;
+    padding: 20px 20px 18px;
+    color: #fff;
+    background: linear-gradient(135deg, #6d0148 0%, var(--m-brand) 45%, var(--m-brand-2) 100%);
+    box-shadow: 0 16px 34px rgba(141, 1, 93, 0.32);
+    margin-bottom: 22px;
+  }
+  .m-hero::before,
+  .m-hero::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    border: 26px solid rgba(255, 255, 255, 0.07);
+  }
+  .m-hero::before { width: 220px; height: 220px; right: -70px; top: -80px; }
+  .m-hero::after { width: 140px; height: 140px; right: 40px; bottom: -90px; }
+  .m-hero > * { position: relative; z-index: 1; }
+  .m-hero-top { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .m-hero-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.95);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .m-hero-mark img { width: 30px; height: auto; }
+  .m-hero-brand { font-weight: 800; font-size: 17px; letter-spacing: 0.01em; }
+  .m-hero-co {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 800;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 50px;
+    padding: 4px 10px;
+  }
+  .m-hero-title { font-size: 22px !important; font-weight: 800; margin: 0 0 4px; color: #fff; }
+  .m-hero-sub { font-size: 13px; opacity: 0.85; margin-bottom: 16px; }
+  .m-hero-btn {
+    width: 100%;
+    background: #fff !important;
+    color: var(--m-brand) !important;
+    border: 0;
+    font-weight: 800;
+    padding: 13px 16px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16) !important;
+    transform: none !important;
+  }
+
+  /* Round shortcuts */
+  .m-section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0 0 12px;
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--text);
+  }
+  .m-section-title button {
+    background: none !important;
+    border: 0;
+    color: var(--m-brand);
+    font-weight: 700;
+    padding: 0;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  html[data-theme='dark'] .m-section-title button { color: #fff; }
+  .m-shortcuts {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    padding: 4px 2px 12px;
+    margin: 0 -16px 14px;
+    padding-left: 16px;
+    padding-right: 16px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .m-shortcuts::-webkit-scrollbar { display: none; }
+  .m-sc {
+    flex: 0 0 auto;
+    width: 68px;
+    text-align: center;
+    text-decoration: none;
+    color: var(--text);
+    scroll-snap-align: start;
+  }
+  .m-sc-ico {
+    width: 60px;
+    height: 60px;
+    margin: 0 auto 6px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    box-shadow: 0 6px 14px var(--shadow);
+  }
+  .m-sc:first-child .m-sc-ico {
+    background: linear-gradient(135deg, var(--m-brand), var(--m-brand-2));
+    border-color: transparent;
+  }
+  .m-sc-name { font-size: 11.5px; font-weight: 600; color: var(--text-soft); line-height: 1.2; }
+
+  /* Dashboard cards in app style */
+  .hub-dash { margin-bottom: 8px; }
+  .hd-head { display: none; }
+  .hd-grid { gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .hd-card {
+    min-width: 0;
+    border-radius: 22px;
+    padding: 16px;
+    border-color: transparent;
+    box-shadow: 0 8px 22px var(--shadow);
+  }
+  .hd-card:hover { transform: none; }
+  .hd-card-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--m-brand-soft);
+    font-size: 19px;
+  }
+  .hd-card-name { font-size: 15.5px; }
+  .hd-card-arrow {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--m-brand-soft);
+    color: var(--m-brand);
+    font-size: 14px;
+  }
+  html[data-theme='dark'] .hd-card-arrow { color: #fff; }
+  .hd-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hd-stat { border-radius: 16px; padding: 12px; }
+  .hd-stat-value { font-size: 22px; }
+  .hd-card-empty { opacity: 1; }
+  .hd-card-empty .hd-card-body { display: none; }
+  .hd-card-empty .hd-card-head::after {
+    content: 'Soon';
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-faint);
+    border: 1px solid var(--card-border);
+    border-radius: 50px;
+    padding: 3px 9px;
+  }
+  .hd-card-empty .hd-card-arrow { display: none; }
+  .hd-clean-grid {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    margin: 0 -16px;
+    padding: 2px 16px 6px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .hd-clean-grid::-webkit-scrollbar { display: none; }
+  .hd-clean-item { flex: 0 0 150px; scroll-snap-align: start; border-radius: 18px; padding: 14px 10px 10px; }
+  .hd-donut { width: 84px; height: 84px; }
+  .hd-donut span { width: 62px; height: 62px; font-size: 15px; }
+
+  /* Tabs: which part of the hub shows */
+  #adminView[data-mtab='home'] .hub-page-head,
+  #adminView[data-mtab='home'] #grid,
+  #adminView[data-mtab='home'] .m-account { display: none; }
+  #adminView[data-mtab='depts'] .m-home,
+  #adminView[data-mtab='depts'] #hubDash,
+  #adminView[data-mtab='depts'] .m-account { display: none; }
+  #adminView[data-mtab='account'] .m-home,
+  #adminView[data-mtab='account'] #hubDash,
+  #adminView[data-mtab='account'] .hub-page-head,
+  #adminView[data-mtab='account'] #grid { display: none; }
+
+  #adminView .hub-page-head { margin: 4px 0 14px; }
+  #adminView .hub-page-head h2 { font-size: 20px !important; }
+  #adminView .grid { gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  #adminView .tile { border-radius: 20px; min-height: 0; padding: 16px; border-color: transparent; box-shadow: 0 8px 22px var(--shadow); }
+
+  /* Account tab */
+  .m-account-card {
+    background: var(--card);
+    border-radius: 22px;
+    padding: 22px 18px;
+    text-align: center;
+    box-shadow: 0 8px 22px var(--shadow);
+    margin-bottom: 14px;
+  }
+  .m-account-card .m-avatar { width: 72px; height: 72px; font-size: 28px; margin: 0 auto 10px; }
+  .m-account-card strong { display: block; font-size: 19px; color: var(--text); }
+  .m-account-card span { color: var(--text-soft); font-size: 13px; }
+  .m-list { background: var(--card); border-radius: 22px; overflow: hidden; box-shadow: 0 8px 22px var(--shadow); }
+  .m-list button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 18px;
+    background: transparent !important;
+    border: 0;
+    border-bottom: 1px solid var(--card-border);
+    border-radius: 0 !important;
+    color: var(--text);
+    font-weight: 600;
+    text-align: left;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  .m-list button:last-child { border-bottom: 0; }
+  .m-list button svg { width: 20px; height: 20px; color: var(--m-brand); }
+  html[data-theme='dark'] .m-list button svg { color: #fff; }
+  .m-list button.m-danger, .m-list button.m-danger svg { color: #c0392b; }
+  .m-list .m-row-end { margin-left: auto; color: var(--text-faint); font-weight: 500; font-size: 13px; }
+
+  /* Bottom tab bar */
+  .m-tabbar {
+    display: flex;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + var(--m-safe-bottom));
+    z-index: 50;
+    background: var(--m-ink);
+    border-radius: 26px;
+    padding: 8px 10px;
+    justify-content: space-around;
+    box-shadow: 0 14px 34px rgba(31, 20, 36, 0.35);
+  }
+  .m-tab {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: transparent !important;
+    border: 0;
+    color: rgba(255, 255, 255, 0.55);
+    font-size: 11px !important;
+    font-weight: 600;
+    padding: 6px 0 4px;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  .m-tab-ico {
+    width: 40px;
+    height: 32px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+  }
+  .m-tab svg { width: 21px; height: 21px; }
+  .m-tab[aria-selected='true'] { color: #fff; }
+  .m-tab[aria-selected='true'] .m-tab-ico {
+    background: linear-gradient(135deg, var(--m-brand), var(--m-brand-2));
+    box-shadow: 0 6px 14px rgba(184, 35, 127, 0.45);
+  }
+
+  /* "Install the app" hint (Safari / Chrome, not yet installed) */
+  .m-install {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--card);
+    border-radius: 18px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    box-shadow: 0 8px 22px var(--shadow);
+    font-size: 13px;
+    color: var(--text-soft);
+  }
+  .m-install img { width: 40px; height: 40px; border-radius: 10px; }
+  .m-install strong { display: block; color: var(--text); font-size: 14px; }
+  .m-install .m-install-go {
+    background: var(--m-brand) !important;
+    color: #fff;
+    border: 0;
+    padding: 8px 14px;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+  .m-install .m-install-x {
+    background: none !important;
+    border: 0;
+    color: var(--text-faint);
+    font-size: 20px !important;
+    padding: 0 4px;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+}
+
+@media (max-width: 760px) {
+  /* Android install banner (empire-pwa.js) sits above the tab bar on the hub. */
+  .hub-dashboard ~ #pwa-install-banner,
+  body:not(.login-landing) #pwa-install-banner { bottom: calc(104px + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (max-width: 760px) {
+  /* Departments tab: compact app rows (icon · name + status · badge/arrow) */
+  #adminView a.tile,
+  #adminView .tile-expand-head {
+    display: grid;
+    grid-template-columns: 46px minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 2px;
+    align-items: center;
+    padding: 14px 16px;
+  }
+  #adminView .tile-expandable { padding: 0; }
+  #adminView .tile-expand-head { min-height: 0; }
+  #adminView .tile-expandable,
+  #adminView .tile-expand-head { box-shadow: none !important; }
+  #adminView .tile-expandable { box-shadow: 0 8px 22px var(--shadow); }
+  #adminView .tile-top { display: contents; }
+  #adminView .tile-icon-wrap { grid-column: 1; grid-row: 1 / span 2; width: 46px; height: 46px; border-radius: 14px; border: 0; }
+  #adminView .tile-top-right { grid-column: 3; grid-row: 1 / span 2; }
+  #adminView .tile h2 { grid-column: 2; grid-row: 1; font-size: 16px !important; margin: 0; }
+  #adminView .tile > p,
+  #adminView .tile-expand-head > p { display: none; }
+  #adminView .tile .tile-footer { grid-column: 2; grid-row: 2; padding: 0; margin: 0; }
+  #adminView .tile .tile-footer .tile-stat { font-size: 12.5px; margin: 0; }
+  #adminView .tile .tile-activity { display: none; }
+  #adminView .tile-children { grid-template-columns: minmax(0, 1fr); padding: 12px 14px 14px; gap: 10px; }
+  #adminView .tile-child { padding: 12px 14px; }
+  #adminView .tile-child .tile-child-desc { display: none; }
+}
