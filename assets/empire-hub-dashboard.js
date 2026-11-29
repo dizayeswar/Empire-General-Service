@@ -106,7 +106,7 @@ function hdSetBody(card, html) {
 
 var HD_CLEAN_PROJECTS = ['ec', 'es', 'wd', 'ww', 'ww2', 'ra', 'e3'];
 var HD_CLEAN_NAMES = { ec: 'Empire Complex', es: 'Empire Square', wd: 'West Diamond', ww: 'West Wing', ww2: '(New) West Wing', ra: 'Royal Apartment', e3: 'E3 Towers (T2, T3, T4, T5)' };
-var HD_CLEAN_SUPERVISORS = { ec: 'Ibrahim', es: 'Ibrahim', wd: 'Rawa', ww: 'Emad', ww2: 'Muhamad', ra: 'Rawa', e3: 'E3 Supervisor' };
+var HD_CLEAN_SUPERVISORS = { ec: 'Ibrahim', es: 'Ibrahim', wd: 'Rawa', ww: 'Emad', ww2: 'Muhamad', ra: 'Rawa', e3: 'Ismael' };
 /* E2 / E3: only e3 belongs to E3. */
 var HD_CLEAN_COMPANY = { e3: 'E3' };
 /* Daily task names per project — keep in step with taskMap in cleaning-dashboard.html. Every project also has 1 Extra per week. */
