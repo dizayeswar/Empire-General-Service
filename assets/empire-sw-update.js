@@ -68,7 +68,23 @@
   if (window.__empireSwRegistering) return;
   window.__empireSwRegistering = true;
 
+  /* First install (e.g. first open from the iPhone home screen): the page is
+     already fresh, so no reload. A reload here broke typing on the login screen. */
+  var hadController = !!navigator.serviceWorker.controller;
+
+  /* Never reload under someone who is typing: wait until they leave the app. */
+  function userIsTyping_() {
+    var el = document.activeElement;
+    if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return true;
+    var fields = document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea');
+    for (var i = 0; i < fields.length; i++) {
+      if (fields[i].value) return true;
+    }
+    return false;
+  }
+
   navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController) { hadController = true; return; }
     if (window.__empireSwReloading) return;
     window.__empireSwReloading = true;
     try {
@@ -78,7 +94,15 @@
     } catch (e) {
       return;
     }
-    location.reload();
+    if (document.visibilityState === 'hidden' || !userIsTyping_()) {
+      location.reload();
+      return;
+    }
+    document.addEventListener('visibilitychange', function onHide() {
+      if (document.visibilityState !== 'hidden') return;
+      document.removeEventListener('visibilitychange', onHide);
+      location.reload();
+    });
   });
 
   navigator.serviceWorker.register('./firebase-messaging-sw.js?v=' + BUILD, {

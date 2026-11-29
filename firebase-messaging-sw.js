@@ -171,18 +171,23 @@ self.addEventListener('install', function (event) {
 });
 
 self.addEventListener('activate', function (event) {
+  var isUpdate = false;
   event.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(
-        keys.filter(function (key) { return key.indexOf('empire-egs-') === 0 && key !== CACHE_NAME; })
-          .map(function (key) { return caches.delete(key); })
-      );
+      var old = keys.filter(function (key) { return key.indexOf('empire-egs-') === 0 && key !== CACHE_NAME; });
+      isUpdate = old.length > 0;
+      return Promise.all(old.map(function (key) { return caches.delete(key); }));
     }).then(function () {
       return self.clients.claim();
     }).then(function () {
+      /* First install (first open from the home screen): pages are already fresh, no reload.
+         Update: refresh pages in the background only; the open page reloads itself
+         (empire-sw-update.js) once nobody is typing. */
+      if (!isUpdate) return [];
       return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     }).then(function (list) {
       return Promise.all(list.map(function (client) {
+        if (client.focused || client.visibilityState === 'visible') return;
         if (client.navigate) return client.navigate(client.url);
       }));
     })
