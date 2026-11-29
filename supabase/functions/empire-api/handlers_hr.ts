@@ -2789,3 +2789,19 @@ export async function handleGetHrReport(auth: AuthOk) {
     employees: people.filter((p) => p.active).length,
   };
 }
+
+/** Hub / department header: the signed-in person's name and job title from the HR Employees list.
+ *  Read only. Not found → found:false, and the site shows the username and role instead. */
+export async function handleGetMyProfile(auth: AuthOk) {
+  const people = await readHrEmployees();
+  const me = findPersonForAccount(people, auth.username);
+  if (!me) return { ok: true, found: false };
+  return {
+    ok: true,
+    found: true,
+    name: me.name,
+    jobTitle: me.job,
+    department: me.department,
+    code: me.code,
+  };
+}

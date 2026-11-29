@@ -66,7 +66,7 @@ function json(obj: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-11-17-hse-department"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-11-29-my-profile"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 
@@ -100,6 +100,13 @@ Deno.serve(async (req) => {
       return json(await users.handleListHrSignatures(sigAuth as AuthOk));
     }
     if (action === "getSummary") return json(await misc.handleGetSummary(body));
+    if (action === "getMyProfile") {
+      let meAuth = await verifyTokenSession(String(body.token || ""));
+      if (!meAuth.ok) return json(meAuth);
+      meAuth = await enrichAuthRole(meAuth as AuthOk);
+      const meCompany = pickCompany(body.company, (meAuth as AuthOk).companies);
+      return json(await runWithCompany(meCompany, () => hr.handleGetMyProfile(meAuth as AuthOk)));
+    }
     if (action === "getSignedUpload") {
       let upAuth = await verifyTokenSession(String(body.token || ""));
       if (!upAuth.ok) return json(upAuth);

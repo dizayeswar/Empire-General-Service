@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="assets/empire-hub.css?v=2026-11-09-e2-e3">
     <link rel="stylesheet" href="assets/empire-hub-dashboard.css?v=2026-11-28-hub-dashboard">
     <link rel="stylesheet" href="assets/empire-hub-mobile.css?v=2026-11-29-hub-mobile">
+    <link rel="stylesheet" href="assets/empire-login.css?v=2026-11-29-login">
 </head>
 <body class="login-landing">
     <div class="topbar">
@@ -23,19 +24,31 @@
       <button class="theme-btn" onclick="toggleTheme()" aria-label="Toggle dark or light mode"><span class="nav-icon theme-icon"></span> <span class="lbl">Theme</span></button>
     </div>
 
-    <div id="loginView" class="wrap wide login-wrap">
-        <header>
-            <h1>Empire General Service</h1>
-            <p>Sign in to open your dashboard</p>
-        </header>
-        <div class="hub-auth hub-auth-landing">
-            <h2>Login</h2>
-            <div class="hub-auth-msg" id="hubLoginMessage"></div>
-            <form class="hub-auth-form" onsubmit="handleHubLogin(event)">
-                <input type="text" id="hubUsername" placeholder="Username" required autocomplete="username">
-                <input type="password" id="hubPassword" placeholder="Password" required autocomplete="current-password">
-                <button type="submit">Sign in</button>
-            </form>
+    <div id="loginView" class="lg-wrap">
+        <div class="lg-card">
+            <div class="lg-hero">
+                <span class="lg-mark"><img src="logo-light.png" alt="Empire"></span>
+                <h1>Empire General Service</h1>
+                <p>Sign in to open your dashboard</p>
+            </div>
+            <div class="lg-body">
+                <h2>Welcome back</h2>
+                <div class="hub-auth-msg" id="hubLoginMessage"></div>
+                <form class="lg-form" onsubmit="handleHubLogin(event)">
+                    <label class="lg-field">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                        <input type="text" id="hubUsername" placeholder="Username" required autocomplete="username" autocapitalize="none" spellcheck="false">
+                    </label>
+                    <label class="lg-field">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                        <input type="password" id="hubPassword" placeholder="Password" required autocomplete="current-password">
+                        <button type="button" class="lg-eye" onclick="lgTogglePassword(this)" aria-label="Show password" aria-pressed="false">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </label>
+                    <button type="submit" class="lg-submit">Sign in</button>
+                </form>
+            </div>
         </div>
         <footer>Prepared by <strong>Swar Dizayee</strong></footer>
     </div>
@@ -113,6 +126,15 @@
                 return;
             }
             showAdminHub();
+        }
+
+        function lgTogglePassword(btn) {
+            var input = document.getElementById('hubPassword');
+            if (!input) return;
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
         }
 
         function handleHubLogin(e) {

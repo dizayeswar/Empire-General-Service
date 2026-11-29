@@ -1,0 +1,190 @@
+/* Empire General Service — shared app header for department pages (phones only). */
+
+.eh-head, .eh-tabbar { display: none; }
+
+@media (max-width: 760px) {
+  body.eh-on {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    background:
+      radial-gradient(120% 50% at 100% 0%, rgba(141, 1, 93, 0.12), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+
+  /* Header: back · department · company, then the person card */
+  .eh-head {
+    display: block;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 2px 12px;
+  }
+  .eh-row { display: flex; align-items: center; gap: 10px; }
+  .eh-back {
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--card, #fff);
+    border: 1px solid var(--card-border, #efe8ed);
+    color: var(--text, #232a3d);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px var(--shadow, rgba(0, 0, 0, 0.08));
+  }
+  .eh-back svg { width: 20px; height: 20px; }
+  .eh-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 18px !important;
+    font-weight: 800;
+    color: var(--text, #232a3d) !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .eh-co {
+    flex: none;
+    background: #8d015d;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    border-radius: 50px;
+    padding: 5px 11px;
+  }
+  .eh-person {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--card, #fff);
+    border-radius: 18px;
+    padding: 11px 14px;
+    box-shadow: 0 8px 22px var(--shadow, rgba(0, 0, 0, 0.08));
+  }
+  .eh-avatar {
+    width: 42px;
+    height: 42px;
+    flex: none;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 800;
+    font-size: 15px;
+    background: linear-gradient(135deg, #8d015d 0%, #185fa5 100%);
+  }
+  .eh-person-text { min-width: 0; display: flex; flex-direction: column; }
+  .eh-person-text strong {
+    font-size: 15px;
+    color: var(--text, #232a3d);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .eh-person-text small { font-size: 12.5px; color: var(--text-soft, #5b6478); }
+
+  /* Keep the page phone-wide: wide tables scroll sideways inside the content, not the whole page */
+  body.eh-on .app-shell { align-items: stretch !important; min-width: 0; }
+  body.eh-on .main-area { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; }
+
+  /* Old sidebar → slim strip of pills */
+  body.eh-on .sidebar {
+    background: transparent !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 0 14px !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  body.eh-on .sidebar-top,
+  body.eh-on .side-title,
+  body.eh-on #whoLabel,
+  body.eh-on .side-toggle,
+  body.eh-on a.back { display: none !important; }
+
+  body.eh-on .side-nav,
+  body.eh-on .side-nav-issue,
+  body.eh-on .side-actions,
+  body.eh-on .sidebar.collapsed .side-nav,
+  body.eh-on .sidebar.collapsed .side-nav-issue,
+  body.eh-on .sidebar.collapsed .side-actions {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    overflow-x: auto;
+    margin: 0 -16px 8px !important;
+    padding: 2px 16px 6px !important;
+    border-top: 0 !important;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  body.eh-on .side-nav::-webkit-scrollbar,
+  body.eh-on .side-nav-issue::-webkit-scrollbar,
+  body.eh-on .side-actions::-webkit-scrollbar { display: none; }
+
+  body.eh-on .side-nav .tab-btn,
+  body.eh-on .side-nav-issue .tab-btn,
+  body.eh-on .side-actions button {
+    flex: none !important;
+    width: auto !important;
+    white-space: nowrap;
+    padding: 9px 14px !important;
+    font-size: 13px !important;
+    box-shadow: none !important;
+    transform: none !important;
+    margin: 0 !important;
+  }
+  body.eh-on .sidebar.collapsed .lbl { display: inline !important; }
+  body.eh-on .side-nav .tab-btn .nav-icon,
+  body.eh-on .side-nav-issue .tab-btn .nav-icon { display: none; }
+  body.eh-on .side-actions { opacity: 0.92; }
+
+  /* Bottom tab bar (same as the hub) */
+  .eh-tabbar {
+    display: flex;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    z-index: 900;
+    background: #1f1424;
+    border-radius: 26px;
+    padding: 8px 10px;
+    justify-content: space-around;
+    box-shadow: 0 14px 34px rgba(31, 20, 36, 0.35);
+  }
+  .eh-tabbar button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    background: transparent !important;
+    border: 0 !important;
+    color: rgba(255, 255, 255, 0.55) !important;
+    font-size: 11px !important;
+    font-weight: 600;
+    padding: 6px 0 4px !important;
+    box-shadow: none !important;
+    transform: none !important;
+    border-radius: 0 !important;
+  }
+  .eh-tab-ico { width: 40px; height: 32px; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
+  .eh-tabbar svg { width: 21px; height: 21px; }
+  .eh-tabbar button[aria-current='page'] { color: #fff !important; }
+  .eh-tabbar button[aria-current='page'] .eh-tab-ico {
+    background: linear-gradient(135deg, #8d015d, #b8237f);
+    box-shadow: 0 6px 14px rgba(184, 35, 127, 0.45);
+  }
+}
+
+@media (max-width: 760px) {
+  /* Admin text-size button and its panel sit above the tab bar */
+  body.eh-on #txtSetBtn { bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
+  body.eh-on #txtSetPanel { bottom: calc(168px + env(safe-area-inset-bottom, 0px)) !important; }
+  /* Android install banner too */
+  body.eh-on #pwa-install-banner { bottom: calc(104px + env(safe-area-inset-bottom, 0px)) !important; }
+}

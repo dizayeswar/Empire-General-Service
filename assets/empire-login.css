@@ -1,0 +1,136 @@
+/* Empire General Service — login screen (app style, phone and computer) */
+
+body.login-landing {
+  background:
+    radial-gradient(110% 55% at 100% 0%, rgba(141, 1, 93, 0.16), transparent 60%),
+    radial-gradient(90% 50% at 0% 100%, rgba(24, 95, 165, 0.12), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+body.login-landing .topbar {
+  justify-content: flex-end;
+  padding-top: calc(16px + env(safe-area-inset-top, 0px));
+}
+body.login-landing .topbar .empire-logo { display: none; }
+
+.lg-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 18px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.lg-wrap[style*='none'] { display: none !important; }
+
+.lg-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--card);
+  border-radius: 28px;
+  box-shadow: 0 18px 44px var(--shadow);
+  overflow: hidden;
+}
+
+.lg-hero {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  color: #fff;
+  padding: 28px 22px 26px;
+  background: linear-gradient(135deg, #6d0148 0%, #8d015d 45%, #b8237f 100%);
+}
+.lg-hero::before,
+.lg-hero::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  border: 26px solid rgba(255, 255, 255, 0.07);
+}
+.lg-hero::before { width: 220px; height: 220px; right: -80px; top: -90px; }
+.lg-hero::after { width: 150px; height: 150px; left: -60px; bottom: -100px; }
+.lg-hero > * { position: relative; z-index: 1; }
+.lg-mark {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 12px;
+  border-radius: 20px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
+}
+.lg-mark img { width: 54px; height: auto; }
+.lg-hero h1 { font-size: 21px !important; font-weight: 800; color: #fff; margin: 0; }
+.lg-hero p { margin-top: 4px; font-size: 13px; opacity: 0.85; color: #fff; }
+
+.lg-body { padding: 22px 22px 24px; }
+.lg-body h2 {
+  font-size: 18px !important;
+  font-weight: 800;
+  color: var(--text);
+  margin: 0 0 14px;
+}
+.lg-body .hub-auth-msg { margin-bottom: 12px; }
+
+.lg-form { display: flex; flex-direction: column; gap: 12px; }
+.lg-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card);
+  border: 1.5px solid var(--card-border);
+  border-radius: 16px;
+  padding: 0 8px 0 14px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.lg-field:focus-within {
+  border-color: #8d015d;
+  box-shadow: 0 0 0 3px rgba(141, 1, 93, 0.14);
+}
+.lg-field > svg { width: 19px; height: 19px; color: #8d015d; flex: none; }
+html[data-theme='dark'] .lg-field > svg { color: #fff; }
+.lg-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  padding: 14px 0;
+  font-size: 15px;
+}
+.lg-eye {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent !important;
+  color: var(--text-faint);
+  box-shadow: none !important;
+  transform: none !important;
+  cursor: pointer;
+}
+.lg-eye svg { width: 19px; height: 19px; }
+.lg-eye[aria-pressed='true'] { color: #8d015d; }
+
+.lg-submit {
+  margin-top: 6px;
+  padding: 15px;
+  border: 0;
+  background: #1f1424 !important;
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px !important;
+  cursor: pointer;
+  box-shadow: 0 10px 22px rgba(31, 20, 36, 0.28) !important;
+}
+.lg-submit:disabled { opacity: 0.6; cursor: default; }
+html[data-theme='dark'] .lg-submit { background: #fff !important; color: #8d015d; }
+
+.lg-wrap footer { margin-top: 18px; }
