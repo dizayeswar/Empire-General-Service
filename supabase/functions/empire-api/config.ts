@@ -228,6 +228,7 @@ export const DEPT_BY_ACTION: Record<string, string> = {
   listHrLineManagers: "hr",
   listHrEmployees: "hr",
   listHrTeam: "hr",
+  getHrFingerprint: "hr",
   saveHrEmployee: "hr",
   getHrEmployeeSignature: "hr",
   removeHrEmployee: "hr",

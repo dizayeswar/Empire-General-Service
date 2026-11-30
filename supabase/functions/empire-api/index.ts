@@ -47,6 +47,7 @@ const HR_ACTIONS: Record<string, (b: Record<string, unknown>, a: AuthOk) => Prom
   listHrLineManagers: (_b, a) => hr.handleListHrLineManagers(a),
   listHrEmployees: (_b, a) => hr.handleListHrEmployees(a),
   listHrTeam: (_b, a) => hr.handleListHrTeam(a),
+  getHrFingerprint: (b, a) => hr.handleGetHrFingerprint(b, a),
   saveHrEmployee: (b, a) => hr.handleSaveHrEmployee(b, a),
   getHrEmployeeSignature: (b, a) => hr.handleGetHrEmployeeSignature(b, a),
   removeHrEmployee: (b, a) => hr.handleRemoveHrEmployee(b, a),
@@ -70,7 +71,7 @@ function json(obj: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-11-30-private-files"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-11-30-fingerprint"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 
