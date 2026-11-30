@@ -36,6 +36,7 @@ const CORS = {
 const HR_ACTIONS: Record<string, (b: Record<string, unknown>, a: AuthOk) => Promise<unknown>> = {
   getHrLeaveRequests: (_b, a) => hr.handleGetHrLeaveRequests(a),
   getHrLeaveRequest: (b, a) => hr.handleGetHrLeaveRequest(b, a),
+  getHrVacScanUrls: (_b, a) => hr.handleGetHrVacScanUrls(a),
   addHrLeaveRequest: (b, a) => hr.handleAddHrLeaveRequest(b, a),
   updateHrLeaveRequest: (b, a) => hr.handleUpdateHrLeaveRequest(b, a),
   deleteHrLeaveRequest: (b, a) => hr.handleDeleteHrLeaveRequest(b, a),
@@ -67,7 +68,7 @@ function json(obj: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-11-30-e3-maintenance"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-11-30-private-files"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 

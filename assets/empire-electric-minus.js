@@ -10,6 +10,8 @@
       .replace(/"/g, '&quot;');
   }
 
+  /* 2026-11-30: the imported Electric minus.xlsx rows (customer phones) moved into the database.
+   * They now load after login with the rest (getElectricalMinus). The public data file is gone. */
   function seedRows() {
     var raw = Array.isArray(window.EMPIRE_ELECTRIC_MINUS) ? window.EMPIRE_ELECTRIC_MINUS : [];
     return raw.map(function (r) {
@@ -230,7 +232,7 @@
               agent: r.agent || '',
               phone: r.phone || '',
               notes: r.notes || '',
-              extra: true
+              extra: String(r.id || '').indexOf('em-') === 0
             };
           });
           fillFilters();

@@ -404,7 +404,7 @@ function hrBatchScanPage_(row) {
   var img = document.createElement('img');
   img.className = 'hr-batch-scan-img';
   img.alt = row.empName || 'Scanned leave form';
-  img.src = scan.url;
+  img.src = hrScanSrc_(scan.url);
   stage.appendChild(img);
   hrMountDirSig_(stage, scan, row);
   page.appendChild(stage);
@@ -468,6 +468,29 @@ function hrPrintCompletedByIds_(ids, emptyMsg) {
 
 function hrPdfPageUrl_(n) {
   return 'assets/hr-vacation-pages/page-' + (n < 10 ? '0' : '') + n + '.jpg?v=2026-09-06-28';
+}
+
+/* 2026-11-30: the 28 scans are no longer public files. The address above stays as the paper's saved
+ * name (rows keep it); the picture itself comes from a private link the server gives after login. */
+var _hrVacSigned = {};
+var _hrVacSignedAt = 0;
+
+function hrLoadVacScanUrls_() {
+  if (_hrVacSignedAt && Date.now() - _hrVacSignedAt < 6 * 3600 * 1000) return Promise.resolve();
+  if (typeof fetchJSONRetry !== 'function') return Promise.resolve();
+  return fetchJSONRetry({ action: 'getHrVacScanUrls', token: hrToken_() }, 1, 30000).then(function (d) {
+    if (d && d.ok !== false && d.urls) {
+      _hrVacSigned = d.urls;
+      _hrVacSignedAt = Date.now();
+    }
+  }).catch(function () { /* scans show empty until the next refresh */ });
+}
+
+function hrScanSrc_(url) {
+  var s = String(url || '');
+  var m = s.match(/hr-vacation-pages\/page-(\d+)/i);
+  if (!m) return s;
+  return _hrVacSigned[String(parseInt(m[1], 10))] || '';
 }
 
 function hrVac2Id_(n) {
@@ -646,7 +669,7 @@ function hrPrintPdfPages_(nums) {
         var page = document.createElement('div');
         page.className = 'hr-print-page';
         var img = document.createElement('img');
-        img.src = hrPdfPageUrl_(n);
+        img.src = hrScanSrc_(hrPdfPageUrl_(n));
         img.alt = 'Leave Request';
         img.style.cssText = 'display:block;width:210mm;height:297mm;object-fit:fill;';
         page.appendChild(img);
@@ -708,7 +731,7 @@ function hrPdfPageCard_(row) {
   paper.className = 'hr-pdf-a4';
   var img = document.createElement('img');
   var scan = row && row.entitlements && row.entitlements.__scan;
-  img.src = (scan && scan.url) || hrPdfPageUrl_(n);
+  img.src = hrScanSrc_((scan && scan.url) || hrPdfPageUrl_(n));
   img.alt = 'Leave Request paper ' + n;
   paper.appendChild(img);
   if (scan && scan.directorSig) {
@@ -4887,7 +4910,7 @@ function hrLoad_(force, spin) {
       _hrRows = (Array.isArray(d.rows) ? d.rows : (Array.isArray(d) ? d : [])).map(function (r) {
         return hrRepairRowScan_(r);
       });
-      return hrSeedVac2IfNeeded_().then(function () {
+      return Promise.all([hrSeedVac2IfNeeded_(), hrLoadVacScanUrls_()]).then(function () {
         if (hrIsHrStaff_() && !hrIsSignerOnly_()) hrLoadLineManagers_();
         if (hrCanSeeTab_('employees') || hrCanSeeTab_('form')) {
           hrEnsureEmployees_().then(function () {
@@ -4995,7 +5018,9 @@ function hrRenderScan_() {
     return;
   }
   wrap.style.display = '';
-  if (img.src !== _hrScan.url) img.src = _hrScan.url;
+  var hrSrc = hrScanSrc_(_hrScan.url);
+  if (!hrSrc) img.removeAttribute('src');
+  else if (img.src !== hrSrc) img.src = hrSrc;
   if (!img.getAttribute('data-hr-sig-load')) {
     img.setAttribute('data-hr-sig-load', '1');
     img.addEventListener('load', function () { hrApplyScanSigBox_(); });

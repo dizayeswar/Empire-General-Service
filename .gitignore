@@ -18,3 +18,15 @@ _hr_f06_docx/
 # Filled employee leave PDF source — keep on this PC only
 assets/hr-vacations.pdf
 _extract-vacation-jpegs.js
+
+# Cleaning photo reuse report (staff names + photos) — keep on this PC only
+photo-reuse/
+
+# SQL that carries personal data (fingerprints, phones, joining dates) — run in Supabase, keep on this PC only
+private-sql/
+# Fingerprint / attendance imports (employee names + punch times) — keep on this PC only
+supabase/migrations/*fingerprint*
+*F.P*.xlsx
+
+# Copies of files removed from the public website on 2026-11-30 — keep on this PC only
+private-files/

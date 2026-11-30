@@ -144,7 +144,9 @@ foreach ($s in $wb.SelectNodes('//m:sheets/m:sheet', $ns)) {
 }
 $zip.Dispose()
 
-$json = $all | ConvertTo-Json -Depth 4 -Compress:$false
+# The website file is public: keep only project + apartment (the page only counts apartments).
+# Phones and statuses live in the database (application_checks), never in this file.
+$json = $all | Select-Object project, propertyId | ConvertTo-Json -Depth 4 -Compress:$false
 $dir = Split-Path $OutPath -Parent
 if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
 [System.IO.File]::WriteAllText($OutPath, $json, [System.Text.UTF8Encoding]::new($false))

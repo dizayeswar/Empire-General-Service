@@ -50,7 +50,7 @@ var APP_STATUS_OPTIONS = [
   'TRY TO REACH',
   'HE DOESN\'T WANT THE APP'
 ];
-var APP_SEED_URL = 'assets/application-seed.json?v=2026-07-22-application-v5';
+var APP_SEED_URL = 'assets/application-seed.json?v=2026-11-30-no-phones';
 var _appRows = [];
 var _appSaving = {};
 var _appSaveQueue = {};

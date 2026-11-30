@@ -1,4 +1,5 @@
-/* Import Electric minus.xlsx into assets/empire-electric-minus-data.js */
+/* Import Electric minus.xlsx into private-files/empire-electric-minus-data.js (customer phones: never public).
+ * Since 2026-11-30 the rows live in the electrical_minus table; load new ones with SQL, not a website file. */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -146,7 +147,7 @@ for (let r = 5; r <= maxRow; r++) {
   records.push({ no, unit, date, time, agent, phone, notes });
 }
 
-const dataJsPath = path.join(__dirname, '..', 'assets', 'empire-electric-minus-data.js');
+const dataJsPath = path.join(__dirname, '..', 'private-files', 'empire-electric-minus-data.js');
 const dataJs =
   '/* Electric Minus log imported from Electric minus.xlsx — standalone electrical section. */\n' +
   'window.EMPIRE_ELECTRIC_MINUS=' + JSON.stringify(records) + ';\n';
