@@ -2442,6 +2442,103 @@ export async function handleListHrTeam(auth: AuthOk) {
   };
 }
 
+
+/* ---------- Fingerprint (attendance) — 2026-11-30 ----------
+ * HR staff: everyone in the company for the month, plus IDs that are not on the Employees list.
+ * Line manager: own row and the people assigned to them. Employee: own row only. Read only. */
+
+async function hrFingerprintMonths(): Promise<string[]> {
+  const months: string[] = [];
+  let below = "";
+  for (let i = 0; i < 60; i++) {
+    let q = sb().from("hr_fingerprint").select("month").eq("company", currentCompany());
+    if (below) q = q.lt("month", below);
+    const { data, error } = await q.order("month", { ascending: false }).limit(1);
+    if (error) throw error;
+    const m = data && data[0] ? String(data[0].month || "") : "";
+    if (!m) break;
+    months.push(m);
+    below = m;
+  }
+  return months;
+}
+
+export async function handleGetHrFingerprint(body: Record<string, unknown>, auth: AuthOk) {
+  const staff = isHrStaff(auth);
+  if (!staff && !isHrLine(auth) && !isHrEmp(auth)) {
+    return { ok: false, success: false, error: "not_allowed", message: "Not allowed." };
+  }
+  const people = await readHrEmployees();
+  let scope: HrPerson[] = [];
+  let message = "";
+  if (staff) {
+    scope = people.filter((p) => p.active);
+  } else {
+    const me = findPersonForAccount(people, auth.username);
+    if (!me) {
+      message = "Your login is not on the Employees list, so your fingerprint cannot be shown.";
+    } else {
+      scope = [me];
+      if (isHrLine(auth)) {
+        scope = scope.concat(people
+          .filter((p) => p.active && p.route === "line" && p.managerCode === me.code && p.code !== me.code)
+          .sort((a, b) => a.name.localeCompare(b.name)));
+      }
+    }
+  }
+  const months = await hrFingerprintMonths();
+  const want = String(body.month || "").trim();
+  const month = months.indexOf(want) !== -1 ? want : (months[0] || "");
+  const codes = scope.map((p) => p.code);
+  type FpRow = { emp_code: string; first_name: string; department: string; work_date: string; weekday: string; first_punch: string | null; last_punch: string | null; total_minutes: number };
+  let rows: FpRow[] = [];
+  if (month && (staff || codes.length)) {
+    rows = await selectAllRows<FpRow>("hr_fingerprint", {
+      columns: "emp_code, first_name, department, work_date, weekday, first_punch, last_punch, total_minutes",
+      filter: (q) => {
+        let f = q.eq("company", currentCompany()).eq("month", month);
+        if (!staff) f = f.in("emp_code", codes);
+        return f.order("emp_code").order("work_date");
+      },
+    });
+  }
+  const known: Record<string, HrPerson> = {};
+  people.forEach((p) => { known[p.code] = p; });
+  const hhmm = (t: string | null) => (t ? String(t).slice(0, 5) : "");
+  const byCode: Record<string, { code: string; name: string; job: string; department: string; section: string; onList: boolean; mine: boolean; days: [string, string, string, string, number][] }> = {};
+  const myCode = staff ? "" : (scope[0] ? scope[0].code : "");
+  const add = (code: string, fpName: string, fpDept: string) => {
+    if (byCode[code]) return byCode[code];
+    const p = known[code];
+    byCode[code] = {
+      code,
+      name: p ? p.name : fpName,
+      job: p ? p.job : "",
+      department: p ? p.department : fpDept,
+      section: p ? p.section : "",
+      onList: !!(p && p.active),
+      mine: code === myCode,
+      days: [],
+    };
+    return byCode[code];
+  };
+  if (!staff) scope.forEach((p) => add(p.code, p.name, p.department));
+  for (const r of rows) {
+    add(r.emp_code, r.first_name, r.department).days.push([
+      String(r.work_date).slice(0, 10), r.weekday || "", hhmm(r.first_punch), hhmm(r.last_punch), Number(r.total_minutes) || 0,
+    ]);
+  }
+  const order = staff ? Object.keys(byCode).sort() : scope.map((p) => p.code);
+  return {
+    ok: true,
+    success: true,
+    month,
+    months,
+    view: staff ? "hr" : (isHrLine(auth) ? "line" : "emp"),
+    message,
+    people: order.map((c) => byCode[c]).filter(Boolean),
+  };
+}
 export async function handleListHrEmployees(auth: AuthOk) {
   await healUnconfirmedLeaveDays();
   if (!canReadHrEmployees(auth)) {

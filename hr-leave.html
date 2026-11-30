@@ -98,6 +98,10 @@
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
           <span class="lbl" data-hr-i18n="navTeam">My employees</span>
         </button>
+        <button class="tab-btn" id="tabBtnFingerprint" onclick="hrSwitchTab_(event,'fingerprint')" style="display:none;">
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg></span>
+          <span class="lbl">Fingerprint</span>
+        </button>
         <button class="tab-btn" id="tabBtnEmployees" onclick="hrSwitchTab_(event,'employees')">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
           <span class="lbl">Employees</span>
@@ -249,6 +253,21 @@
           </div>
           <p class="hr-summary" id="hrTeamSummary"></p>
           <div id="hrTeamHost"><p>Loading…</p></div>
+        </div>
+      </div>
+      <div id="fingerprint" class="tab-content">
+        <div class="form-section">
+          <h2>Fingerprint</h2>
+          <p class="hr-tab-help">First and last fingerprint punch for each day, and the hours between them. Tap a person to see every day. <strong>One punch only</strong> means the machine has just one punch that day.</p>
+          <div class="form-row filter-toolbar">
+            <div class="form-group"><label>Month</label><select id="hrFpMonth" onchange="hrFpChangeMonth_()"></select></div>
+            <div class="form-group filter-grow"><label>Search</label><input type="search" id="hrFpSearch" oninput="hrRenderFingerprint_()" placeholder="Name, code, department…" autocomplete="off"></div>
+            <div class="form-group" id="hrFpDeptWrap" style="display:none;"><label>Department</label><select id="hrFpDept" onchange="hrRenderFingerprint_()"><option value="">All departments</option></select></div>
+            <div class="form-group" id="hrFpShowWrap" style="display:none;"><label>Show</label><select id="hrFpShow" onchange="hrRenderFingerprint_()"><option value="list">On Employees list</option><option value="aside">IDs not in HR</option><option value="all">All IDs</option></select></div>
+            <div class="form-group" style="align-self:end;"><button type="button" class="hr-btn-confirm" onclick="hrFpRefresh_()">Reload</button></div>
+          </div>
+          <p class="hr-summary" id="hrFpSummary"></p>
+          <div id="hrFpHost"><p>Loading…</p></div>
         </div>
       </div>
       <div id="settings" class="tab-content">
@@ -772,7 +791,8 @@
 <script src="assets/empire-hr-field-i18n.js?v=2026-10-18-hr-webpush"></script>
 <script src="assets/empire-hr-report.js?v=2026-11-09-trash"></script>
 <script src="assets/empire-sig-clean.js?v=2026-11-09-sig-fullsize"></script>
-<script src="assets/empire-hr-leave.js?v=2026-11-30-private-scans"></script>
+<script src="assets/empire-hr-fingerprint.js?v=2026-11-30-fingerprint"></script>
+<script src="assets/empire-hr-leave.js?v=2026-11-30-fingerprint"></script>
 <script src="assets/empire-hr-tour.js?v=2026-10-18-phone-name"></script>
 </body>
 </html>

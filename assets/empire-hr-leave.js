@@ -2461,6 +2461,7 @@ function hrCanSeeTab_(tab) {
   if (tab === 'done' || tab === 'archive') return hrIsHrStaff_();
   if (tab === 'employees') return hrIsHrStaff_() && !hrIsSignerOnly_();
   if (tab === 'team') return hrIsLine_() && !hrIsHrStaff_();
+  if (tab === 'fingerprint') return hrIsHrStaff_() || hrIsLine_() || hrIsEmployee_();
   if (tab === 'report') return typeof hrIsAdmin_ === 'function' && hrIsAdmin_();
   return false;
 }
@@ -2498,6 +2499,7 @@ function hrApplyNavAccess_() {
   show('tabBtnForm', (hrIsHrStaff_() || hrIsHrViewer_()) && leaveAny);
   show('tabBtnEmployees', hrCanSeeTab_('employees'));
   show('tabBtnTeam', hrCanSeeTab_('team'));
+  show('tabBtnFingerprint', hrCanSeeTab_('fingerprint'));
   show('tabBtnReport', hrCanSeeTab_('report'));
   var archiveNav = document.getElementById('hrArchiveNav');
   if (archiveNav) archiveNav.style.display = hrCanSeeTab_('archive') ? '' : 'none';
@@ -3774,6 +3776,7 @@ function hrTabBtnId_(tab) {
   if (tab === 'employees') return 'tabBtnEmployees';
   if (tab === 'team') return 'tabBtnTeam';
   if (tab === 'report') return 'tabBtnReport';
+  if (tab === 'fingerprint') return 'tabBtnFingerprint';
   if (tab === 'archive') return 'tabBtnArchive-' + (_hrArchiveSection || 'annual');
   if (tab === 'settings') return 'hrSettingsBtn';
   return 'tabBtnList';
@@ -3923,6 +3926,7 @@ function hrSwitchTab_(ev, tab) {
   if (tab === 'employees') hrRenderEmployees_();
   if (tab === 'team') hrRenderTeam_();
   if (tab === 'report') hrReportLoad_(false);
+  if (tab === 'fingerprint' && typeof hrRenderFingerprint_ === 'function') hrRenderFingerprint_();
 }
 
 function hrSyncSavedFilters_() {
