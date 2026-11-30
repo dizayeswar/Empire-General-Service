@@ -21,3 +21,7 @@ _extract-vacation-jpegs.js
 
 # Cleaning photo reuse report (staff names + photos) — keep on this PC only
 photo-reuse/
+
+# Fingerprint / attendance imports (employee names + punch times) — keep on this PC only
+supabase/migrations/*fingerprint*
+*F.P*.xlsx
