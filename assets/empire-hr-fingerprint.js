@@ -327,7 +327,7 @@ function hrRenderFingerprint_() {
   if (_hrFp.day) {
     var r = byDate[_hrFp.day];
     var k = hrFpKind_(r);
-    h += '<div style="border:1px solid #efe8ed;border-radius:10px;padding:10px 12px;margin-top:12px;">' +
+    h += '<div style="border:1px solid #ead7e3;background:#f3e8ef;border-radius:14px;padding:10px 12px;margin-top:12px;">' +
       '<strong>' + hrFpEsc_(hrFpNiceDate_(_hrFp.day)) + '</strong>';
     var lvd = leaveMap[_hrFp.day];
     if (lvd) {
