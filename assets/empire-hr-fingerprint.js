@@ -15,6 +15,12 @@ var _hrFp = { loaded: false, loading: false, month: '', months: [], people: [], 
     '.hr-fp-row .hr-fp-arrow{display:inline-block;width:1em;transition:transform .15s}' +
     '.hr-fp-row.open .hr-fp-arrow{transform:rotate(90deg)}' +
     '.hr-fp-days{margin:6px 0 14px}' +
+    '@media screen and (max-width:840px){' +
+    '.hr-list-table tr.hr-fp-detail{border:0;padding:0;background:none;margin-top:-4px}' +
+    '.hr-list-table tr.hr-fp-detail>td{display:block;padding:0}' +
+    '.hr-list-table tr.hr-fp-detail>td::before{display:none}' +
+    '.hr-fp-days .hr-list-table tr{margin-bottom:8px}' +
+    '}' +
     '.hr-fp-one{color:#b45309;font-weight:600}' +
     '.hr-fp-off{opacity:.75}' +
     '.hr-fp-tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:#fde68a;color:#78350f;margin-left:6px;vertical-align:middle}' +
