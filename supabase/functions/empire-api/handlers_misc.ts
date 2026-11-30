@@ -1032,8 +1032,10 @@ export async function handleGetSummary(body: Record<string, unknown>) {
   if (!sess.ok) return sess;
   const summary: Record<string, unknown> = {};
   const allow = (section: string) => summaryAllowedForToken(sess.dept, section, sess.role);
+  // Each section only reads; run them at the same time instead of one after another.
+  const tasks: Promise<void>[] = [];
 
-  if (allow("cleaning")) {
+  if (allow("cleaning")) tasks.push((async () => {
     const allowed = projectsForUser(await getUser(sess.username));
     let n = 0;
     let last = "";
@@ -1052,31 +1054,31 @@ export async function handleGetSummary(body: Record<string, unknown>) {
       }
     }
     summary.cleaning = { open: n, level: n ? "ok" : "muted", label: n + " reports", lastActivity: last };
-  }
-  if (allow("civil issue")) {
+  })());
+  if (allow("civil issue")) tasks.push((async () => {
     const s = await issueStats("civil_issues");
     summary.civilIssue = { open: s.open, level: s.open ? "warn" : "muted", label: s.open + " open", lastActivity: s.lastActivity };
-  }
-  if (allow("electric issue")) {
+  })());
+  if (allow("electric issue")) tasks.push((async () => {
     const s = await issueStats("electric_issues");
     summary.electricIssue = { open: s.open, level: s.open ? "warn" : "muted", label: s.open + " open", lastActivity: s.lastActivity };
-  }
-  if (allow("fire")) {
+  })());
+  if (allow("fire")) tasks.push((async () => {
     const s = await issueStats("fire_issues");
     summary.fire = { open: s.open, level: s.open ? "warn" : "muted", label: s.open + " open", lastActivity: s.lastActivity };
-  }
-  if (allow("hse")) {
+  })());
+  if (allow("hse")) tasks.push((async () => {
     const s = await hseHubStats();
     summary.hse = { open: s.open, level: s.open ? "warn" : "muted", label: s.open + " open", lastActivity: s.lastActivity };
-  }
-  if (allow("asaas")) {
+  })());
+  if (allow("asaas")) tasks.push((async () => {
     const { count } = await sb().from("asaas_items").select("*", { count: "exact", head: true }).neq("status", "returned");
     const { data } = await sb().from("asaas_items").select("created_at").order("created_at", { ascending: false }).limit(1);
     const last = data && data[0] && data[0].created_at ? String(data[0].created_at) : "";
     const inWarehouse = count || 0;
     summary.asaas = { open: inWarehouse, level: inWarehouse ? "warn" : "muted", label: inWarehouse + " in warehouse", lastActivity: last };
-  }
-  if (allow("application")) {
+  })());
+  if (allow("application")) tasks.push((async () => {
     const { count } = await sb().from("application_checks").select("*", { count: "exact", head: true });
     const { count: openIssues } = await sb().from("application_issues").select("*", { count: "exact", head: true }).eq("status", "open");
     const open = openIssues || 0;
@@ -1086,8 +1088,8 @@ export async function handleGetSummary(body: Record<string, unknown>) {
       label: open ? open + " open issues" : (count || 0) + " properties",
       lastActivity: "",
     };
-  }
-  if (allow("ups")) {
+  })());
+  if (allow("ups")) tasks.push((async () => {
     const rows = await selectAllRows<{ ups_status?: string; battery_status?: string; updated_at?: string }>("ups_checks", {
       columns: "ups_status,battery_status,updated_at",
     });
@@ -1106,8 +1108,8 @@ export async function handleGetSummary(body: Record<string, unknown>) {
       label: faulty ? faulty + " faulty" : rows.length + " UPS units",
       lastActivity: last,
     };
-  }
-  if (allow("hr")) {
+  })());
+  if (allow("hr")) tasks.push((async () => {
     const { pickCompany } = await import("./company.ts");
     const company = pickCompany(body.company, sess.companies);
     const rows = await selectAllRows<{ status?: string; updated_at?: string; created_at?: string }>("hr_leave_requests", {
@@ -1128,8 +1130,8 @@ export async function handleGetSummary(body: Record<string, unknown>) {
       label: pending ? pending + " pending" : rows.length + " leave requests",
       lastActivity: last,
     };
-  }
-  if (allow("charging")) {
+  })());
+  if (allow("charging")) tasks.push((async () => {
     try {
       const rows = await selectAllRows<{
         status?: string;
@@ -1157,8 +1159,15 @@ export async function handleGetSummary(body: Record<string, unknown>) {
     } catch {
       summary.charging = { open: 0, level: "muted", label: "Charging desk", lastActivity: "" };
     }
+  })());
+  await Promise.all(tasks);
+  // Same key order as before (sections finish in any order).
+  const ordered: Record<string, unknown> = {};
+  for (const k of ["cleaning", "civilIssue", "electricIssue", "fire", "hse", "asaas", "application", "ups", "hr", "charging"]) {
+    if (k in summary) ordered[k] = summary[k];
   }
-  return { ok: true, summary, generatedAt: isoNow() };
+  for (const k of Object.keys(summary)) if (!(k in ordered)) ordered[k] = summary[k];
+  return { ok: true, summary: ordered, generatedAt: isoNow() };
 }
 
 // stubs for push (v1)
