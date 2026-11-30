@@ -30,7 +30,7 @@
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-  var state = { people: [], person: null, papers: [], year: 0, month: 0, loading: false, msg: '' };
+  var state = { people: [], person: null, papers: [], year: 0, month: 0, loading: false, msg: '', host: null };
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -95,6 +95,13 @@
 
   /* ---------- window ---------- */
   function ensureWin() {
+    // 2026-11-30: inside the Attendance page (no pop-up window).
+    if (state.host) {
+      var c = document.getElementById('hrCalCard');
+      if (c && c.parentNode === state.host) return state.host;
+      state.host.innerHTML = '<div id="hrCalCard" style="color:#232a3d;font-size:14px;"></div>';
+      return state.host;
+    }
     var w = document.getElementById('hrCalWin');
     if (w) return w;
     w = document.createElement('div');
@@ -127,8 +134,8 @@
     var h = '';
     h += '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
       '<h2 id="hrCalTitle" style="margin:0;font-size:18px;color:#185fa5;flex:1;min-width:180px;">Leave calendar' +
-      (p ? ' — ' + esc(p.name) : '') + '</h2>' +
-      '<button type="button" data-cal="close" style="' + btnCss(false) + '">Close</button></div>';
+      (p && !state.host ? ' — ' + esc(p.name) : '') + '</h2>' +
+      (state.host ? '' : '<button type="button" data-cal="close" style="' + btnCss(false) + '">Close</button>') + '</div>';
 
     if (state.people.length > 1) {
       h += '<label style="display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:12px;color:#5b6478;margin-bottom:12px;">Employee' +
@@ -295,6 +302,7 @@
   }
 
   function open(code) {
+    state.host = null;
     var now = new Date();
     state.year = now.getFullYear();
     state.month = now.getMonth();
@@ -302,6 +310,24 @@
     load(code);
   }
   window.hrOpenLeaveCalendar_ = open;
+
+  /* Attendance page: draw the calendar inside host instead of a pop-up. */
+  window.hrShowLeaveCalendarIn_ = function (host, code) {
+    if (!host) return;
+    close();
+    var keepMonth = state.host === host && state.year;
+    state.host = host;
+    if (!keepMonth) {
+      var now = new Date();
+      state.year = now.getFullYear();
+      state.month = now.getMonth();
+    }
+    if (code && state.person && state.person.code === code && document.getElementById('hrCalCard') &&
+        document.getElementById('hrCalCard').parentNode === host) { render(); return; }
+    state.person = null;
+    load(code || '');
+  };
+  window.hrLeaveCalendarCode_ = function () { return state.person ? state.person.code : ''; };
 
   /* ---------- entry points ---------- */
   function addNavButton() {

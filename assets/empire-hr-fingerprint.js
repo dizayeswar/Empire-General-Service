@@ -103,15 +103,58 @@ function hrFpBtn_(primary, disabled) {
     'box-shadow:none;transform:none;font-size:14px;' + (disabled ? 'opacity:.35;cursor:default;' : '');
 }
 
-function hrRenderFingerprint_() {
+/* ---------- Attendance page: Fingerprint | Leave calendar ---------- */
+var _hrAttMode = (function () { try { return localStorage.getItem('hrAttMode') === 'leave' ? 'leave' : 'fp'; } catch (e) { return 'fp'; } })();
+
+function hrAttSkeleton_() {
   var pane = document.getElementById('fingerprint');
-  if (!pane) return;
+  if (!pane) return null;
+  if (!document.getElementById('hrAttFp')) {
+    pane.innerHTML = '<div class="form-section" style="max-width:760px;">' +
+      '<h2 style="margin:0 0 10px;">Attendance</h2>' +
+      '<div id="hrAttSwitch" role="tablist" style="display:flex;gap:4px;padding:4px;border-radius:50px;background:#f3e8ef;margin-bottom:14px;"></div>' +
+      '<div id="hrAttFp"></div><div id="hrAttCal"></div></div>';
+  }
+  var sw = document.getElementById('hrAttSwitch');
+  var seg = function (mode, label) {
+    var on = _hrAttMode === mode;
+    return '<button type="button" role="tab" aria-selected="' + on + '" onclick="hrAttMode_(\'' + mode + '\')" style="all:unset;box-sizing:border-box;' +
+      'flex:1;text-align:center;cursor:pointer;padding:9px 6px;border-radius:50px;font-weight:700;font-size:14px;' +
+      (on ? 'background:#8d015d;color:#fff;' : 'color:#8d015d;') + '">' + label + '</button>';
+  };
+  sw.innerHTML = seg('fp', 'Fingerprint') + seg('leave', 'Leave calendar');
+  document.getElementById('hrAttFp').style.display = _hrAttMode === 'fp' ? '' : 'none';
+  document.getElementById('hrAttCal').style.display = _hrAttMode === 'leave' ? '' : 'none';
+  return pane;
+}
+
+function hrAttMode_(mode) {
+  if (mode === _hrAttMode) return;
+  // keep the same person when switching
+  if (_hrAttMode === 'leave' && typeof hrLeaveCalendarCode_ === 'function') {
+    var c = hrLeaveCalendarCode_();
+    if (c && _hrFp.people.some(function (x) { return x.code === c; })) { _hrFp.code = c; _hrFp.day = ''; }
+  }
+  _hrAttMode = mode;
+  try { localStorage.setItem('hrAttMode', mode); } catch (e) {}
+  hrRenderFingerprint_();
+}
+
+function hrRenderFingerprint_() {
+  if (!hrAttSkeleton_()) return;
+  if (_hrAttMode === 'leave') {
+    var host = document.getElementById('hrAttCal');
+    if (typeof hrShowLeaveCalendarIn_ === 'function') hrShowLeaveCalendarIn_(host, _hrFp.code);
+    else host.innerHTML = '<p style="color:#5b6478;">Loading…</p>';
+    return;
+  }
+  var pane = document.getElementById('hrAttFp');
   if (!_hrFp.loaded && !_hrFp.loading) { hrFpLoad_(''); return; }
 
-  var h = '<div class="form-section" style="max-width:760px;">';
+  var h = '<div>';
   var p = hrFpPerson_();
   h += '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
-    '<h2 style="margin:0;flex:1;min-width:160px;">Fingerprint</h2>' +
+    '<h3 style="margin:0;flex:1;min-width:160px;font-size:18px;color:#185fa5;">Fingerprint</h3>' +
     '<button type="button" onclick="hrFpRefresh_()" style="' + hrFpBtn_(false) + '">Reload</button></div>';
 
   if (_hrFp.loading) {
@@ -270,3 +313,22 @@ function hrFpMonthStep_(step) {
   _hrFp.loaded = false;
   hrFpLoad_(_hrFp.months[i]);
 }
+
+/* One menu button "Attendance" (this tab). The calendar's own "Leave calendar" button stays only for
+ * people who cannot open Attendance (e.g. a director with no line/employee role). */
+function hrAttSyncNav_() {
+  var att = document.getElementById('tabBtnFingerprint');
+  if (att) {
+    var lbl = att.querySelector('.lbl');
+    if (lbl && lbl.textContent !== 'Attendance') lbl.textContent = 'Attendance';
+  }
+  var cal = document.getElementById('tabBtnLeaveCal');
+  if (cal && att) {
+    var attOn = att.style.display !== 'none';
+    var want = attOn ? 'none' : '';
+    if (cal.style.display !== want) cal.style.display = want;
+  }
+}
+setInterval(hrAttSyncNav_, 1000);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hrAttSyncNav_);
+else hrAttSyncNav_();
