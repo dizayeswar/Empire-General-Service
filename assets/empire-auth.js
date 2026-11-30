@@ -490,7 +490,10 @@ function empireCanAccessDept(requiredDept) {
     'send task': [
       'send_task', 'dtask_worker_electrical', 'dtask_worker_civil', 'dtask_worker_hvac', 'dtask_worker_mechanical'
     ],
-    'car park': ['car_park', 'car_park_security']
+    'car park': ['car_park', 'car_park_security'],
+    'e3 maintenance': [
+      'e3_maint', 'e3_maint_painter', 'e3_maint_carpenter', 'e3_maint_electrical', 'e3_maint_plumber', 'e3_maint_mechanical'
+    ]
   };
   function moduleAllowsDeptToken(token) {
     var keys = moduleKeysByDept[token];
@@ -581,7 +584,8 @@ var EMPIRE_DEPT_HOME = {
   charging: 'charging-electricity.html',
   hr: 'hr-department.html',
   'send task': 'send-task.html',
-  'car park': 'car-park.html'
+  'car park': 'car-park.html',
+  'e3 maintenance': 'e3-maintenance.html'
 };
 
 var EMPIRE_LOGIN_PAGE = 'index.html';

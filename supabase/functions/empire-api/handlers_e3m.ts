@@ -1,0 +1,458 @@
+import { AuthOk } from "./auth.ts";
+import { nextCounter, sb, selectAllRows } from "./db.ts";
+import { type AccessLevel, isAdminAccount, type ModuleAccessKey, moduleLevel } from "./helpers.ts";
+
+type Body = Record<string, unknown>;
+type Row = Record<string, unknown>;
+
+// E3 Maintenance: technicians fill a checklist per tower + floor (mechanical: per tower) on the phone,
+// and receive jobs ("tasks") the engineer sends from the portal. E3 has towers T2–T5, Ground + 22 floors.
+// The checklist lists live here only; the page gets them from getE3mSetup.
+
+export const E3M_PORTAL_KEY: ModuleAccessKey = "e3_maint";
+const SECTIONS = ["painter", "carpenter", "electrical", "plumber", "mechanical"] as const;
+type Section = (typeof SECTIONS)[number];
+const SECTION_KEY: Record<Section, ModuleAccessKey> = {
+  painter: "e3_maint_painter",
+  carpenter: "e3_maint_carpenter",
+  electrical: "e3_maint_electrical",
+  plumber: "e3_maint_plumber",
+  mechanical: "e3_maint_mechanical",
+};
+const SECTION_LABEL: Record<Section, string> = {
+  painter: "Painter",
+  carpenter: "Carpenter",
+  electrical: "Electrical",
+  plumber: "Plumber",
+  mechanical: "Mechanical room",
+};
+const TOWERS = ["T2", "T3", "T4", "T5"];
+const FLOORS = ["G", ...Array.from({ length: 22 }, (_, i) => String(i + 1))];
+const STATUSES = ["good", "fixed", "problem"];
+const PRIORITIES = ["urgent", "high", "normal", "low"];
+const MAX_PHOTOS = 10;
+
+type Item = { key: string; label: string };
+function items(labels: string[]): Item[] {
+  return labels.map((label) => ({
+    key: label.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""),
+    label,
+  }));
+}
+const PAINTER_FULL = items([
+  "WC-1", "WC-2", "Corridor paint", "Smoking area-1", "Smoking area-2",
+  "Service entrance elevator", "Service stairs-1", "Service stairs-2",
+]);
+const PAINTER_SHORT = PAINTER_FULL.filter((i) => !i.key.startsWith("smoking_area"));
+const CARPENTER = items([
+  "Service stairs-1", "Service stairs-2", "Lock water", "Garbage container", "Corridor garbage",
+  "Balcony AC", "AC timer", "Electric timer", "Service elevator-1", "Service elevator-2",
+  "Balcony-1", "Balcony-2", "Toilet-1", "Toilet-2",
+]);
+const ELECTRICAL = items([
+  "Basement", "Water room", "Garbage room", "Electric room", "Stairs", "Corridors", "WC men", "WC women",
+  "Outdoor-1", "Outdoor-2", "Outdoor-3", "Smoking area-1", "Smoking area-2",
+  "Lighting", "Switch plug lighting", "Switch plug", "Fan",
+]);
+const PLUMBER = items([
+  "Flush tank", "Toilet seat cover", "Hand bidet sprayer", "Sink", "Stone vanity top", "Faucet",
+  "Soap holder", "Toilet paper holder", "Toilet bowl (WC pan)", "Angle valve",
+]);
+const MECH_ALL = items(["Submersible pump"]);
+const MECH_T45 = items(["Submersible pump", "Electric submersible pump"]);
+
+/** The checklist for one section in one tower. */
+function checklistFor(section: Section, tower: string): Item[] {
+  if (section === "painter") return tower === "T3" || tower === "T4" ? PAINTER_FULL : PAINTER_SHORT;
+  if (section === "carpenter") return CARPENTER;
+  if (section === "electrical") return ELECTRICAL;
+  if (section === "plumber") return PLUMBER;
+  return tower === "T4" || tower === "T5" ? MECH_T45 : MECH_ALL;
+}
+function hasFloors(section: Section) {
+  return section !== "mechanical";
+}
+
+function fail(message: string, error = "not_allowed") {
+  return { ok: false, success: false, error, message };
+}
+function str(v: unknown, max = 500): string {
+  return String(v ?? "").trim().slice(0, max);
+}
+function iso(v: unknown): string {
+  if (!v) return "";
+  const d = new Date(String(v));
+  return isNaN(d.getTime()) ? "" : d.toISOString();
+}
+function day(v: unknown): string {
+  const t = str(v, 30);
+  return /^\d{4}-\d{2}-\d{2}$/.test(t) && !isNaN(new Date(t + "T00:00:00Z").getTime()) ? t : "";
+}
+function addDays(d: string, n: number): string {
+  const x = new Date(d + "T00:00:00Z");
+  x.setUTCDate(x.getUTCDate() + n);
+  return x.toISOString().slice(0, 10);
+}
+function todayBaghdad(): string {
+  return new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
+}
+function isFriday(d: string): boolean {
+  return new Date(d + "T00:00:00Z").getUTCDay() === 5;
+}
+function photoList(v: unknown): string[] {
+  const arr = Array.isArray(v) ? v : [];
+  return arr.map((u) => str(u, 600)).filter((u) => /^https:\/\//i.test(u)).slice(0, MAX_PHOTOS);
+}
+function asSection(v: unknown): Section | "" {
+  const s = str(v, 30).toLowerCase();
+  return (SECTIONS as readonly string[]).includes(s) ? s as Section : "";
+}
+
+function isAdmin(auth: AuthOk) {
+  return isAdminAccount(auth.role, auth.moduleAccess);
+}
+function portalLevel(auth: AuthOk): AccessLevel {
+  return isAdmin(auth) ? "write" : moduleLevel(auth.moduleAccess, E3M_PORTAL_KEY);
+}
+/** Sections this account fills on the phone. Admins can fill every section. */
+function mySections(auth: AuthOk): Section[] {
+  if (isAdmin(auth)) return [...SECTIONS];
+  return SECTIONS.filter((s) => moduleLevel(auth.moduleAccess, SECTION_KEY[s]) === "write");
+}
+
+function checkToApi(r: Row) {
+  return {
+    id: r.id,
+    section: r.section,
+    tower: r.tower,
+    floor: r.floor || "",
+    day: r.check_day,
+    items: Array.isArray(r.items) ? r.items : [],
+    good: Number(r.good_count) || 0,
+    fixed: Number(r.fixed_count) || 0,
+    problem: Number(r.problem_count) || 0,
+    checkedBy: r.checked_by || "",
+    createdAt: iso(r.created_at),
+    updatedBy: r.updated_by || "",
+    updatedAt: iso(r.updated_at),
+  };
+}
+function problemToApi(r: Row) {
+  return {
+    id: r.id,
+    num: Number(r.num) || 0,
+    section: r.section,
+    tower: r.tower,
+    floor: r.floor || "",
+    itemKey: r.item_key,
+    itemLabel: r.item_label || "",
+    note: r.note || "",
+    photos: Array.isArray(r.photos) ? r.photos : [],
+    foundOn: r.found_on || "",
+    foundBy: r.found_by || "",
+    status: r.status || "open",
+    taskId: r.task_id || "",
+    fixedAt: iso(r.fixed_at),
+    fixedBy: r.fixed_by || "",
+    fixedHow: r.fixed_how || "",
+  };
+}
+function taskToApi(r: Row) {
+  return {
+    id: r.id,
+    num: Number(r.num) || 0,
+    section: r.section,
+    tower: r.tower,
+    floor: r.floor || "",
+    location: r.location || "",
+    description: r.description || "",
+    priority: r.priority || "normal",
+    photos: Array.isArray(r.photos) ? r.photos : [],
+    problemId: r.problem_id || "",
+    status: r.status || "open",
+    doneBy: r.done_by || "",
+    doneAt: iso(r.done_at),
+    doneNote: r.done_note || "",
+    donePhotos: Array.isArray(r.done_photos) ? r.done_photos : [],
+    createdBy: r.created_by || "",
+    createdAt: iso(r.created_at),
+  };
+}
+
+/** What the page needs to draw itself: checklists, towers, floors, and what this account may do. */
+export async function handleGetE3mSetup(_body: Body, auth: AuthOk) {
+  const portal = portalLevel(auth);
+  const secs = mySections(auth);
+  if (portal === "none" && !secs.length) return fail("This account has no E3 Maintenance access.");
+  const checklists: Record<string, Record<string, Item[]>> = {};
+  for (const s of SECTIONS) {
+    checklists[s] = {};
+    for (const t of TOWERS) checklists[s][t] = checklistFor(s, t);
+  }
+  const today = todayBaghdad();
+  return {
+    ok: true,
+    success: true,
+    portal,
+    canWrite: portal === "write",
+    mySections: secs,
+    sections: SECTIONS.map((s) => ({ key: s, label: SECTION_LABEL[s], floors: hasFloors(s) })),
+    towers: TOWERS,
+    floors: FLOORS,
+    checklists,
+    today,
+    todayIsFriday: isFriday(today),
+  };
+}
+
+/** Portal: checks between from and to (default: last 31 days). Phone: today's checks of my sections. */
+export async function handleGetE3mChecks(body: Body, auth: AuthOk) {
+  const portal = portalLevel(auth);
+  const secs = mySections(auth);
+  if (portal === "none" && !secs.length) return fail("This account has no E3 Maintenance access.");
+  const today = todayBaghdad();
+  let from: string, to: string;
+  let sections: string[] = [...SECTIONS];
+  if (portal !== "none" && str(body.mode) !== "phone") {
+    to = day(body.to) || today;
+    from = day(body.from) || addDays(to, -30);
+    if (from > to) [from, to] = [to, from];
+    if (new Date(to).getTime() - new Date(from).getTime() > 400 * 86400000) from = addDays(to, -400);
+  } else {
+    from = to = today;
+    sections = secs;
+  }
+  if (!sections.length) return { ok: true, success: true, checks: [], from, to };
+  const rows = await selectAllRows("e3m_checks", {
+    filter: (q) => q.is("deleted_at", null).gte("check_day", from).lte("check_day", to).in("section", sections)
+      .order("check_day", { ascending: false }).order("updated_at", { ascending: false }),
+  });
+  return { ok: true, success: true, checks: rows.map(checkToApi), from, to, today };
+}
+
+/** Save today's checklist for one section + tower + floor. Saving again the same day replaces it. */
+export async function handleSaveE3mCheck(body: Body, auth: AuthOk) {
+  const section = asSection(body.section);
+  if (!section) return fail("Choose the section.", "bad_input");
+  if (!mySections(auth).includes(section)) return fail("You cannot fill the " + SECTION_LABEL[section] + " checklist.");
+  const tower = str(body.tower, 5).toUpperCase();
+  if (!TOWERS.includes(tower)) return fail("Choose the tower.", "bad_input");
+  const floor = hasFloors(section) ? str(body.floor, 3).toUpperCase() : "";
+  if (hasFloors(section) && !FLOORS.includes(floor)) return fail("Choose the floor.", "bad_input");
+
+  const list = checklistFor(section, tower);
+  const sent: Record<string, Row> = {};
+  for (const it of Array.isArray(body.items) ? body.items as Row[] : []) {
+    if (it && typeof it === "object") sent[str(it.key, 60)] = it;
+  }
+  const out: Row[] = [];
+  for (const def of list) {
+    const it = sent[def.key];
+    const status = it ? str(it.status, 10) : "";
+    if (!STATUSES.includes(status)) return fail(def.label + ": choose Good, Fixed or Problem.", "bad_input");
+    const note = str(it.note, 1000);
+    const photos = photoList(it.photos);
+    if (section === "mechanical" && !photos.length) return fail(def.label + ": take the photo of the box.", "bad_input");
+    if (status === "fixed" && !photos.length) return fail(def.label + ": Fixed needs a photo.", "bad_input");
+    if (status === "problem" && !note) return fail(def.label + ": write what the problem is.", "bad_input");
+    out.push({ key: def.key, label: def.label, status, note, photos });
+  }
+  const count = (s: string) => out.filter((i) => i.status === s).length;
+  const today = todayBaghdad();
+  const now = new Date().toISOString();
+  const row: Row = {
+    items: out,
+    good_count: count("good"),
+    fixed_count: count("fixed"),
+    problem_count: count("problem"),
+    updated_by: auth.username,
+    updated_at: now,
+  };
+
+  const { data: existing, error: e1 } = await sb().from("e3m_checks").select("id")
+    .eq("section", section).eq("tower", tower).eq("floor", floor).eq("check_day", today)
+    .is("deleted_at", null).maybeSingle();
+  if (e1) throw e1;
+  let saved: Row;
+  if (existing) {
+    const { data, error } = await sb().from("e3m_checks").update(row).eq("id", existing.id).select("*").single();
+    if (error) throw error;
+    saved = data as Row;
+  } else {
+    const { data, error } = await sb().from("e3m_checks").insert({
+      ...row, section, tower, floor, check_day: today, checked_by: auth.username,
+    }).select("*").single();
+    if (error) throw error;
+    saved = data as Row;
+  }
+
+  // Keep the Problems list in step: a Problem opens one (or updates the open one);
+  // Good / Fixed closes the open one for that item.
+  const { data: openRows, error: e2 } = await sb().from("e3m_problems").select("*")
+    .eq("section", section).eq("tower", tower).eq("floor", floor).eq("status", "open").is("deleted_at", null);
+  if (e2) throw e2;
+  const openByKey: Record<string, Row> = {};
+  for (const p of (openRows || []) as Row[]) openByKey[String(p.item_key)] = p;
+  for (const it of out) {
+    const open = openByKey[String(it.key)];
+    if (it.status === "problem") {
+      if (open) {
+        const { error } = await sb().from("e3m_problems").update({ note: it.note, photos: it.photos, updated_at: now })
+          .eq("id", open.id);
+        if (error) throw error;
+      } else {
+        const num = await nextCounter("e3m_problem");
+        const { error } = await sb().from("e3m_problems").insert({
+          num, section, tower, floor, item_key: it.key, item_label: it.label, note: it.note, photos: it.photos,
+          found_on: today, found_by: auth.username,
+        });
+        if (error) throw error;
+      }
+    } else if (open) {
+      const { error } = await sb().from("e3m_problems").update({
+        status: "fixed", fixed_at: now, fixed_by: auth.username, fixed_how: "checklist", updated_at: now,
+      }).eq("id", open.id);
+      if (error) throw error;
+    }
+  }
+  return { ok: true, success: true, check: checkToApi(saved) };
+}
+
+/** Portal: open problems and the ones fixed in the last 60 days. */
+export async function handleGetE3mProblems(_body: Body, auth: AuthOk) {
+  if (portalLevel(auth) === "none") return fail("This account has no E3 Maintenance portal access.");
+  const since = new Date(Date.now() - 60 * 86400000).toISOString();
+  const rows = await selectAllRows("e3m_problems", {
+    filter: (q) => q.is("deleted_at", null).or(`status.eq.open,fixed_at.gte."${since}"`)
+      .order("num", { ascending: false }),
+  });
+  return { ok: true, success: true, problems: rows.map(problemToApi) };
+}
+
+/** Portal: mark a problem fixed by hand. */
+export async function handleSetE3mProblemFixed(body: Body, auth: AuthOk) {
+  if (portalLevel(auth) !== "write") return fail("You can view E3 Maintenance but not change it.");
+  const now = new Date().toISOString();
+  const { data, error } = await sb().from("e3m_problems").update({
+    status: "fixed", fixed_at: now, fixed_by: auth.username, fixed_how: "portal", updated_at: now,
+  }).eq("id", str(body.id, 80)).eq("status", "open").is("deleted_at", null).select("*").maybeSingle();
+  if (error) throw error;
+  if (!data) return fail("Problem not found or already fixed.", "not_found");
+  return { ok: true, success: true, problem: problemToApi(data as Row) };
+}
+
+/** Portal: every task (open first). Phone: tasks of my sections — open, and done in the last 14 days. */
+export async function handleGetE3mTasks(body: Body, auth: AuthOk) {
+  const portal = portalLevel(auth);
+  const secs = mySections(auth);
+  if (portal === "none" && !secs.length) return fail("This account has no E3 Maintenance access.");
+  const phone = portal === "none" || str(body.mode) === "phone";
+  let rows: Row[];
+  if (phone) {
+    if (!secs.length) return { ok: true, success: true, tasks: [] };
+    const since = new Date(Date.now() - 14 * 86400000).toISOString();
+    rows = await selectAllRows("e3m_tasks", {
+      filter: (q) => q.is("deleted_at", null).in("section", secs).or(`status.eq.open,done_at.gte."${since}"`)
+        .order("num", { ascending: false }),
+    });
+  } else {
+    rows = await selectAllRows("e3m_tasks", {
+      filter: (q) => q.is("deleted_at", null).order("num", { ascending: false }),
+    });
+  }
+  return { ok: true, success: true, tasks: rows.map(taskToApi) };
+}
+
+/** Portal: send a job to a section. With problemId it is linked to that problem. */
+export async function handleCreateE3mTask(body: Body, auth: AuthOk) {
+  if (portalLevel(auth) !== "write") return fail("You can view E3 Maintenance but not send tasks.");
+  const section = asSection(body.section);
+  if (!section) return fail("Choose the section.", "bad_input");
+  const tower = str(body.tower, 5).toUpperCase();
+  if (!TOWERS.includes(tower)) return fail("Choose the tower.", "bad_input");
+  const floor = str(body.floor, 3).toUpperCase();
+  if (floor && !FLOORS.includes(floor)) return fail("Unknown floor.", "bad_input");
+  const description = str(body.description, 2000);
+  if (!description) return fail("Write what needs to be done.", "bad_input");
+  const priority = PRIORITIES.includes(str(body.priority)) ? str(body.priority) : "normal";
+  const problemId = str(body.problemId, 80);
+  if (problemId) {
+    const { data: p, error } = await sb().from("e3m_problems").select("id,status,task_id").eq("id", problemId)
+      .is("deleted_at", null).maybeSingle();
+    if (error) throw error;
+    if (!p) return fail("Problem not found.", "not_found");
+    if (p.status !== "open") return fail("This problem is already fixed.", "bad_input");
+  }
+  const num = await nextCounter("e3m_task");
+  const { data, error } = await sb().from("e3m_tasks").insert({
+    num, section, tower, floor,
+    location: str(body.location, 200),
+    description, priority,
+    photos: photoList(body.photos),
+    problem_id: problemId || null,
+    created_by: auth.username,
+    updated_by: auth.username,
+  }).select("*").single();
+  if (error) throw error;
+  if (problemId) {
+    const { error: e2 } = await sb().from("e3m_problems").update({ task_id: data.id, updated_at: new Date().toISOString() })
+      .eq("id", problemId);
+    if (e2) throw e2;
+  }
+  return { ok: true, success: true, task: taskToApi(data as Row) };
+}
+
+/** Phone: the technician closes a task with at least one photo. Closes its problem too. */
+export async function handleCompleteE3mTask(body: Body, auth: AuthOk) {
+  const id = str(body.id, 80);
+  const { data: t, error: e1 } = await sb().from("e3m_tasks").select("*").eq("id", id).is("deleted_at", null)
+    .maybeSingle();
+  if (e1) throw e1;
+  if (!t) return fail("Task not found.", "not_found");
+  if (!mySections(auth).includes(t.section as Section)) return fail("This task is for another section.");
+  if (t.status !== "open") return fail("This task is not open any more.", "bad_input");
+  const photos = photoList(body.photos);
+  if (!photos.length) return fail("Take a photo of the finished work.", "bad_input");
+  const now = new Date().toISOString();
+  const { data, error } = await sb().from("e3m_tasks").update({
+    status: "done", done_by: auth.username, done_at: now, done_note: str(body.note, 2000), done_photos: photos,
+    updated_by: auth.username, updated_at: now,
+  }).eq("id", id).eq("status", "open").select("*").maybeSingle();
+  if (error) throw error;
+  if (!data) return fail("This task is not open any more.", "bad_input");
+  if (t.problem_id) {
+    const { error: e2 } = await sb().from("e3m_problems").update({
+      status: "fixed", fixed_at: now, fixed_by: auth.username, fixed_how: "task", updated_at: now,
+    }).eq("id", t.problem_id).eq("status", "open");
+    if (e2) throw e2;
+  }
+  return { ok: true, success: true, task: taskToApi(data as Row) };
+}
+
+/** Portal: reopen (done/cancelled → open), cancel (open → cancelled) or delete a task. */
+export async function handleSetE3mTaskStatus(body: Body, auth: AuthOk) {
+  if (portalLevel(auth) !== "write") return fail("You can view E3 Maintenance but not change tasks.");
+  const id = str(body.id, 80);
+  const what = str(body.status, 20);
+  const now = new Date().toISOString();
+  let patch: Row;
+  if (what === "open") {
+    patch = { status: "open", done_by: "", done_at: null, done_note: "", done_photos: [] };
+  } else if (what === "cancelled") {
+    patch = { status: "cancelled" };
+  } else if (what === "deleted") {
+    patch = { deleted_at: now, deleted_by: auth.username };
+  } else {
+    return fail("Unknown status.", "bad_input");
+  }
+  const { data, error } = await sb().from("e3m_tasks").update({ ...patch, updated_by: auth.username, updated_at: now })
+    .eq("id", id).is("deleted_at", null).select("*").maybeSingle();
+  if (error) throw error;
+  if (!data) return fail("Task not found.", "not_found");
+  if (what !== "open" && data.problem_id) {
+    // The problem is still not fixed: free it so a new task can be sent.
+    await sb().from("e3m_problems").update({ task_id: null, updated_at: now }).eq("id", data.problem_id)
+      .eq("status", "open");
+  }
+  return { ok: true, success: true, task: taskToApi(data as Row) };
+}

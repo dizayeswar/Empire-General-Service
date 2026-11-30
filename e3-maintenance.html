@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest?v=2026-09-15-sec-acc">
+<meta name="theme-color" content="#8d015d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="E3 Maintenance">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="logo-light.png" type="image/png">
+<title>E3 Maintenance — Empire World</title>
+<style id="empire-auth-boot">body.auth-login-visible #emDeskApp,body.auth-login-visible #emPhoneApp,body.auth-login-visible .cp-modal{display:none!important}</style>
+<link rel="stylesheet" href="assets/empire.css?v=2026-09-22-search-pill">
+<link rel="stylesheet" href="assets/empire-civil-worker.css?v=2026-09-22-search-pill">
+<link rel="stylesheet" href="assets/car-park.css?v=2026-11-16-offline">
+<link rel="stylesheet" href="assets/e3-maintenance.css?v=2026-11-30-e3-maintenance">
+</head>
+<body class="auth-login-visible">
+<div class="login-page show" id="loginPage">
+  <div class="login-box">
+    <button class="theme-btn login-theme" onclick="toggleTheme()" aria-label="Toggle dark or light mode"><span class="nav-icon theme-icon"></span></button>
+    <img src="logo-light.png" alt="Empire World" style="height:44px;width:auto;display:block;margin:0 auto 16px;">
+    <a class="back" href="index.html">← Back to hub</a>
+    <h1>🛠️ E3 Maintenance</h1>
+    <p style="text-align:center;color:var(--text-soft);font-size:14px;margin:-8px 0 16px;">T2 · T3 · T4 · T5</p>
+    <div class="login-message" id="loginMessage"></div>
+    <form class="login-form" onsubmit="emHandleLogin_(event)">
+      <input type="text" id="loginUsername" placeholder="Username" required autocomplete="username">
+      <input type="password" id="loginPassword" placeholder="Password" required autocomplete="current-password">
+      <button type="submit">Login</button>
+    </form>
+  </div>
+</div>
+
+<!-- Desk: portal -->
+<div id="emDeskApp" class="container">
+  <header class="dt-desk-head">
+    <div class="header-top">
+      <div class="header-title">
+        <h1>🛠️ E3 Maintenance</h1>
+        <p id="emDeskWho"></p>
+      </div>
+      <div class="header-controls">
+        <button type="button" id="emToPhoneBtn" style="display:none" onclick="emSwitchMode_('phone')">Technician view</button>
+        <button type="button" class="theme-btn" onclick="toggleTheme()" aria-label="Toggle dark or light mode"><span class="nav-icon theme-icon"></span></button>
+        <button type="button" onclick="location.href='index.html'">Hub</button>
+        <button type="button" class="dt-logout-btn" onclick="emLogout_()">Logout</button>
+      </div>
+    </div>
+  </header>
+  <div class="tabs">
+    <button type="button" class="tab-btn active" id="emTabToday" onclick="emDeskTab_('today')">Today</button>
+    <button type="button" class="tab-btn" id="emTabReport" onclick="emDeskTab_('report')">Report</button>
+    <button type="button" class="tab-btn" id="emTabProblems" onclick="emDeskTab_('problems')">Problems <span id="emProblemCount" class="side-nav-badge" style="display:none"></span></button>
+    <button type="button" class="tab-btn" id="emTabTasks" onclick="emDeskTab_('tasks')">Tasks <span id="emTaskCount" class="side-nav-badge" style="display:none"></span></button>
+  </div>
+
+  <div id="emPaneToday" class="tab-content active">
+    <div class="form-section">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="emTodayDay">Day</label>
+          <input type="date" id="emTodayDay" onchange="emLoadToday_(true)">
+        </div>
+        <div class="form-group"><label>&nbsp;</label><button type="button" onclick="emLoadToday_(true)">Refresh</button></div>
+      </div>
+      <p class="dt-hint">Each square is one floor (G, 1–22). <span class="em-legend em-c-ok"></span> checked, all good or fixed · <span class="em-legend em-c-bad"></span> checked, has a problem · <span class="em-legend em-c-none"></span> not checked. Tap a square to see the checklist.</p>
+      <div id="emToday"><p>Loading…</p></div>
+    </div>
+  </div>
+
+  <div id="emPaneReport" class="tab-content">
+    <div class="form-section">
+      <div class="form-row">
+        <div class="form-group"><label for="emRepFrom">From</label><input type="date" id="emRepFrom"></div>
+        <div class="form-group"><label for="emRepTo">To</label><input type="date" id="emRepTo"></div>
+        <div class="form-group"><label>&nbsp;</label><button type="button" class="dt-primary" onclick="emLoadReport_(true)">Show</button></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="emRepSection">Section</label><select id="emRepSection" onchange="emRenderReport_()"></select></div>
+        <div class="form-group"><label for="emRepTower">Tower</label><select id="emRepTower" onchange="emRenderReport_()"></select></div>
+        <div class="form-group"><label for="emRepFloor">Floor</label><select id="emRepFloor" onchange="emRenderReport_()"></select></div>
+        <div class="form-group">
+          <label for="emRepMark">Showing</label>
+          <select id="emRepMark" onchange="emRenderReport_()">
+            <option value="">All checklists</option>
+            <option value="problem">With a problem</option>
+            <option value="fixed">With something fixed</option>
+          </select>
+        </div>
+      </div>
+      <div class="dt-actions">
+        <button type="button" onclick="emExportReport_()">⬇ Download Excel</button>
+        <span id="emRepMsg" class="dt-msg" aria-live="polite"></span>
+      </div>
+      <div id="emRepSummary"></div>
+      <div id="emRepList"><p>Loading…</p></div>
+    </div>
+  </div>
+
+  <div id="emPaneProblems" class="tab-content">
+    <div class="form-section">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="emPrStatus">Status</label>
+          <select id="emPrStatus" onchange="emRenderProblems_()">
+            <option value="open">Open</option>
+            <option value="fixed">Fixed (last 60 days)</option>
+            <option value="">All</option>
+          </select>
+        </div>
+        <div class="form-group"><label for="emPrSection">Section</label><select id="emPrSection" onchange="emRenderProblems_()"></select></div>
+        <div class="form-group"><label for="emPrTower">Tower</label><select id="emPrTower" onchange="emRenderProblems_()"></select></div>
+        <div class="form-group"><label>&nbsp;</label><button type="button" onclick="emLoadProblems_(true)">Refresh</button></div>
+      </div>
+      <p class="dt-hint">A technician marks an item <strong>Problem</strong> when it cannot be fixed now. It stays open until the item is checked Good or Fixed again, its task is done, or you press <strong>Mark fixed</strong>.</p>
+      <div id="emPrList"><p>Loading…</p></div>
+    </div>
+  </div>
+
+  <div id="emPaneTasks" class="tab-content">
+    <div class="form-section">
+      <div class="dt-actions" id="emNewTaskBar">
+        <button type="button" class="dt-primary" onclick="emOpenTaskForm_('')">＋ Send a task</button>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="emTkStatus">Status</label>
+          <select id="emTkStatus" onchange="emRenderTasks_()">
+            <option value="open">Open</option>
+            <option value="done">Done</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="">All</option>
+          </select>
+        </div>
+        <div class="form-group"><label for="emTkSection">Section</label><select id="emTkSection" onchange="emRenderTasks_()"></select></div>
+        <div class="form-group"><label for="emTkTower">Tower</label><select id="emTkTower" onchange="emRenderTasks_()"></select></div>
+        <div class="form-group"><label>&nbsp;</label><button type="button" onclick="emLoadTasks_(true)">Refresh</button></div>
+      </div>
+      <div id="emTkList"><p>Loading…</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- Phone: technicians -->
+<div id="emPhoneApp" class="worker-app">
+  <header class="worker-head">
+    <img src="logo-light.png" alt="Empire World" class="worker-logo">
+    <div class="worker-head-text"><h1>E3 Maintenance</h1></div>
+    <div class="worker-head-actions">
+      <button type="button" id="emToDeskBtn" class="worker-lang-btn" style="display:none" onclick="emSwitchMode_('desk')">Portal</button>
+      <button type="button" class="worker-logout-head" onclick="emLogout_()">Logout</button>
+    </div>
+  </header>
+  <div class="em-ph-tabs">
+    <button type="button" id="emPhTabCheck" class="on" onclick="emPhTab_('check')">✔ Checklist</button>
+    <button type="button" id="emPhTabTasks" onclick="emPhTab_('tasks')">📋 Tasks <span id="emPhTaskCount" class="side-nav-badge" style="display:none"></span></button>
+  </div>
+
+  <div class="cp-phone" id="emPhCheck">
+    <div id="emPhSectionWrap">
+      <h2 class="cp-step">Section</h2>
+      <div class="cp-choice em-choice-sections" id="emPhSections"></div>
+    </div>
+    <h2 class="cp-step">Tower</h2>
+    <div class="cp-choice em-choice-towers" id="emPhTowers"></div>
+    <div id="emPhSavedTop"></div>
+    <div id="emPhFloorWrap" style="display:none">
+      <h2 class="cp-step">Floor</h2>
+      <div class="em-floor-grid" id="emPhFloors"></div>
+    </div>
+    <p id="emPhFriday" class="em-note" style="display:none">Today is Friday — the mechanical room check is not needed today.</p>
+    <div id="emPhItemsWrap" style="display:none">
+      <h2 class="cp-step" id="emPhItemsTitle">Checklist</h2>
+      <p id="emPhSavedInfo" class="dt-hint"></p>
+      <div class="dt-actions"><button type="button" id="emPhAllGood" onclick="emPhAllGood_()">✅ Mark the rest Good</button></div>
+      <div id="emPhItems"></div>
+      <p id="emPhMissing" class="em-missing"></p>
+      <button type="button" id="emPhSave" class="dt-primary dt-wide cp-send" onclick="emPhSave_()" disabled>Save checklist</button>
+    </div>
+    <div id="emPhResult" class="cp-result" style="display:none"></div>
+  </div>
+
+  <div class="cp-phone" id="emPhTasks" style="display:none">
+    <h2 class="cp-step">My tasks</h2>
+    <div id="emPhTaskList" class="dt-phone-list cp-ph-list"></div>
+  </div>
+</div>
+
+<div id="emModal" class="cp-modal" role="dialog" aria-modal="true" onclick="if(event.target===this)emCloseModal_()">
+  <div class="cp-modal-box">
+    <button type="button" class="cp-modal-x" onclick="emCloseModal_()" aria-label="Close">×</button>
+    <div id="emModalBody"></div>
+  </div>
+</div>
+
+<input type="file" id="emPhotoCamera" class="worker-sr-file-input" accept="image/*" capture="environment" onchange="emPhotoPicked_(event)">
+<input type="file" id="emPhotoGallery" class="worker-sr-file-input" accept="image/*" multiple onchange="emPhotoPicked_(event)">
+
+<div id="emImgModal" class="dt-img-modal" onclick="this.classList.remove('show')"><img id="emImgBig" alt=""></div>
+
+<script src="assets/empire-sw-update.js?v=2026-09-15-sec-acc"></script>
+<script src="config.js?v=2026-09-15-sec-acc"></script>
+<script src="assets/empire-storage.js?v=2026-09-15-sec-acc"></script>
+<script src="assets/empire-api.js?v=2026-09-15-sec-acc"></script>
+<script src="assets/empire-auth.js?v=2026-11-30-e3-maintenance"></script>
+<script src="assets/empire-core.js?v=2026-09-15-sec-acc"></script>
+<script src="assets/e3-maintenance-app.js?v=2026-11-30-e3-maintenance"></script>
+</body>
+</html>
