@@ -15,7 +15,8 @@ function rowToApi(r: Record<string, unknown>) {
     agent: String(r.agent || ""),
     phone: String(r.phone || ""),
     notes: String(r.notes || ""),
-    extra: true,
+    // Rows from the Electric minus.xlsx import (ids "seed-…") cannot be deleted; only rows added on the site ("em-…").
+    extra: String(r.id || "").indexOf("em-") === 0,
     createdBy: String(r.created_by || ""),
     createdAt: r.created_at,
   };

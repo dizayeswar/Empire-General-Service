@@ -313,7 +313,7 @@ if __name__ == "__main__":
     import sys
     args = [a for a in sys.argv[1:] if a != "--yes"]
     if len(args) != 2:
-        sys.exit("usage: python sap_b1.py UNIT PHONE [--yes]   e.g. python sap_b1.py ES-4-8-09 07504663930")
+        sys.exit("usage: python sap_b1.py UNIT PHONE [--yes]   e.g. python sap_b1.py ES-4-8-09 07501234567")
     unit, phone = args
     if "--yes" not in sys.argv and \
             input(f"Update {unit.upper()} in SAP to {phone}? [y/n] ").strip().lower() != "y":

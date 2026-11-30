@@ -1,7 +1,4 @@
 import { AuthOk, getUser } from "./auth.ts";
-import { HR_DAYS_LEFT } from "./hr_days_left.ts";
-import { HR_JOINING } from "./hr_joining.ts";
-import { HR_EMPLOYEE_SEED } from "./hr_employees_seed.ts";
 import { resetPasswordOk } from "./config.ts";
 import { fmtDate, isoNow, sb, selectAllRows, trashRows } from "./db.ts";
 import { notifyUsers_ } from "./fcm.ts";
@@ -907,6 +904,37 @@ async function loadHrLeaveListForStaff(): Promise<Record<string, unknown>[]> {
   await stampDirectorPapersWithEmployeeSig(full);
   const byId = new Map(full.map((raw) => [String(raw.id || ""), raw]));
   return rows.map((raw) => byId.get(String(raw.id || "")) || raw);
+}
+
+/** The 28 imported September Annual-leave scans (rows egs-vac2-01…28, E2). They used to be public
+ *  files on the website; since 2026-11-30 they sit in the private bucket hr-private and the page gets
+ *  short-lived links here. Each person only gets links for papers the leave list already shows them. */
+const HR_VAC_BUCKET = "hr-private";
+const HR_VAC_PAGES = 28;
+const HR_VAC_LINK_SECONDS = 12 * 3600;
+
+export async function handleGetHrVacScanUrls(auth: AuthOk) {
+  if (currentCompany() !== "E2") return { ok: true, success: true, urls: {}, expiresIn: HR_VAC_LINK_SECONDS };
+  let pages: number[] = [];
+  if (isHrStaff(auth)) {
+    pages = Array.from({ length: HR_VAC_PAGES }, (_, i) => i + 1);
+  } else {
+    const list = await handleGetHrLeaveRequests(auth);
+    for (const r of list.rows) {
+      const m = String(r.id || "").match(/^egs-vac2-(\d+)$/);
+      const n = m ? Number(m[1]) : 0;
+      if (n >= 1 && n <= HR_VAC_PAGES) pages.push(n);
+    }
+  }
+  const urls: Record<string, string> = {};
+  if (!pages.length) return { ok: true, success: true, urls, expiresIn: HR_VAC_LINK_SECONDS };
+  const paths = pages.map((n) => `vacation-pages/page-${String(n).padStart(2, "0")}.jpg`);
+  const { data, error } = await sb().storage.from(HR_VAC_BUCKET).createSignedUrls(paths, HR_VAC_LINK_SECONDS);
+  if (error) throw error;
+  (data || []).forEach((d, i) => {
+    if (d && d.signedUrl && !d.error) urls[String(pages[i])] = d.signedUrl;
+  });
+  return { ok: true, success: true, urls, expiresIn: HR_VAC_LINK_SECONDS };
 }
 
 export async function handleGetHrLeaveRequests(auth?: AuthOk) {
@@ -1989,10 +2017,10 @@ function cleanPersonText(raw: unknown): string {
   return String(raw || "").trim().replace(/\s+/g, " ");
 }
 
+/** Days left and joining dates used to come from fixed tables in this folder (public on GitHub).
+ *  2026-11-30: they were copied into the saved Employees list once, so the list is the only source now. */
 function withDaysLeft(person: HrPerson): HrPerson {
-  if (person.daysBalance != null) return person;
-  if (!Object.prototype.hasOwnProperty.call(HR_DAYS_LEFT, person.code)) return person;
-  return { ...person, daysBalance: HR_DAYS_LEFT[person.code], updatedAt: "2026-09-30" };
+  return person;
 }
 
 function asHrPerson(raw: Record<string, unknown>): HrPerson {
@@ -2045,14 +2073,9 @@ async function readHrEmployees(): Promise<HrPerson[]> {
     }
     return fixed;
   }
-  const people = (HR_EMPLOYEE_SEED.people || []).map((row) => withDaysLeft(asHrPerson(row)));
-  const { error: upErr } = await sb().from("ui_settings").upsert({
-    key: HR_EMPLOYEES_KEY,
-    settings: { people, installedOn: "2026-09-26" },
-    updated_at: isoNow(),
-  });
-  if (upErr) throw upErr;
-  return people;
+  // The first-install list (names of every employee) was removed from GitHub on 2026-11-30.
+  // The saved list has existed since 2026-09-26, so an empty answer here means the row is missing.
+  return [];
 }
 
 function leaveDaysCharged(ex: Record<string, unknown>): boolean {
@@ -2263,11 +2286,9 @@ async function writeHrEmployees(people: HrPerson[]) {
   if (error) throw error;
 }
 
-/** Joining date: saved on the person (E3, and any E2 person given one), else the fixed E2 table. */
+/** Joining date: saved on the person (E2 dates were copied into the saved list on 2026-11-30). */
 function joiningDateFor(person: HrPerson): string {
-  if (person.joiningDate) return person.joiningDate;
-  if (currentCompany() !== "E2") return "";
-  return HR_JOINING[String(person.code || "").trim()] || "";
+  return person.joiningDate || "";
 }
 
 function publishHrPerson(person: HrPerson, all: HrPerson[]) {

@@ -219,6 +219,7 @@ export const DEPT_BY_ACTION: Record<string, string> = {
   saveWarehouseInvoiceBooks: "warehouse",
   getHrLeaveRequests: "hr",
   getHrLeaveRequest: "hr",
+  getHrVacScanUrls: "hr",
   addHrLeaveRequest: "hr",
   updateHrLeaveRequest: "hr",
   deleteHrLeaveRequest: "hr",
