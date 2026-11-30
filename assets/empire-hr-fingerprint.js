@@ -451,6 +451,30 @@ function hrHeadRefreshSync_() {
     btn.classList.remove('hr-head-refresh');
     home.insertBefore(btn, home.firstChild);
   }
+  hrDockEven_(phone);
+}
+
+/* Phone bottom bar: the CSS gives each group a fixed share (menu 3, sub-menu 2, Settings 2), so Settings
+ * alone took a wide space. Give every group a share equal to its visible buttons, so all buttons are equal. */
+function hrDockEven_(phone) {
+  var dock = document.querySelector('.hr-mobile-dock');
+  if (!dock) return;
+  var shown = function (el) { return el.getClientRects().length > 0 && getComputedStyle(el).display !== 'none'; };
+  var weigh = function (el) {
+    if (el.tagName === 'BUTTON') return shown(el) ? 1 : 0;
+    var n = 0;
+    for (var i = 0; i < el.children.length; i++) {
+      var c = el.children[i];
+      var w = weigh(c);
+      if (c.tagName !== 'BUTTON') {
+        if (phone) { c.style.flexGrow = String(w); c.style.flexBasis = '0%'; }
+        else { c.style.flexGrow = ''; c.style.flexBasis = ''; }
+      }
+      n += w;
+    }
+    return n;
+  };
+  if (phone || dock.__even) { weigh(dock); dock.__even = phone; }
 }
 setInterval(hrHeadRefreshSync_, 1000);
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hrHeadRefreshSync_);
