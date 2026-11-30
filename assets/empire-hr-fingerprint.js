@@ -1,225 +1,272 @@
-/* Fingerprint tab (HR department) — 2026-11-30
- * HR / admin: everyone for the month, plus fingerprint IDs that are not on the Employees list.
- * Line manager: own fingerprint and the people assigned to them. Employee: own fingerprint only.
- * Data comes from empire-api getHrFingerprint (table hr_fingerprint). Read only. */
+/* Fingerprint tab (HR department) — 2026-11-30, calendar version.
+ * Looks like the Leave calendar: one person, one month, one box per day.
+ * The box shows the first punch. Green = in by 08:15. Red = after 08:15 (late).
+ * Amber = the machine has one punch only that day. Grey = no fingerprint.
+ * Who sees whom is decided by empire-api getHrFingerprint:
+ *   HR / admin = everyone (also IDs not on the Employees list), line manager = self + own staff, employee = self.
+ * This file builds the whole tab itself, so the locked hr-leave.html only holds the empty section. */
 
-var _hrFp = { loaded: false, loading: false, month: '', months: [], people: [], view: '', message: '', open: {} };
+var HR_FP_LATE_AFTER = 8 * 60 + 15; // 08:15 — later than this is late
+var HR_FP_COLORS = { ok: '#1f9e5a', late: '#d9534f', one: '#f0ad4e', none: '#f4f6fb' };
+var HR_FP_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+var HR_FP_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-(function hrFpStyle_() {
-  if (document.getElementById('hrFpStyle')) return;
-  var s = document.createElement('style');
-  s.id = 'hrFpStyle';
-  s.textContent =
-    '.hr-fp-row{cursor:pointer}' +
-    '.hr-fp-row:hover td{background:rgba(141,1,93,.06)}' +
-    '.hr-fp-row .hr-fp-arrow{display:inline-block;width:1em;transition:transform .15s}' +
-    '.hr-fp-row.open .hr-fp-arrow{transform:rotate(90deg)}' +
-    '.hr-fp-days{margin:6px 0 14px}' +
-    '@media screen and (max-width:840px){' +
-    '.hr-list-table tr.hr-fp-detail{border:0;padding:0;background:none;margin-top:-4px}' +
-    '.hr-list-table tr.hr-fp-detail>td{display:block;padding:0}' +
-    '.hr-list-table tr.hr-fp-detail>td::before{display:none}' +
-    '.hr-fp-days .hr-list-table tr{margin-bottom:8px}' +
-    '}' +
-    '.hr-fp-one{color:#b45309;font-weight:600}' +
-    '.hr-fp-off{opacity:.75}' +
-    '.hr-fp-tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:#fde68a;color:#78350f;margin-left:6px;vertical-align:middle}' +
-    '.hr-fp-me{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:#8d015d;color:#fff;margin-left:6px;vertical-align:middle}' +
-    '.hr-fp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0 14px}' +
-    '.hr-fp-card{border:1px solid rgba(127,127,127,.25);border-radius:10px;padding:10px 12px}' +
-    '.hr-fp-card b{display:block;font-size:20px}' +
-    '.hr-fp-card span{font-size:12px;opacity:.75}';
-  document.head.appendChild(s);
-})();
+var _hrFp = { loaded: false, loading: false, month: '', months: [], people: [], view: '', message: '', code: '', day: '', search: '' };
 
 function hrFpEsc_(s) {
-  return typeof hrEsc_ === 'function' ? hrEsc_(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-  });
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
-
+function hrFpPad_(n) { return (n < 10 ? '0' : '') + n; }
+function hrFpMin_(t) {
+  var m = /^(\d{1,2}):(\d{2})/.exec(String(t || ''));
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
 function hrFpHours_(min) {
   min = Math.round(Number(min) || 0);
-  var h = Math.floor(min / 60), m = min % 60;
-  return h + ':' + (m < 10 ? '0' : '') + m;
+  return Math.floor(min / 60) + 'h ' + hrFpPad_(min % 60) + 'm';
 }
-
 function hrFpMonthLabel_(ym) {
-  var m = String(ym || '').match(/^(\d{4})-(\d{2})$/);
-  if (!m) return ym || '';
-  var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  return names[Number(m[2]) - 1] + ' ' + m[1];
+  var m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+  return m ? HR_FP_MONTHS[Number(m[2]) - 1] + ' ' + m[1] : String(ym || '');
+}
+function hrFpNiceDate_(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+  if (!m) return String(iso || '');
+  var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return HR_FP_DAYS[d.getDay()] + ' ' + Number(m[3]) + ' ' + HR_FP_MONTHS[Number(m[2]) - 1].slice(0, 3) + ' ' + m[1];
 }
 
-function hrFpDate_(iso) {
-  var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? m[3] + '/' + m[2] + '/' + m[1] : iso;
+/* d = [date, weekday, firstPunch, lastPunch, minutes] */
+function hrFpKind_(d) {
+  if (!d) return 'none';
+  if (d[2] && d[2] === d[3]) return 'one';
+  var first = hrFpMin_(d[2]);
+  if (first == null) return 'none';
+  return first > HR_FP_LATE_AFTER ? 'late' : 'ok';
 }
 
-function hrFpAvgTime_(list) {
-  var t = list.filter(Boolean).map(function (s) { var p = s.split(':'); return Number(p[0]) * 60 + Number(p[1]); });
-  if (!t.length) return '—';
-  var a = Math.round(t.reduce(function (x, y) { return x + y; }, 0) / t.length);
-  var h = Math.floor(a / 60), m = a % 60;
-  return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+function hrFpPerson_() {
+  for (var i = 0; i < _hrFp.people.length; i++) if (_hrFp.people[i].code === _hrFp.code) return _hrFp.people[i];
+  return null;
 }
 
-/* days: [date, weekday, firstPunch, lastPunch, minutes] */
-function hrFpStats_(p) {
-  var days = p.days || [];
-  var one = days.filter(function (d) { return d[2] && d[2] === d[3]; });
-  var full = days.filter(function (d) { return !(d[2] && d[2] === d[3]); });
-  return {
-    days: days.length,
-    one: one.length,
-    minutes: days.reduce(function (s, d) { return s + (Number(d[4]) || 0); }, 0),
-    avgIn: hrFpAvgTime_(full.map(function (d) { return d[2]; })),
-    avgOut: hrFpAvgTime_(full.map(function (d) { return d[3]; }))
-  };
-}
-
+/* ---------- load ---------- */
 function hrFpLoad_(month) {
-  var host = document.getElementById('hrFpHost');
   if (_hrFp.loading) return;
   _hrFp.loading = true;
-  if (host) host.innerHTML = '<p>Loading…</p>';
+  hrRenderFingerprint_();
   fetchJSONRetry({ action: 'getHrFingerprint', token: hrToken_(), month: month || '' }, 1, 60000).then(function (d) {
-    if (!d || d.ok === false) throw new Error((d && (d.message || d.error)) || 'Could not load fingerprint.');
+    if (!d || d.ok === false) {
+      var m = (d && (d.message || d.error)) || 'Could not load fingerprint.';
+      if (/unknown action/i.test(m)) m = 'The server is not updated yet (empire-api deploy needed).';
+      throw new Error(m);
+    }
     _hrFp.loaded = true;
     _hrFp.month = d.month || '';
     _hrFp.months = Array.isArray(d.months) ? d.months : [];
-    _hrFp.people = Array.isArray(d.people) ? d.people : [];
     _hrFp.view = d.view || '';
     _hrFp.message = d.message || '';
-    _hrFp.open = {};
-    if (_hrFp.view !== 'hr') {
-      _hrFp.people.forEach(function (p) { if (p.mine) _hrFp.open[p.code] = true; });
+    var people = Array.isArray(d.people) ? d.people : [];
+    if (_hrFp.view === 'hr') {
+      // HR list: Employees-list people by name, then IDs not in HR.
+      people.sort(function (a, b) {
+        if (a.onList !== b.onList) return a.onList ? -1 : 1;
+        return String(a.name || '').localeCompare(String(b.name || ''));
+      });
     }
-    hrFpFillFilters_();
+    _hrFp.people = people;
+    var keep = hrFpPerson_();
+    if (!keep) {
+      var mine = people.filter(function (p) { return p.mine; })[0];
+      _hrFp.code = mine ? mine.code : (people[0] ? people[0].code : '');
+    }
+    _hrFp.day = '';
   }).catch(function (err) {
-    if (host) host.innerHTML = '<p>' + hrFpEsc_(err.message || 'Could not load fingerprint.') + '</p>';
+    _hrFp.loaded = true;
+    _hrFp.people = [];
+    _hrFp.message = err.message || 'Could not load fingerprint.';
   }).then(function () {
     _hrFp.loading = false;
-    if (_hrFp.loaded) hrRenderFingerprint_();
+    hrRenderFingerprint_();
   });
-}
-
-function hrFpFillFilters_() {
-  var ms = document.getElementById('hrFpMonth');
-  if (ms) {
-    ms.innerHTML = _hrFp.months.length
-      ? _hrFp.months.map(function (m) { return '<option value="' + hrFpEsc_(m) + '"' + (m === _hrFp.month ? ' selected' : '') + '>' + hrFpEsc_(hrFpMonthLabel_(m)) + '</option>'; }).join('')
-      : '<option value="">—</option>';
-  }
-  var isHr = _hrFp.view === 'hr';
-  ['hrFpDeptWrap', 'hrFpShowWrap'].forEach(function (id) {
-    var el = document.getElementById(id);
-    if (el) el.style.display = isHr ? '' : 'none';
-  });
-  var ds = document.getElementById('hrFpDept');
-  if (ds) {
-    var keep = ds.value;
-    var seen = {};
-    _hrFp.people.forEach(function (p) { if (p.department) seen[p.department] = 1; });
-    ds.innerHTML = '<option value="">All departments</option>' + Object.keys(seen).sort().map(function (d) {
-      return '<option value="' + hrFpEsc_(d) + '">' + hrFpEsc_(d) + '</option>';
-    }).join('');
-    ds.value = seen[keep] ? keep : '';
-  }
-}
-
-function hrFpChangeMonth_() {
-  hrFpLoad_(hrVal_('hrFpMonth'));
-}
-
-function hrFpToggle_(code) {
-  _hrFp.open[code] = !_hrFp.open[code];
-  hrRenderFingerprint_();
-}
-
-function hrRenderFingerprint_() {
-  var host = document.getElementById('hrFpHost');
-  var summary = document.getElementById('hrFpSummary');
-  if (!host) return;
-  if (!_hrFp.loaded) { hrFpLoad_(''); return; }
-  var isHr = _hrFp.view === 'hr';
-  var q = hrVal_('hrFpSearch').toLowerCase();
-  var dept = isHr ? hrVal_('hrFpDept') : '';
-  var show = isHr ? (hrVal_('hrFpShow') || 'list') : 'all';
-  var rows = _hrFp.people.filter(function (p) {
-    if (show === 'list' && !p.onList) return false;
-    if (show === 'aside' && p.onList) return false;
-    if (dept && p.department !== dept) return false;
-    if (!q) return true;
-    return [p.code, p.name, p.job, p.department, p.section].join(' ').toLowerCase().indexOf(q) !== -1;
-  });
-  var aside = _hrFp.people.filter(function (p) { return !p.onList; }).length;
-  if (summary) {
-    summary.textContent = hrFpMonthLabel_(_hrFp.month) + ' — ' + rows.length + ' employee' + (rows.length === 1 ? '' : 's') +
-      (isHr && aside ? ' · ' + aside + ' ID' + (aside === 1 ? '' : 's') + ' not in HR' : '');
-  }
-  if (!_hrFp.month) {
-    host.innerHTML = '<p>No fingerprint has been imported yet.</p>';
-    return;
-  }
-  if (!rows.length) {
-    host.innerHTML = '<p>' + hrFpEsc_(_hrFp.message || 'No fingerprint for this selection.') + '</p>';
-    return;
-  }
-  var h = '';
-  var me = !isHr ? rows.filter(function (p) { return p.mine; })[0] : null;
-  if (me) {
-    var st = hrFpStats_(me);
-    h += '<div class="hr-fp-cards">' +
-      '<div class="hr-fp-card"><b>' + st.days + '</b><span>Days with fingerprint</span></div>' +
-      '<div class="hr-fp-card"><b>' + hrFpHours_(st.minutes) + '</b><span>Total hours</span></div>' +
-      '<div class="hr-fp-card"><b>' + st.avgIn + '</b><span>Usual first punch</span></div>' +
-      '<div class="hr-fp-card"><b>' + st.avgOut + '</b><span>Usual last punch</span></div>' +
-      '<div class="hr-fp-card"><b class="' + (st.one ? 'hr-fp-one' : '') + '">' + st.one + '</b><span>Days with one punch only</span></div>' +
-      '</div>';
-  }
-  h += '<div class="hr-table-wrap"><table class="hr-list-table hr-fp-table"><thead><tr>' +
-    '<th>Code</th><th>Name</th><th>Department</th><th>Days</th><th>Total hours</th><th>Usual in</th><th>Usual out</th><th>One punch only</th>' +
-    '</tr></thead><tbody>';
-  rows.forEach(function (p) {
-    var st = hrFpStats_(p);
-    var open = !!_hrFp.open[p.code];
-    h += '<tr class="hr-fp-row' + (open ? ' open' : '') + '" onclick="hrFpToggle_(\'' + hrFpEsc_(String(p.code).replace(/'/g, '')) + '\')">' +
-      '<td><span class="hr-fp-arrow">▸</span> ' + hrFpEsc_(p.code) + '</td>' +
-      '<td><strong>' + hrFpEsc_(p.name || '—') + '</strong>' +
-      (p.mine ? '<span class="hr-fp-me">You</span>' : '') +
-      (isHr && !p.onList ? '<span class="hr-fp-tag">Not in HR</span>' : '') + '</td>' +
-      '<td>' + hrFpEsc_(p.department || '—') + '</td>' +
-      '<td>' + st.days + '</td>' +
-      '<td>' + hrFpHours_(st.minutes) + '</td>' +
-      '<td>' + st.avgIn + '</td>' +
-      '<td>' + st.avgOut + '</td>' +
-      '<td' + (st.one ? ' class="hr-fp-one"' : '') + '>' + st.one + '</td></tr>';
-    if (open) {
-      h += '<tr class="hr-fp-detail"><td colspan="8">' + hrFpDaysTable_(p) + '</td></tr>';
-    }
-  });
-  h += '</tbody></table></div>';
-  host.innerHTML = h;
-  if (typeof hrLabelListTables_ === 'function') hrLabelListTables_(host);
-}
-
-function hrFpDaysTable_(p) {
-  var days = p.days || [];
-  if (!days.length) return '<p class="hr-fp-days">No fingerprint this month.</p>';
-  var h = '<div class="hr-fp-days"><table class="hr-list-table"><thead><tr><th>Date</th><th>Day</th><th>First punch</th><th>Last punch</th><th>Hours</th></tr></thead><tbody>';
-  days.forEach(function (d) {
-    var one = d[2] && d[2] === d[3];
-    var wk = String(d[1] || '');
-    h += '<tr><td>' + hrFpEsc_(hrFpDate_(d[0])) + '</td><td>' + hrFpEsc_(wk) + '</td>' +
-      '<td>' + hrFpEsc_(d[2] || '—') + '</td>' +
-      '<td>' + (one ? '<span class="hr-fp-one">One punch only</span>' : hrFpEsc_(d[3] || '—')) + '</td>' +
-      '<td>' + (one ? '—' : hrFpHours_(d[4])) + '</td></tr>';
-  });
-  return h + '</tbody></table></div>';
 }
 
 function hrFpRefresh_() {
   _hrFp.loaded = false;
   hrFpLoad_(_hrFp.month);
+}
+
+/* ---------- draw ---------- */
+function hrFpBtn_(primary, disabled) {
+  return 'border:1px solid ' + (primary ? '#8d015d' : '#e6cddc') + ';background:' + (primary ? '#8d015d' : '#faf6f8') +
+    ';color:' + (primary ? '#fff' : '#8d015d') + ';border-radius:50px;padding:6px 14px;font-weight:700;cursor:pointer;' +
+    'box-shadow:none;transform:none;font-size:14px;' + (disabled ? 'opacity:.35;cursor:default;' : '');
+}
+
+function hrRenderFingerprint_() {
+  var pane = document.getElementById('fingerprint');
+  if (!pane) return;
+  if (!_hrFp.loaded && !_hrFp.loading) { hrFpLoad_(''); return; }
+
+  var h = '<div class="form-section" style="max-width:760px;">';
+  var p = hrFpPerson_();
+  h += '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+    '<h2 style="margin:0;flex:1;min-width:160px;">Fingerprint</h2>' +
+    '<button type="button" onclick="hrFpRefresh_()" style="' + hrFpBtn_(false) + '">Reload</button></div>';
+
+  if (_hrFp.loading) {
+    pane.innerHTML = h + '<p style="color:#5b6478;">Loading…</p></div>';
+    return;
+  }
+
+  // employee picker (HR and line managers)
+  if (_hrFp.people.length > 1) {
+    var q = _hrFp.search.toLowerCase();
+    var list = _hrFp.people.filter(function (x) {
+      if (!q || x.code === _hrFp.code) return true;
+      return [x.code, x.name, x.department].join(' ').toLowerCase().indexOf(q) !== -1;
+    });
+    if (_hrFp.view === 'hr') {
+      h += '<input type="search" placeholder="Search name or ID…" value="' + hrFpEsc_(_hrFp.search) + '" ' +
+        'oninput="hrFpSearch_(this.value)" autocomplete="off" style="width:100%;box-sizing:border-box;height:38px;border:1px solid #d5d8e0;' +
+        'border-radius:10px;padding:0 12px;font:inherit;font-size:14px;margin-bottom:8px;">';
+    }
+    h += '<select id="hrFpPick" onchange="hrFpPick_(this.value)" style="width:100%;height:40px;border:1px solid #d5d8e0;border-radius:10px;' +
+      'padding:0 10px;font:inherit;font-size:15px;margin-bottom:12px;">' +
+      list.map(function (x) {
+        return '<option value="' + hrFpEsc_(x.code) + '"' + (x.code === _hrFp.code ? ' selected' : '') + '>' +
+          hrFpEsc_((x.name || x.code) + (x.mine ? ' (me)' : '') + ' — ' + x.code + (x.onList ? '' : ' — not in HR')) + '</option>';
+      }).join('') + '</select>';
+  }
+
+  if (!_hrFp.month) {
+    pane.innerHTML = h + '<p style="color:#5b6478;">' + hrFpEsc_(_hrFp.message || 'No fingerprint has been imported yet.') + '</p></div>';
+    return;
+  }
+  if (!p) {
+    pane.innerHTML = h + '<p style="color:#a23a39;">' + hrFpEsc_(_hrFp.message || 'No employee found for this account.') + '</p></div>';
+    return;
+  }
+
+  h += '<div style="font-size:16px;font-weight:700;">' + hrFpEsc_(p.name || p.code) +
+    (!p.onList && _hrFp.view === 'hr' ? ' <span style="font-size:11px;padding:1px 8px;border-radius:10px;background:#fde68a;color:#78350f;vertical-align:middle;">Not in HR</span>' : '') + '</div>' +
+    '<div style="color:#5b6478;font-size:13px;margin:2px 0 12px;">' + hrFpEsc_([p.code, p.job, p.department].filter(Boolean).join(' · ')) + '</div>';
+
+  // month header
+  var mi = _hrFp.months.indexOf(_hrFp.month); // months are newest first
+  var older = mi >= 0 && mi < _hrFp.months.length - 1;
+  var newer = mi > 0;
+  h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
+    '<button type="button" aria-label="Previous month" onclick="hrFpMonthStep_(1)" ' + (older ? '' : 'disabled ') + 'style="' + hrFpBtn_(false, !older) + '">◀</button>' +
+    '<strong style="font-size:16px;">' + hrFpEsc_(hrFpMonthLabel_(_hrFp.month)) + '</strong>' +
+    '<button type="button" aria-label="Next month" onclick="hrFpMonthStep_(-1)" ' + (newer ? '' : 'disabled ') + 'style="' + hrFpBtn_(false, !newer) + '">▶</button></div>';
+
+  // grid
+  var byDate = {};
+  (p.days || []).forEach(function (d) { byDate[d[0]] = d; });
+  var ym = /^(\d{4})-(\d{2})$/.exec(_hrFp.month);
+  var year = Number(ym[1]), month = Number(ym[2]) - 1;
+  var first = new Date(year, month, 1).getDay();
+  var count = new Date(year, month + 1, 0).getDate();
+  var n = { ok: 0, late: 0, one: 0 }, minutes = 0, lateMin = 0;
+  h += '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">';
+  HR_FP_DAYS.forEach(function (d) {
+    h += '<div style="text-align:center;font-size:11px;font-weight:700;color:#8a90a0;padding:2px 0;">' + d + '</div>';
+  });
+  for (var i = 0; i < first; i++) h += '<div></div>';
+  for (var day = 1; day <= count; day++) {
+    var iso = year + '-' + hrFpPad_(month + 1) + '-' + hrFpPad_(day);
+    var rec = byDate[iso];
+    var kind = hrFpKind_(rec);
+    if (kind !== 'none') n[kind]++;
+    if (rec && kind !== 'one') minutes += Number(rec[4]) || 0;
+    if (kind === 'late') lateMin += hrFpMin_(rec[2]) - HR_FP_LATE_AFTER;
+    var bg = HR_FP_COLORS[kind];
+    var fg = kind === 'none' ? '#232a3d' : '#fff';
+    var sel = iso === _hrFp.day;
+    h += '<button type="button" onclick="hrFpDay_(\'' + iso + '\')" style="all:unset;box-sizing:border-box;cursor:pointer;min-height:48px;' +
+      'border-radius:10px;background:' + bg + ';color:' + fg + ';padding:4px 5px;display:flex;flex-direction:column;justify-content:space-between;' +
+      (sel ? 'outline:3px solid #185fa5;outline-offset:-1px;' : '') + '">' +
+      '<span style="font-size:13px;font-weight:700;line-height:1;">' + day + '</span>' +
+      (rec && rec[2] ? '<span style="font-size:11px;font-weight:600;text-align:right;line-height:1;">' + hrFpEsc_(rec[2]) + '</span>' : '') +
+      '</button>';
+  }
+  h += '</div>';
+
+  // legend
+  var sq = function (c, bd) {
+    return '<span style="width:12px;height:12px;border-radius:3px;background:' + c + ';border:1px solid ' + (bd || c) + ';display:inline-block;"></span>';
+  };
+  h += '<div style="display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 2px;font-size:12px;color:#5b6478;">' +
+    '<span style="display:inline-flex;align-items:center;gap:5px;">' + sq(HR_FP_COLORS.ok) + 'In by 08:15</span>' +
+    '<span style="display:inline-flex;align-items:center;gap:5px;">' + sq(HR_FP_COLORS.late) + 'Late (after 08:15)</span>' +
+    '<span style="display:inline-flex;align-items:center;gap:5px;">' + sq(HR_FP_COLORS.one) + 'One punch only</span>' +
+    '<span style="display:inline-flex;align-items:center;gap:5px;">' + sq(HR_FP_COLORS.none, '#d5d8e0') + 'No fingerprint</span></div>';
+
+  // chosen day
+  if (_hrFp.day) {
+    var r = byDate[_hrFp.day];
+    var k = hrFpKind_(r);
+    h += '<div style="border:1px solid #efe8ed;border-radius:10px;padding:10px 12px;margin-top:12px;">' +
+      '<strong>' + hrFpEsc_(hrFpNiceDate_(_hrFp.day)) + '</strong>';
+    if (!r) {
+      h += '<div style="color:#5b6478;margin-top:4px;">No fingerprint this day.</div>';
+    } else {
+      h += '<div style="display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;">' +
+        '<span>In: <strong style="color:' + (k === 'late' ? HR_FP_COLORS.late : k === 'ok' ? HR_FP_COLORS.ok : '#232a3d') + ';">' + hrFpEsc_(r[2] || '—') + '</strong>' +
+        (k === 'late' ? ' <span style="color:' + HR_FP_COLORS.late + ';">(' + (hrFpMin_(r[2]) - HR_FP_LATE_AFTER) + ' min late)</span>' : '') + '</span>' +
+        '<span>Out: <strong>' + (k === 'one' ? '—' : hrFpEsc_(r[3] || '—')) + '</strong></span>' +
+        '<span>Hours: <strong>' + (k === 'one' ? '—' : hrFpHours_(r[4])) + '</strong></span></div>' +
+        (k === 'one' ? '<div style="color:#b26a00;margin-top:4px;">One punch only (' + hrFpEsc_(r[2]) + ') — the other punch is missing.</div>' : '');
+    }
+    h += '</div>';
+  } else {
+    h += '<p style="color:#8a90a0;font-size:12px;margin:8px 0 0;">Tap a day to see in, out and hours.</p>';
+  }
+
+  // month totals
+  var tile = function (num, lbl, c) {
+    return '<div style="flex:1 1 90px;border:1px solid #efe8ed;border-radius:10px;padding:8px 10px;">' +
+      '<div style="font-size:18px;font-weight:800;' + (c ? 'color:' + c + ';' : '') + '">' + num + '</div>' +
+      '<div style="font-size:12px;color:#5b6478;">' + lbl + '</div></div>';
+  };
+  h += '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">' +
+    tile(n.ok, 'On time', HR_FP_COLORS.ok) +
+    tile(n.late, 'Late' + (lateMin ? ' (' + lateMin + ' min)' : ''), HR_FP_COLORS.late) +
+    tile(n.one, 'One punch only', '#b26a00') +
+    tile(hrFpHours_(minutes), 'Total hours') + '</div>';
+
+  h += '</div>';
+  pane.innerHTML = h;
+}
+
+/* ---------- actions ---------- */
+function hrFpPick_(code) {
+  _hrFp.code = code;
+  _hrFp.day = '';
+  hrRenderFingerprint_();
+}
+function hrFpSearch_(v) {
+  _hrFp.search = v;
+  var q = String(v || '').toLowerCase();
+  // jump to the first match so the calendar follows the search
+  if (q) {
+    var hit = _hrFp.people.filter(function (x) {
+      return [x.code, x.name, x.department].join(' ').toLowerCase().indexOf(q) !== -1;
+    })[0];
+    if (hit) { _hrFp.code = hit.code; _hrFp.day = ''; }
+  }
+  hrRenderFingerprint_();
+  var box = document.querySelector('#fingerprint input[type=search]');
+  if (box) { box.focus(); try { box.setSelectionRange(box.value.length, box.value.length); } catch (e) {} }
+}
+function hrFpDay_(iso) {
+  _hrFp.day = _hrFp.day === iso ? '' : iso;
+  hrRenderFingerprint_();
+}
+function hrFpMonthStep_(step) {
+  var i = _hrFp.months.indexOf(_hrFp.month) + step;
+  if (i < 0 || i >= _hrFp.months.length) return;
+  _hrFp.loaded = false;
+  hrFpLoad_(_hrFp.months[i]);
 }
