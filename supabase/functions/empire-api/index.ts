@@ -23,6 +23,7 @@ import * as storage from "./handlers_storage.ts";
 import * as users from "./handlers_users.ts";
 import * as carpark from "./handlers_carpark.ts";
 import * as hse from "./handlers_hse.ts";
+import * as e3m from "./handlers_e3m.ts";
 import { pickCompany, runWithCompany } from "./company.ts";
 
 const CORS = {
@@ -66,7 +67,7 @@ function json(obj: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-11-29-e3-cleaning"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-11-30-e3-maintenance"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 
@@ -176,6 +177,25 @@ Deno.serve(async (req) => {
       if (!hseAuth.ok) return json(hseAuth);
       hseAuth = await enrichAuthRole(hseAuth as AuthOk);
       return json(await hseHandlers[action](body, hseAuth as AuthOk));
+    }
+
+    // E3 Maintenance: technician checklists + tasks from the portal. Access is checked in handlers_e3m.ts.
+    const e3mHandlers: Record<string, (b: Record<string, unknown>, a: AuthOk) => Promise<unknown>> = {
+      getE3mSetup: e3m.handleGetE3mSetup,
+      getE3mChecks: e3m.handleGetE3mChecks,
+      saveE3mCheck: e3m.handleSaveE3mCheck,
+      getE3mProblems: e3m.handleGetE3mProblems,
+      setE3mProblemFixed: e3m.handleSetE3mProblemFixed,
+      getE3mTasks: e3m.handleGetE3mTasks,
+      createE3mTask: e3m.handleCreateE3mTask,
+      completeE3mTask: e3m.handleCompleteE3mTask,
+      setE3mTaskStatus: e3m.handleSetE3mTaskStatus,
+    };
+    if (e3mHandlers[action]) {
+      let e3mAuth = await verifyTokenSession(String(body.token || ""));
+      if (!e3mAuth.ok) return json(e3mAuth);
+      e3mAuth = await enrichAuthRole(e3mAuth as AuthOk);
+      return json(await e3mHandlers[action](body, e3mAuth as AuthOk));
     }
 
     const requiredDept = TRASH_ACTIONS[action] ? String(body.dept || "") : DEPT_BY_ACTION[action];

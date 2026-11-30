@@ -213,7 +213,7 @@
 
   <script src="config.js?v=2026-09-27-gailan-sig"></script>
   <script src="assets/empire-api.js?v=2026-11-09-e2-e3"></script>
-  <script src="assets/empire-auth.js?v=2026-11-29-e3-cleaning"></script>
+  <script src="assets/empire-auth.js?v=2026-11-30-e3-maintenance"></script>
   <script src="assets/empire-core.js?v=2026-09-27-gailan-sig"></script>
   <script src="assets/empire-sw-update.js?v=2026-09-27-gailan-sig"></script>
   <script src="assets/empire-sig-clean.js?v=2026-11-09-sig-fullsize"></script>
@@ -338,7 +338,14 @@
       { key: 'warehouse_sig_received', label: 'Sign: Received by', child: true, parent: 'warehouse' },
       { key: 'car_park_mod', label: 'Car Park', n: 15, group: true },
       { key: 'car_park', label: 'Portal: apartments, reports, dashboard', child: true, parent: 'car_park_mod' },
-      { key: 'car_park_security', label: 'Security: report cars (phone)', child: true, parent: 'car_park_mod' }
+      { key: 'car_park_security', label: 'Security: report cars (phone)', child: true, parent: 'car_park_mod' },
+      { key: 'e3_maint_mod', label: 'E3 Maintenance', n: 17, group: true },
+      { key: 'e3_maint', label: 'Portal: today, report, problems, send tasks', child: true, parent: 'e3_maint_mod' },
+      { key: 'e3_maint_painter', label: 'Painter: checklist + tasks (phone)', child: true, parent: 'e3_maint_mod' },
+      { key: 'e3_maint_carpenter', label: 'Carpenter: checklist + tasks (phone)', child: true, parent: 'e3_maint_mod' },
+      { key: 'e3_maint_electrical', label: 'Electrical: checklist + tasks (phone)', child: true, parent: 'e3_maint_mod' },
+      { key: 'e3_maint_plumber', label: 'Plumber: checklist + tasks (phone)', child: true, parent: 'e3_maint_mod' },
+      { key: 'e3_maint_mechanical', label: 'Mechanical room: checklist + tasks (phone)', child: true, parent: 'e3_maint_mod' }
     ];
 
     function resetExpandedGroups(access) {
