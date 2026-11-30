@@ -332,3 +332,42 @@ function hrAttSyncNav_() {
 setInterval(hrAttSyncNav_, 1000);
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hrAttSyncNav_);
 else hrAttSyncNav_();
+
+/* Phone menu (body.hr-field-nav): Refresh moves from the bottom bar to the top-right of the header,
+ * across from the logo. On the computer layout it stays in the side menu. */
+(function hrHeadRefreshStyle_() {
+  if (document.getElementById('hrHeadRefreshStyle')) return;
+  var s = document.createElement('style');
+  s.id = 'hrHeadRefreshStyle';
+  s.textContent =
+    'body.hr-field-nav .sidebar-top{display:flex;align-items:center;justify-content:space-between;gap:10px}' +
+    '.sidebar-top .hr-head-refresh{all:unset;box-sizing:border-box;cursor:pointer;width:44px;height:44px;border-radius:50%;' +
+    'display:inline-flex;align-items:center;justify-content:center;border:1px solid #e6cddc;background:#faf6f8;color:#8d015d;flex:none}' +
+    '.sidebar-top .hr-head-refresh:active{background:#f3e8ef}' +
+    '.sidebar-top .hr-head-refresh .lbl{display:none !important}' +
+    '.sidebar-top .hr-head-refresh .nav-icon{display:inline-flex;margin:0}' +
+    '.sidebar-top .hr-head-refresh svg{width:22px;height:22px}' +
+    '.sidebar-top .hr-head-refresh .spinning svg{animation:hrHeadSpin .8s linear infinite;transform-origin:50% 50%}' +
+    '@keyframes hrHeadSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}';
+  document.head.appendChild(s);
+})();
+
+function hrHeadRefreshSync_() {
+  var icon = document.getElementById('navRefreshIcon');
+  var btn = icon && icon.closest('button');
+  var top = document.querySelector('.sidebar-top');
+  var home = document.getElementById('hrSettingsWrap');
+  if (!btn || !top || !home) return;
+  var phone = document.body.classList.contains('hr-field-nav');
+  if (phone && btn.parentNode !== top) {
+    btn.classList.add('hr-head-refresh');
+    btn.setAttribute('aria-label', 'Refresh');
+    top.appendChild(btn);
+  } else if (!phone && btn.parentNode !== home) {
+    btn.classList.remove('hr-head-refresh');
+    home.insertBefore(btn, home.firstChild);
+  }
+}
+setInterval(hrHeadRefreshSync_, 1000);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hrHeadRefreshSync_);
+else hrHeadRefreshSync_();
