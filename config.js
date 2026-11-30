@@ -1,7 +1,14 @@
 /** Empire World EGS — shared config (Phase 2) */
 
-/** Supabase Edge Function that serves every page. */
-const EMPIRE_API_URL = 'https://nobcitpaudeopzfymgzi.supabase.co/functions/v1/empire-api';
+/** Supabase Edge Function that serves every page.
+ *  The database lives in Mumbai (ap-south-1). Without the region pin, Supabase runs the
+ *  function near the user (Europe) and every database query crosses to Mumbai and back,
+ *  so each call took 2–3× longer. Pinning the function next to the database fixes that.
+ *  The Charging Electricity page keeps the old address (Bobby / charging rule in CLAUDE.md). */
+const EMPIRE_API_URL = 'https://nobcitpaudeopzfymgzi.supabase.co/functions/v1/empire-api' +
+  (/charging-electricity/i.test(String((typeof location !== 'undefined' && location.pathname) || ''))
+    ? ''
+    : '?forceFunctionRegion=ap-south-1');
 
 /** Old name still read by many pages; it points at Supabase, not Google. */
 const GOOGLE_SCRIPT_URL = EMPIRE_API_URL;
