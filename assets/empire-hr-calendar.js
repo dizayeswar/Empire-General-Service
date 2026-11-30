@@ -302,6 +302,9 @@
   }
 
   function open(code) {
+    // The pop-up and the Attendance page share the id hrCalCard: empty the page copy first.
+    var inPage = document.getElementById('hrCalCard');
+    if (inPage && !document.getElementById('hrCalWin') && inPage.parentNode) inPage.parentNode.innerHTML = '';
     state.host = null;
     var now = new Date();
     state.year = now.getFullYear();
