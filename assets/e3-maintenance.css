@@ -163,3 +163,11 @@ html[data-theme="dark"] .em-c-missday { background:rgba(197,80,79,0.22); color:#
 .em-task-group > h3 { display:flex; align-items:center; gap:8px; }
 .em-task-n { font-size:12px; font-weight:800; padding:2px 9px; border-radius:999px; background:rgba(0,0,0,0.08); }
 .em-task-group .dt-card { margin:0; }
+
+/* Phone tasks: To do / Done tabs. */
+.em-task-tabs { padding:0 0 12px; }
+.em-task-tabs button { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.em-task-tabs button.em-tt-todo.on { background:#d98a00; border-color:#d98a00; }
+.em-task-tabs button.em-tt-done.on { background:#1f9d63; border-color:#1f9d63; }
+.em-task-tabs button.on .em-task-n { background:rgba(255,255,255,0.28); color:#fff; }
+.em-task-empty { text-align:center; padding:24px 8px; }
