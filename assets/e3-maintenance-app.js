@@ -6,7 +6,7 @@ var EM_SECTION_KEYS = {
   painter: 'e3_maint_painter', carpenter: 'e3_maint_carpenter', electrical: 'e3_maint_electrical',
   plumber: 'e3_maint_plumber', mechanical: 'e3_maint_mechanical'
 };
-var EM_SECTION_ICON = { painter: '🎨', carpenter: '🪚', electrical: '⚡', plumber: '🚰', mechanical: '⚙️' };
+var EM_SECTION_ICON = { painter: '🖌️', carpenter: '🪚', electrical: '⚡', plumber: '🚰', mechanical: '⚙️' };
 var EM_MARKS = [
   { key: 'good', icon: '✅', label: 'Good' },
   { key: 'fixed', icon: '🔧', label: 'Fixed' },
