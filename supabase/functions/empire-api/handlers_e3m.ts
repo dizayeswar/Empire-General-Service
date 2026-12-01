@@ -35,6 +35,8 @@ const SECTION_LABEL: Record<Section, string> = {
   mechanical: "Mechanical room",
 };
 const TOWERS = ["T2", "T3", "T4", "T5"];
+// The mechanical room is shared: one room for T3 + T4 and one for T2 + T5 (checked per room, not per tower).
+const MECH_ROOMS = ["T3-T4", "T2-T5"];
 const FLOORS = ["G", ...Array.from({ length: 22 }, (_, i) => String(i + 1))];
 const STATUSES = ["good", "fixed", "problem"];
 const PRIORITIES = ["urgent", "high", "normal", "low"];
@@ -66,8 +68,7 @@ const PLUMBER = items([
   "Flush tank", "Toilet seat cover", "Hand bidet sprayer", "Sink", "Stone vanity top", "Faucet",
   "Soap holder", "Toilet paper holder", "Toilet bowl (WC pan)", "Angle valve",
 ]);
-const MECH_ALL = items(["Submersible pump"]);
-const MECH_T45 = items(["Submersible pump", "Electric submersible pump"]);
+const MECH = items(["Submersible pump", "Electric submersible pump"]);
 
 /** The checklist for one section in one tower. */
 function checklistFor(section: Section, tower: string): Item[] {
@@ -75,7 +76,11 @@ function checklistFor(section: Section, tower: string): Item[] {
   if (section === "carpenter") return CARPENTER;
   if (section === "electrical") return ELECTRICAL;
   if (section === "plumber") return PLUMBER;
-  return tower === "T4" || tower === "T5" ? MECH_T45 : MECH_ALL;
+  return MECH;
+}
+/** The places a section is checked in: towers, or the two shared rooms for mechanical. */
+function towersFor(section: Section): string[] {
+  return section === "mechanical" ? MECH_ROOMS : TOWERS;
 }
 function hasFloors(section: Section) {
   return section !== "mechanical";
@@ -202,7 +207,7 @@ export async function handleGetE3mSetup(_body: Body, auth: AuthOk) {
   const checklists: Record<string, Record<string, Item[]>> = {};
   for (const s of SECTIONS) {
     checklists[s] = {};
-    for (const t of TOWERS) checklists[s][t] = checklistFor(s, t);
+    for (const t of towersFor(s)) checklists[s][t] = checklistFor(s, t);
   }
   const today = todayBaghdad();
   return {
@@ -211,7 +216,7 @@ export async function handleGetE3mSetup(_body: Body, auth: AuthOk) {
     portal,
     canWrite: portal === "write",
     mySections: secs,
-    sections: SECTIONS.map((s) => ({ key: s, label: SECTION_LABEL[s], floors: hasFloors(s) })),
+    sections: SECTIONS.map((s) => ({ key: s, label: SECTION_LABEL[s], floors: hasFloors(s), towers: towersFor(s) })),
     towers: TOWERS,
     floors: FLOORS,
     checklists,
@@ -256,7 +261,7 @@ export async function handleSaveE3mCheck(body: Body, auth: AuthOk) {
   if (!section) return fail("Choose the section.", "bad_input");
   if (!mySections(auth).includes(section)) return fail("You cannot fill the " + SECTION_LABEL[section] + " checklist.");
   const tower = str(body.tower, 5).toUpperCase();
-  if (!TOWERS.includes(tower)) return fail("Choose the tower.", "bad_input");
+  if (!towersFor(section).includes(tower)) return fail("Choose the tower.", "bad_input");
   const floor = hasFloors(section) ? str(body.floor, 3).toUpperCase() : "";
   if (hasFloors(section) && !FLOORS.includes(floor)) return fail("Choose the floor.", "bad_input");
 
@@ -392,7 +397,9 @@ export async function handleCreateE3mTask(body: Body, auth: AuthOk) {
   const section = asSection(body.section);
   if (!section) return fail("Choose the section.", "bad_input");
   const tower = str(body.tower, 5).toUpperCase();
-  if (!TOWERS.includes(tower)) return fail("Choose the tower.", "bad_input");
+  // Mechanical tasks may name a shared room (T3-T4 / T2-T5) or one tower.
+  const places = section === "mechanical" ? [...MECH_ROOMS, ...TOWERS] : TOWERS;
+  if (!places.includes(tower)) return fail("Choose the tower.", "bad_input");
   const floor = str(body.floor, 3).toUpperCase();
   if (floor && !FLOORS.includes(floor)) return fail("Unknown floor.", "bad_input");
   const description = str(body.description, 2000);
