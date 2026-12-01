@@ -30,3 +30,14 @@ supabase/migrations/*fingerprint*
 
 # Copies of files removed from the public website on 2026-11-30 — keep on this PC only
 private-files/
+
+# Loose reports and signatures in the project folder (staff names, call data, signatures) — keep on this PC only
+/*.pdf
+/*.xlsx
+/*.xls
+/*.csv
+/signature-*.png
+blurred-screenshots/
+
+# Python cache
+__pycache__/
