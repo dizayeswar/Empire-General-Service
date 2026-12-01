@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="assets/empire.css?v=2026-09-22-search-pill">
 <link rel="stylesheet" href="assets/empire-civil-worker.css?v=2026-09-22-search-pill">
 <link rel="stylesheet" href="assets/car-park.css?v=2026-11-16-offline">
-<link rel="stylesheet" href="assets/e3-maintenance.css?v=2026-12-01-e3m-roller">
+<link rel="stylesheet" href="assets/e3-maintenance.css?v=2026-12-01-e3m-monthly">
 </head>
 <body class="auth-login-visible">
 <div class="login-page show" id="loginPage">
@@ -51,7 +51,7 @@
     </div>
   </header>
   <div class="tabs">
-    <button type="button" class="tab-btn active" id="emTabToday" onclick="emDeskTab_('today')">Today</button>
+    <button type="button" class="tab-btn active" id="emTabToday" onclick="emDeskTab_('today')">Month</button>
     <button type="button" class="tab-btn" id="emTabReport" onclick="emDeskTab_('report')">Report</button>
     <button type="button" class="tab-btn" id="emTabProblems" onclick="emDeskTab_('problems')">Problems <span id="emProblemCount" class="side-nav-badge" style="display:none"></span></button>
     <button type="button" class="tab-btn" id="emTabTasks" onclick="emDeskTab_('tasks')">Tasks <span id="emTaskCount" class="side-nav-badge" style="display:none"></span></button>
@@ -61,12 +61,12 @@
     <div class="form-section">
       <div class="form-row">
         <div class="form-group">
-          <label for="emTodayDay">Day</label>
-          <input type="date" id="emTodayDay" onchange="emLoadToday_(true)">
+          <label for="emTodayDay">Month (26th – 25th) <span id="emMonthRange" class="dt-sub"></span></label>
+          <input type="month" id="emTodayDay" onchange="emLoadToday_(true)">
         </div>
         <div class="form-group"><label>&nbsp;</label><button type="button" onclick="emLoadToday_(true)">Refresh</button></div>
       </div>
-      <p class="dt-hint">Each square is one floor (G, 1–22). <span class="em-legend em-c-ok"></span> checked, all good or fixed · <span class="em-legend em-c-bad"></span> checked, has a problem · <span class="em-legend em-c-none"></span> not checked. Tap a square to see the checklist.</p>
+      <p class="dt-hint">Painter, carpenter, electrical and plumber check each floor once a month: each square is one floor (G, 1–22). Mechanical is daily (not Friday): each square is one day. <span class="em-legend em-c-ok"></span> checked, all good or fixed · <span class="em-legend em-c-bad"></span> checked, has a problem · <span class="em-legend em-c-none"></span> not checked. Tap a square to see the checklist.</p>
       <div id="emToday"><p>Loading…</p></div>
     </div>
   </div>
@@ -224,7 +224,7 @@
 <script src="assets/empire-api.js?v=2026-09-15-sec-acc"></script>
 <script src="assets/empire-auth.js?v=2026-11-30-e3-maintenance"></script>
 <script src="assets/empire-core.js?v=2026-09-15-sec-acc"></script>
-<script src="assets/e3-maintenance-i18n.js?v=2026-12-01-e3m-offline"></script>
-<script src="assets/e3-maintenance-app.js?v=2026-12-01-e3m-roller"></script>
+<script src="assets/e3-maintenance-i18n.js?v=2026-12-01-e3m-monthly"></script>
+<script src="assets/e3-maintenance-app.js?v=2026-12-01-e3m-monthly"></script>
 </body>
 </html>

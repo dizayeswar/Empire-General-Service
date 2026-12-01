@@ -116,6 +116,22 @@ function filledWhen(v: unknown): { day: string; at: string } {
   const ms = isFinite(t) && t <= nowMs + 10 * 60000 && t >= nowMs - 3 * 86400000 ? Math.min(t, nowMs) : nowMs;
   return { day: new Date(ms + 3 * 3600 * 1000).toISOString().slice(0, 10), at: new Date(ms).toISOString() };
 }
+/**
+ * Checklist month: the 26th starts the next month (26 Nov – 25 Dec = December), same rule as Cleaning.
+ * Painter / carpenter / electrical / plumber check each floor once a month; mechanical is daily.
+ */
+function monthOf(d: string): { start: string; end: string; key: string } {
+  let y = Number(d.slice(0, 4));
+  let m = Number(d.slice(5, 7));
+  if (Number(d.slice(8, 10)) >= 26) {
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+  const pm = m === 1 ? 12 : m - 1;
+  const py = m === 1 ? y - 1 : y;
+  const two = (n: number) => String(n).padStart(2, "0");
+  return { start: `${py}-${two(pm)}-26`, end: `${y}-${two(m)}-25`, key: `${y}-${two(m)}` };
+}
 function isFriday(d: string): boolean {
   return new Date(d + "T00:00:00Z").getUTCDay() === 5;
 }
@@ -222,6 +238,7 @@ export async function handleGetE3mSetup(_body: Body, auth: AuthOk) {
     checklists,
     today,
     todayIsFriday: isFriday(today),
+    month: monthOf(today),
   };
 }
 
@@ -239,7 +256,10 @@ export async function handleGetE3mChecks(body: Body, auth: AuthOk) {
     if (from > to) [from, to] = [to, from];
     if (new Date(to).getTime() - new Date(from).getTime() > 400 * 86400000) from = addDays(to, -400);
   } else {
-    from = to = today;
+    // Phone: this month's floor checks (one per floor per month) and the mechanical checks; the page
+    // shows a mechanical room as done only for today's check.
+    from = monthOf(today).start;
+    to = today;
     sections = secs;
   }
   if (!sections.length) return { ok: true, success: true, checks: [], from, to };
@@ -293,10 +313,18 @@ export async function handleSaveE3mCheck(body: Body, auth: AuthOk) {
     updated_at: now,
   };
 
-  const { data: existing, error: e1 } = await sb().from("e3m_checks").select("*")
-    .eq("section", section).eq("tower", tower).eq("floor", floor).eq("check_day", today)
-    .is("deleted_at", null).maybeSingle();
+  // Floor sections keep one checklist per floor per month (saving again replaces it); mechanical one per day.
+  let find = sb().from("e3m_checks").select("*")
+    .eq("section", section).eq("tower", tower).eq("floor", floor).is("deleted_at", null);
+  if (hasFloors(section)) {
+    const mo = monthOf(today);
+    find = find.gte("check_day", mo.start).lte("check_day", mo.end);
+  } else {
+    find = find.eq("check_day", today);
+  }
+  const { data: found, error: e1 } = await find.order("updated_at", { ascending: false }).limit(1);
   if (e1) throw e1;
+  const existing = ((found || []) as Row[])[0] || null;
   if (existing && new Date(String(existing.updated_at)).getTime() > new Date(now).getTime()) {
     // A newer copy of this floor is already saved: keep it, the late one is not needed any more.
     return { ok: true, success: true, stale: true, check: checkToApi(existing as Row) };
