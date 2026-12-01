@@ -104,6 +104,13 @@ function addDays(d: string, n: number): string {
 function todayBaghdad(): string {
   return new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
 }
+/** Day (Baghdad) and time a checklist was filled. Bad, future or older than 3 days → now. */
+function filledWhen(v: unknown): { day: string; at: string } {
+  const nowMs = Date.now();
+  const t = new Date(str(v, 40)).getTime();
+  const ms = isFinite(t) && t <= nowMs + 10 * 60000 && t >= nowMs - 3 * 86400000 ? Math.min(t, nowMs) : nowMs;
+  return { day: new Date(ms + 3 * 3600 * 1000).toISOString().slice(0, 10), at: new Date(ms).toISOString() };
+}
 function isFriday(d: string): boolean {
   return new Date(d + "T00:00:00Z").getUTCDay() === 5;
 }
@@ -238,7 +245,12 @@ export async function handleGetE3mChecks(body: Body, auth: AuthOk) {
   return { ok: true, success: true, checks: rows.map(checkToApi), from, to, today };
 }
 
-/** Save today's checklist for one section + tower + floor. Saving again the same day replaces it. */
+/**
+ * Save the checklist for one section + tower + floor and day. Saving again the same day replaces it.
+ * filledAt (optional): when the technician pressed Save. A phone with no signal keeps the checklist and
+ * sends it later; it still counts for the day it was filled (up to 3 days back), and it never replaces
+ * a copy of the same floor that was saved after it.
+ */
 export async function handleSaveE3mCheck(body: Body, auth: AuthOk) {
   const section = asSection(body.section);
   if (!section) return fail("Choose the section.", "bad_input");
@@ -266,8 +278,7 @@ export async function handleSaveE3mCheck(body: Body, auth: AuthOk) {
     out.push({ key: def.key, label: def.label, status, note, photos });
   }
   const count = (s: string) => out.filter((i) => i.status === s).length;
-  const today = todayBaghdad();
-  const now = new Date().toISOString();
+  const { day: today, at: now } = filledWhen(body.filledAt);
   const row: Row = {
     items: out,
     good_count: count("good"),
@@ -277,10 +288,14 @@ export async function handleSaveE3mCheck(body: Body, auth: AuthOk) {
     updated_at: now,
   };
 
-  const { data: existing, error: e1 } = await sb().from("e3m_checks").select("id")
+  const { data: existing, error: e1 } = await sb().from("e3m_checks").select("*")
     .eq("section", section).eq("tower", tower).eq("floor", floor).eq("check_day", today)
     .is("deleted_at", null).maybeSingle();
   if (e1) throw e1;
+  if (existing && new Date(String(existing.updated_at)).getTime() > new Date(now).getTime()) {
+    // A newer copy of this floor is already saved: keep it, the late one is not needed any more.
+    return { ok: true, success: true, stale: true, check: checkToApi(existing as Row) };
+  }
   let saved: Row;
   if (existing) {
     const { data, error } = await sb().from("e3m_checks").update(row).eq("id", existing.id).select("*").single();

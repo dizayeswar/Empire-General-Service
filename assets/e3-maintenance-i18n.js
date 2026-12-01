@@ -45,7 +45,16 @@ var EM_STRINGS = {
     noInternet: 'No internet. Check your signal and tap refresh.',
     pushAsk: '🔔 Get an alert on this phone when a new task is sent to you.', pushAllow: 'Allow',
     pushHome: '🔔 For task alerts on iPhone: tap Share, then Add to Home Screen, and open E3 Maintenance from that icon.',
-    pushBlocked: '🔕 Task alerts are blocked on this phone. Allow notifications for this site in the phone settings.'
+    pushBlocked: '🔕 Task alerts are blocked on this phone. Allow notifications for this site in the phone settings.',
+    photoOnPhone: '📵 On phone', waitingShort: 'Waiting to send', waitingTitle: 'Waiting to send',
+    waitingHint: 'Saved on this phone with no internet. They are sent by themselves when there is internet, or tap Send now.',
+    sendNow: 'Send now', deleteWaiting: 'Delete', deleteWaitingConfirm: 'Delete this checklist from the phone? It was not sent and will be lost.',
+    sendingWaiting: 'Sending…', sentWaiting: function (p) { return '✓ ' + p.n + ' checklist' + (p.n === 1 ? '' : 's') + ' sent.'; },
+    savedOnPhoneTitle: function (p) { return '📵 Saved on this phone — ' + p.where; },
+    savedOnPhoneText: 'No internet. It will be sent by itself when there is internet. Do not log out or clear the browser until it is sent.',
+    waitingInfo: function (p) { return 'Saved on this phone at ' + p.time + ', not sent yet. You can change it and save again.'; },
+    couldNotKeep: 'There is no internet and the phone could not keep it either.',
+    offlineOpen: '📵 No internet — showing what this phone saved last time. You can still fill and save checklists.'
   },
   ckb: {
     langNext: 'عربي', langAria: 'گۆڕینی زمان', refresh: 'نوێکردنەوە', portal: 'پۆرتاڵ', logout: 'چوونەدەرەوە',
@@ -81,7 +90,16 @@ var EM_STRINGS = {
     noInternet: 'ئینتەرنێت نییە. سیگناڵەکەت بپشکنە و نوێکردنەوە دابگرە.',
     pushAsk: '🔔 کاتێک ئەرکێکی نوێت بۆ دێت، ئاگادارکردنەوە لەسەر ئەم مۆبایلە وەربگرە.', pushAllow: 'ڕێگە بدە',
     pushHome: '🔔 بۆ ئاگادارکردنەوەی ئەرک لە ئایفۆن: Share دابگرە، پاشان Add to Home Screen، و E3 Maintenance لەو ئایکۆنەوە بکەرەوە.',
-    pushBlocked: '🔕 ئاگادارکردنەوەی ئەرک لەم مۆبایلە داخراوە. لە ڕێکخستنەکانی مۆبایل ڕێگە بە ئاگادارکردنەوەی ئەم ماڵپەڕە بدە.'
+    pushBlocked: '🔕 ئاگادارکردنەوەی ئەرک لەم مۆبایلە داخراوە. لە ڕێکخستنەکانی مۆبایل ڕێگە بە ئاگادارکردنەوەی ئەم ماڵپەڕە بدە.',
+    photoOnPhone: '📵 لەسەر مۆبایل', waitingShort: 'چاوەڕێی ناردن', waitingTitle: 'چاوەڕێی ناردن',
+    waitingHint: 'بەبێ ئینتەرنێت لەسەر ئەم مۆبایلە پاشەکەوت کراون. کاتێک ئینتەرنێت هەبوو خۆیان دەنێردرێن، یان ئێستا بنێرە دابگرە.',
+    sendNow: 'ئێستا بنێرە', deleteWaiting: 'سڕینەوە', deleteWaitingConfirm: 'ئەم لیستە لە مۆبایلەکە بسڕیتەوە؟ نەنێردراوە و ون دەبێت.',
+    sendingWaiting: 'دەنێردرێت…', sentWaiting: function (p) { return '✓ ' + p.n + ' لیست نێردرا.'; },
+    savedOnPhoneTitle: function (p) { return '📵 لەسەر ئەم مۆبایلە پاشەکەوت کرا — ' + p.where; },
+    savedOnPhoneText: 'ئینتەرنێت نییە. کاتێک ئینتەرنێت هەبوو خۆی دەنێردرێت. تا نەنێردراوە چوونەدەرەوە مەکە و براوزەر پاک مەکەرەوە.',
+    waitingInfo: function (p) { return 'کاتژمێر ' + p.time + ' لەسەر ئەم مۆبایلە پاشەکەوت کرا، هێشتا نەنێردراوە. دەتوانیت بیگۆڕیت و دووبارە پاشەکەوتی بکەیت.'; },
+    couldNotKeep: 'ئینتەرنێت نییە و مۆبایلەکەش نەیتوانی هەڵیبگرێت.',
+    offlineOpen: '📵 ئینتەرنێت نییە — ئەوەی ئەم مۆبایلە دواجار پاشەکەوتی کرد پیشان دەدرێت. هێشتا دەتوانیت لیستەکان پڕ بکەیتەوە و پاشەکەوتیان بکەیت.'
   },
   ar: {
     langNext: 'EN', langAria: 'تغيير اللغة', refresh: 'تحديث', portal: 'البوابة', logout: 'تسجيل الخروج',
@@ -117,7 +135,16 @@ var EM_STRINGS = {
     noInternet: 'لا يوجد إنترنت. تحقق من الإشارة واضغط تحديث.',
     pushAsk: '🔔 استلم تنبيهاً على هذا الهاتف عند إرسال مهمة جديدة إليك.', pushAllow: 'السماح',
     pushHome: '🔔 لتنبيهات المهام على الآيفون: اضغط مشاركة ثم إضافة إلى الشاشة الرئيسية، وافتح E3 Maintenance من تلك الأيقونة.',
-    pushBlocked: '🔕 تنبيهات المهام محظورة على هذا الهاتف. اسمح بالإشعارات لهذا الموقع من إعدادات الهاتف.'
+    pushBlocked: '🔕 تنبيهات المهام محظورة على هذا الهاتف. اسمح بالإشعارات لهذا الموقع من إعدادات الهاتف.',
+    photoOnPhone: '📵 على الهاتف', waitingShort: 'بانتظار الإرسال', waitingTitle: 'بانتظار الإرسال',
+    waitingHint: 'حُفظت على هذا الهاتف بدون إنترنت. تُرسل تلقائياً عند توفر الإنترنت، أو اضغط أرسل الآن.',
+    sendNow: 'أرسل الآن', deleteWaiting: 'حذف', deleteWaitingConfirm: 'حذف قائمة الفحص هذه من الهاتف؟ لم تُرسل وستضيع.',
+    sendingWaiting: 'جارٍ الإرسال…', sentWaiting: function (p) { return '✓ تم إرسال ' + p.n + ' قائمة.'; },
+    savedOnPhoneTitle: function (p) { return '📵 حُفظت على هذا الهاتف — ' + p.where; },
+    savedOnPhoneText: 'لا يوجد إنترنت. ستُرسل تلقائياً عند توفر الإنترنت. لا تسجّل الخروج ولا تمسح بيانات المتصفح حتى تُرسل.',
+    waitingInfo: function (p) { return 'حُفظت على هذا الهاتف الساعة ' + p.time + '، لم تُرسل بعد. يمكنك تعديلها وحفظها مرة أخرى.'; },
+    couldNotKeep: 'لا يوجد إنترنت ولم يتمكن الهاتف من حفظها أيضاً.',
+    offlineOpen: '📵 لا يوجد إنترنت — يتم عرض ما حفظه هذا الهاتف آخر مرة. ما زال بإمكانك تعبئة قوائم الفحص وحفظها.'
   }
 };
 
