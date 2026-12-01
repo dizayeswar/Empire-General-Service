@@ -131,7 +131,20 @@ function emOptions_(list, withAll, allLabel) {
   }).join('');
 }
 function emSectionOpts_() { return _emSetup.sections.map(function (s) { return { value: s.key, label: emSectionLabel_(s.key) }; }); }
-function emTowerOpts_() { return _emSetup.towers.map(function (t) { return { value: t, label: t }; }); }
+/** Towers a section is checked in (mechanical: the shared rooms T3-T4 and T2-T5). */
+function emTowersFor_(section) {
+  var s = emSection_(section);
+  return (s && s.towers && s.towers.length) ? s.towers : _emSetup.towers;
+}
+/** Filter by tower: T3 also finds the shared mechanical room T3-T4. */
+function emTowerMatch_(value, want) {
+  return !want || value === want || String(value || '').split('-').indexOf(want) !== -1;
+}
+function emTowerOpts_(section) {
+  var list = section ? emTowersFor_(section) : _emSetup.towers;
+  if (section === 'mechanical') list = list.concat(_emSetup.towers.filter(function (t) { return list.indexOf(t) === -1; }));
+  return list.map(function (t) { return { value: t, label: t }; });
+}
 function emFloorOpts_() { return _emSetup.floors.map(function (f) { return { value: f, label: emFloorLabel_(f) }; }); }
 
 // ---------------------------------------------------------------------------
@@ -396,7 +409,7 @@ function emRenderToday_() {
       });
     } else {
       if (emIsFriday_(day)) h += '<p class="dt-hint">Friday — the mechanical check is not needed.</p>';
-      _emSetup.towers.forEach(function (t) {
+      emTowersFor_(s.key).forEach(function (t) {
         var c = by[s.key + '|' + t + '|'];
         var list = emChecklist_(s.key, t);
         h += '<div class="em-tower-row"><div class="em-tower-name"><strong>' + t + '</strong><span>' + (c ? '✓ ' + emEsc_(emTime_(c.updatedAt)) : (emIsFriday_(day) ? '—' : 'missing')) + '</span></div><div class="em-mech">';
@@ -465,7 +478,7 @@ function emReportRows_() {
   var mark = document.getElementById('emRepMark').value;
   return _emReport.filter(function (c) {
     if (sec && c.section !== sec) return false;
-    if (tower && c.tower !== tower) return false;
+    if (!emTowerMatch_(c.tower, tower)) return false;
     if (floor && c.floor !== floor) return false;
     if (mark === 'problem' && !c.problem) return false;
     if (mark === 'fixed' && !c.fixed) return false;
@@ -574,7 +587,7 @@ function emRenderProblems_() {
   var rows = _emProblems.filter(function (p) {
     if (st && p.status !== st) return false;
     if (sec && p.section !== sec) return false;
-    if (tower && p.tower !== tower) return false;
+    if (!emTowerMatch_(p.tower, tower)) return false;
     return true;
   });
   var host = document.getElementById('emPrList');
@@ -645,7 +658,7 @@ function emTaskRows_() {
   return _emTasks.filter(function (t) {
     if (st && t.status !== st) return false;
     if (sec && t.section !== sec) return false;
-    if (tower && t.tower !== tower) return false;
+    if (!emTowerMatch_(t.tower, tower)) return false;
     return true;
   });
 }
@@ -759,7 +772,7 @@ function emOpenTaskForm_(problemId) {
   emSetPhotos_('task', p ? p.photos : []);
   var h = '<h2>' + (p ? 'Send problem P-' + p.num + ' as a task' : 'Send a task') + '</h2>' +
     '<div class="form-row">' +
-    '<div class="form-group"><label for="emTfSection">Section</label><select id="emTfSection">' + emOptions_(emSectionOpts_(), true, 'Choose…') + '</select></div>' +
+    '<div class="form-group"><label for="emTfSection">Section</label><select id="emTfSection" onchange="emTfSectionChanged_()">' + emOptions_(emSectionOpts_(), true, 'Choose…') + '</select></div>' +
     '<div class="form-group"><label for="emTfTower">Tower</label><select id="emTfTower">' + emOptions_(emTowerOpts_(), true, 'Choose…') + '</select></div>' +
     '<div class="form-group"><label for="emTfFloor">Floor</label><select id="emTfFloor">' + emOptions_(emFloorOpts_(), true, '— No floor —') + '</select></div>' +
     '</div>' +
@@ -774,11 +787,21 @@ function emOpenTaskForm_(problemId) {
   emOpenModal_(h);
   if (p) {
     document.getElementById('emTfSection').value = p.section;
+    emTfSectionChanged_();
     document.getElementById('emTfTower').value = p.tower;
     document.getElementById('emTfFloor').value = p.floor;
     document.getElementById('emTfLocation').value = p.itemLabel;
     document.getElementById('emTfDesc').value = p.note;
   }
+}
+
+/** Task form: mechanical can be sent to a shared room (T3-T4 / T2-T5) as well as a tower. */
+function emTfSectionChanged_() {
+  var sel = document.getElementById('emTfTower');
+  var keep = sel.value;
+  var opts = emTowerOpts_(document.getElementById('emTfSection').value);
+  sel.innerHTML = emOptions_(opts, true, 'Choose…');
+  if (opts.some(function (o) { return o.value === keep; })) sel.value = keep;
 }
 
 function emSendTask_(problemId) {
@@ -826,7 +849,7 @@ function emPhoneInit_() {
     savedTower = localStorage.getItem('em_tower_' + emMe_()) || '';
   } catch (e) {}
   _emPh.section = secs.indexOf(savedSec) !== -1 ? savedSec : (secs.length === 1 ? secs[0] : '');
-  _emPh.tower = _emSetup.towers.indexOf(savedTower) !== -1 ? savedTower : '';
+  _emPh.tower = (_emPh.section && emTowersFor_(_emPh.section).indexOf(savedTower) !== -1) ? savedTower : '';
   _emPh.floor = '';
   document.getElementById('emPhSectionWrap').style.display = secs.length > 1 ? '' : 'none';
   emPhApplyLang_();
@@ -959,6 +982,7 @@ function emPhFindCheck_(section, tower, floor) {
 function emPhPickSection_(s) {
   _emPh.section = s;
   _emPh.floor = '';
+  if (emTowersFor_(s).indexOf(_emPh.tower) === -1) _emPh.tower = '';
   try { localStorage.setItem('em_section_' + emMe_(), s); } catch (e) {}
   emPhRenderAll_();
 }
@@ -1003,7 +1027,7 @@ function emPhRenderTowers_() {
   var host = document.getElementById('emPhTowers');
   if (!_emPh.section) { host.innerHTML = '<p class="dt-hint">' + emEsc_(emT('chooseSectionFirst')) + '</p>'; return; }
   var sec = emSection_(_emPh.section);
-  host.innerHTML = _emSetup.towers.map(function (t) {
+  host.innerHTML = emTowersFor_(_emPh.section).map(function (t) {
     var sub;
     if (sec.floors) {
       var done = {};
