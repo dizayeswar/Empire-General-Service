@@ -142,7 +142,10 @@ function emOpenModal_(html) {
   document.getElementById('emModalBody').innerHTML = html;
   document.getElementById('emModal').classList.add('show');
 }
-function emCloseModal_() { document.getElementById('emModal').classList.remove('show'); }
+function emCloseModal_() {
+  if (_emRec && _emRec.key.indexOf('it_') !== 0) emVoiceStop_(false);
+  document.getElementById('emModal').classList.remove('show');
+}
 function emBigImg_(src) {
   document.getElementById('emImgBig').src = src;
   document.getElementById('emImgModal').classList.add('show');
@@ -357,6 +360,133 @@ function emSwitchMode_(mode) {
 }
 
 // ---------------------------------------------------------------------------
+// Voice notes: one per item / form, next to the written note. Uploaded as soon as recording stops.
+// A checklist voice note recorded with no signal stays on the phone and goes with the checklist.
+// ---------------------------------------------------------------------------
+
+var EM_VOICE_MAX_SEC = 120;
+var _emVoice = {};   // key -> { url, data, blob, busy, error }
+var _emRec = null;   // the one recording going on: { key, rec, stream, chunks, sec, timer }
+
+/** v: a link, or a kept copy { url } / { data } / { blob }, or nothing. */
+function emSetVoice_(key, v) {
+  if (_emRec && _emRec.key === key) emVoiceStop_(false);
+  if (!v) { delete _emVoice[key]; return; }
+  if (typeof v === 'string') _emVoice[key] = { url: v };
+  else _emVoice[key] = { url: v.url || '', data: v.data || '', blob: v.blob || null };
+}
+function emVoiceHtml_(key, section) {
+  return '<div class="em-voice" id="emVo_' + key + '" data-sec="' + emEsc_(section || 'tasks') + '">' + emVoiceInner_(key) + '</div>';
+}
+function emVoiceClock_(sec) { return Math.floor(sec / 60) + ':' + emZ_(sec % 60); }
+function emVoiceInner_(key) {
+  if (_emRec && _emRec.key === key) {
+    return '<span class="em-rec-dot"></span><span class="em-rec-time" dir="ltr">' + emVoiceClock_(_emRec.sec) + '</span>' +
+      '<button type="button" class="em-voice-stop" onclick="emVoiceStop_(true)">■ ' + emEsc_(emT('voiceStop')) + '</button>' +
+      '<button type="button" class="em-voice-x" onclick="emVoiceStop_(false)" title="' + emEsc_(emT('voiceCancel')) + '">✕</button>';
+  }
+  var v = _emVoice[key];
+  if (v && v.busy) return '<span class="dt-hint">🎤 ' + emEsc_(emT('voiceUploading')) + '</span>';
+  if (v && (v.url || v.data || v.blob)) {
+    if (v.blob && !v.obj) v.obj = URL.createObjectURL(v.blob);
+    return '<span class="em-voice-ico">🎤</span><audio controls preload="metadata" src="' + emEsc_(v.url || v.data || v.obj) + '"></audio>' +
+      (v.url ? '' : '<span class="dt-sub">' + emEsc_(emT('photoOnPhone')) + '</span>') +
+      '<button type="button" class="em-voice-x" onclick="emVoiceRemove_(\'' + key + '\')" title="' + emEsc_(emT('voiceDelete')) + '">🗑</button>';
+  }
+  return '<button type="button" class="em-voice-rec" onclick="emVoiceStart_(\'' + key + '\')">🎤 ' + emEsc_(emT('voiceRecord')) + '</button>' +
+    (v && v.error ? '<span class="em-voice-err">' + emEsc_(v.error) + '</span>' : '');
+}
+function emVoiceRender_(key) {
+  var el = document.getElementById('emVo_' + key);
+  if (el) el.innerHTML = emVoiceInner_(key);
+}
+function emVoiceChanged_(key) { if (key.indexOf('it_') === 0) emPhSync_(); }
+function emVoiceStart_(key) {
+  if (_emRec) emVoiceStop_(true);
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    _emVoice[key] = { error: emT('voiceNotSupported') };
+    emVoiceRender_(key);
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+    var mime = ['audio/webm', 'audio/mp4', 'audio/ogg'].filter(function (m) { return MediaRecorder.isTypeSupported(m); })[0] || '';
+    var rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    var chunks = [];
+    rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.start();
+    _emRec = { key: key, rec: rec, stream: stream, chunks: chunks, sec: 0 };
+    _emRec.timer = setInterval(function () {
+      if (!_emRec) return;
+      _emRec.sec++;
+      if (_emRec.sec >= EM_VOICE_MAX_SEC) { emVoiceStop_(true); return; }
+      emVoiceRender_(_emRec.key);
+    }, 1000);
+    emVoiceRender_(key);
+    emVoiceChanged_(key);
+  }).catch(function () {
+    _emVoice[key] = { error: emT('voiceNoMic') };
+    emVoiceRender_(key);
+  });
+}
+/** keep = false throws the recording away. */
+function emVoiceStop_(keep) {
+  var r = _emRec;
+  if (!r) return;
+  _emRec = null;
+  clearInterval(r.timer);
+  r.stream.getTracks().forEach(function (t) { t.stop(); });
+  var done = function () {
+    if (!keep || r.sec < 1 || !r.chunks.length) {
+      if (keep) _emVoice[r.key] = { error: emT('voiceTooShort') };
+      emVoiceRender_(r.key);
+      emVoiceChanged_(r.key);
+      return;
+    }
+    emVoiceUpload_(r.key, new Blob(r.chunks, { type: r.rec.mimeType || 'audio/webm' }));
+  };
+  if (r.rec.state !== 'inactive') { r.rec.onstop = done; r.rec.stop(); } else done();
+}
+function emVoiceUpload_(key, blob) {
+  var v = { blob: blob, busy: true };
+  _emVoice[key] = v;
+  emVoiceRender_(key);
+  emVoiceChanged_(key);
+  var el = document.getElementById('emVo_' + key);
+  var folder = 'e3m/' + ((el && el.getAttribute('data-sec')) || 'tasks') + '/voice';
+  var up = emOnline_() ? empireUploadAudioAsync(blob, folder) : Promise.resolve(null);
+  up.then(function (url) {
+    if (_emVoice[key] !== v) return;
+    v.busy = false;
+    if (url) v.url = url;
+    else if (key.indexOf('it_') !== 0) _emVoice[key] = { error: emT('voiceFailed') };
+    // A checklist voice note that could not upload stays on the phone (blob) and goes with the checklist.
+    emVoiceRender_(key);
+    emVoiceChanged_(key);
+  });
+}
+function emVoiceRemove_(key) {
+  delete _emVoice[key];
+  emVoiceRender_(key);
+  emVoiceChanged_(key);
+}
+function emVoiceBusy_(key) { return !!((_emRec && _emRec.key === key) || (_emVoice[key] && _emVoice[key].busy)); }
+function emVoiceUrl_(key) { var v = _emVoice[key]; return v && v.url ? v.url : ''; }
+function emVoiceHas_(key) { var v = _emVoice[key]; return !!(v && (v.url || v.data || v.blob)); }
+/** What a checklist keeps for an item's voice note: { url } or the recording itself, or null. */
+function emVoiceKeep_(key) {
+  var v = _emVoice[key];
+  if (!v) return null;
+  if (v.url) return { url: v.url };
+  if (v.blob) return { blob: v.blob };
+  if (v.data) return { data: v.data };
+  return null;
+}
+/** A saved voice note to listen to. */
+function emVoicePlayer_(url) {
+  return url ? '<div class="em-voice em-voice-play"><span class="em-voice-ico">🎤</span><audio controls preload="none" src="' + emEsc_(url) + '"></audio></div>' : '';
+}
+
+// ---------------------------------------------------------------------------
 // Desk
 // ---------------------------------------------------------------------------
 
@@ -479,7 +609,7 @@ function emOpenCheck_(id) {
     '</div><div class="em-check-items">';
   c.items.forEach(function (it) {
     h += '<div class="em-check-item em-ci-' + emEsc_(it.status) + '"><div class="em-ci-top"><strong>' + emEsc_(it.label) + '</strong>' + emMarkBadge_(it.status) + '</div>' +
-      (it.note ? '<div class="em-ci-note">' + emEsc_(it.note) + '</div>' : '') +
+      (it.note ? '<div class="em-ci-note">' + emEsc_(it.note) + '</div>' : '') + emVoicePlayer_(it.voice) +
       (it.photos && it.photos.length ? '<div class="em-ci-photos">' + emThumbs_(it.photos) + '</div>' : '') + '</div>';
   });
   h += '</div>';
@@ -571,12 +701,12 @@ function emExportReport_() {
   if (!rows.length) { emSetMsg_('emRepMsg', 'Nothing to download.', true); return; }
   emSetMsg_('emRepMsg', 'Preparing…');
   emLoadXlsx_().then(function (XLSX) {
-    var aoa = [['Day', 'Section', 'Tower', 'Floor', 'Item', 'Mark', 'Note', 'Photos', 'Checked by', 'Saved at']];
+    var aoa = [['Day', 'Section', 'Tower', 'Floor', 'Item', 'Mark', 'Note', 'Photos', 'Checked by', 'Saved at', 'Voice note']];
     rows.slice().reverse().forEach(function (c) {
       c.items.forEach(function (it) {
         aoa.push([c.day, emSection_(c.section).label, c.tower, c.floor ? emFloorLabel_(c.floor) : '', it.label,
           it.status === 'good' ? 'Good' : it.status === 'fixed' ? 'Fixed' : 'Problem',
-          it.note || '', (it.photos || []).join('\n'), emPretty_(c.checkedBy), emWhen_(c.updatedAt)]);
+          it.note || '', (it.photos || []).join('\n'), emPretty_(c.checkedBy), emWhen_(c.updatedAt), it.voice || '']);
       });
     });
     var ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -650,7 +780,7 @@ function emRenderProblems_() {
       '<td>' + emSectionHtml_(p.section) + '</td>' +
       '<td><strong>' + emEsc_(p.tower) + '</strong>' + (p.floor ? ' · ' + emEsc_(emFloorLabel_(p.floor)) : '') + '</td>' +
       '<td>' + emEsc_(p.itemLabel) + '</td>' +
-      '<td class="em-note-cell">' + emEsc_(p.note) + '</td>' +
+      '<td class="em-note-cell">' + emEsc_(p.note) + emVoicePlayer_(p.voice) + '</td>' +
       '<td><div class="em-ci-photos">' + emThumbs_(p.photos) + '</div></td>' +
       '<td>' + status + '</td>' +
       '<td class="em-actions-cell">' + actions + '</td></tr>';
@@ -703,7 +833,7 @@ function emExportTasks_() {
   emLoadXlsx_().then(function (XLSX) {
     var status = { open: 'Open', done: 'Done', cancelled: 'Cancelled' };
     var aoa = [['Task', 'Sent', 'Sent by', 'Section', 'Tower', 'Floor', 'Place', 'What to do', 'Priority', 'Status',
-      'Done at', 'Done by', 'Hours to finish', 'Done note', 'Photos sent', 'Done photos', 'From problem']];
+      'Done at', 'Done by', 'Hours to finish', 'Done note', 'Photos sent', 'Done photos', 'From problem', 'Voice note', 'Done voice note']];
     rows.slice().sort(function (a, b) { return a.num - b.num; }).forEach(function (t) {
       var p = t.problemId ? emFindProblem_(t.problemId) : null;
       var hours = '';
@@ -714,7 +844,7 @@ function emExportTasks_() {
         t.floor ? emFloorLabel_(t.floor) : '', t.location, t.description, emT('pr_' + t.priority),
         status[t.status] || t.status, t.status === 'done' ? emWhen_(t.doneAt) : '', t.status === 'done' ? emPretty_(t.doneBy) : '',
         hours, t.doneNote || '', (t.photos || []).join('\n'), (t.donePhotos || []).join('\n'),
-        p ? 'P-' + p.num : (t.problemId ? 'Yes' : '')]);
+        p ? 'P-' + p.num : (t.problemId ? 'Yes' : ''), t.voice || '', t.doneVoice || '']);
     });
     var ws = XLSX.utils.aoa_to_sheet(aoa);
     ws['!cols'] = [{ wch: 7 }, { wch: 16 }, { wch: 16 }, { wch: 15 }, { wch: 6 }, { wch: 9 }, { wch: 18 }, { wch: 45 },
@@ -745,7 +875,7 @@ function emRenderTasks_() {
       '<td>' + emEsc_(emWhen_(t.createdAt)) + '<div class="dt-sub">' + emEsc_(emPretty_(t.createdBy)) + '</div></td>' +
       '<td>' + emSectionHtml_(t.section) + '</td>' +
       '<td>' + emEsc_(emWhere_(t)) + '</td>' +
-      '<td class="em-note-cell">' + emEsc_(t.description) + '</td>' +
+      '<td class="em-note-cell">' + emEsc_(t.description) + emVoicePlayer_(t.voice) + '</td>' +
       '<td>' + emPriorityBadge_(t.priority) + '</td>' +
       '<td>' + emTaskStatusBadge_(t) + (t.status === 'done' ? '<div class="dt-sub">' + emEsc_(emPretty_(t.doneBy)) + ' · ' + emEsc_(emWhen_(t.doneAt)) + '</div>' : '') + '</td>' +
       '<td><button type="button" onclick="emOpenTask_(\'' + emEsc_(t.id) + '\')">Open</button></td></tr>';
@@ -762,11 +892,11 @@ function emTaskDetailHtml_(t) {
     '<div><span>' + emEsc_(emT('priority')) + '</span>' + emPriorityBadge_(t.priority) + '</div>' +
     '<div><span>' + emEsc_(emT('sent')) + '</span><strong>' + emEsc_(emWhen_(t.createdAt)) + ' · ' + emEsc_(emPretty_(t.createdBy)) + '</strong></div>' +
     '</div>' +
-    '<div class="em-box em-box-todo"><h3>' + emEsc_(emT('whatToDo')) + '</h3><p class="em-desc">' + emEsc_(t.description) + '</p>' +
+    '<div class="em-box em-box-todo"><h3>' + emEsc_(emT('whatToDo')) + '</h3>' + (t.description ? '<p class="em-desc">' + emEsc_(t.description) + '</p>' : '') + emVoicePlayer_(t.voice) +
     (t.photos.length ? '<div class="em-ci-photos">' + emThumbs_(t.photos) + '</div>' : '') + '</div>';
   if (t.status === 'done') {
     h += '<div class="em-box em-box-done"><h3>' + emEsc_(emT('done')) + '</h3><p class="dt-hint">' + emEsc_(emPretty_(t.doneBy)) + ' · ' + emEsc_(emWhen_(t.doneAt)) + '</p>' +
-      (t.doneNote ? '<p class="em-desc">' + emEsc_(t.doneNote) + '</p>' : '') +
+      (t.doneNote ? '<p class="em-desc">' + emEsc_(t.doneNote) + '</p>' : '') + emVoicePlayer_(t.doneVoice) +
       '<div class="em-ci-photos">' + emThumbs_(t.donePhotos) + '</div></div>';
   }
   return h;
@@ -802,6 +932,7 @@ function emSetTaskStatus_(id, status) {
 function emOpenTaskForm_(problemId) {
   var p = problemId ? emFindProblem_(problemId) : null;
   emSetPhotos_('task', p ? p.photos : []);
+  emSetVoice_('task', p ? p.voice : null);
   var h = '<h2>' + (p ? 'Send problem P-' + p.num + ' as a task' : 'Send a task') + '</h2>' +
     '<div class="form-row">' +
     '<div class="form-group"><label for="emTfSection">Section</label><select id="emTfSection" onchange="emTfSectionChanged_()">' + emOptions_(emSectionOpts_(), true, 'Choose…') + '</select></div>' +
@@ -812,7 +943,8 @@ function emOpenTaskForm_(problemId) {
     '<div class="form-group"><label for="emTfLocation">Place (optional)</label><input type="text" id="emTfLocation" maxlength="200" placeholder="e.g. WC-1, service stairs, pump room"></div>' +
     '<div class="form-group"><label for="emTfPriority">Priority</label><select id="emTfPriority">' + EM_PRIORITIES.map(function (x) { return '<option value="' + x.key + '"' + (x.key === 'normal' ? ' selected' : '') + '>' + x.label + '</option>'; }).join('') + '</select></div>' +
     '</div>' +
-    '<div class="form-group"><label for="emTfDesc">What needs to be done</label><textarea id="emTfDesc" rows="4" maxlength="2000"></textarea></div>' +
+    '<div class="form-group"><label for="emTfDesc">What needs to be done</label><textarea id="emTfDesc" rows="4" maxlength="2000" placeholder="Type it, or record a voice note below"></textarea>' +
+    emVoiceHtml_('task', 'tasks') + '</div>' +
     '<label>Photos (optional)</label>' + emPhotoBoxHtml_('task', 'Add photo') +
     '<div class="dt-actions"><button type="button" class="dt-primary" id="emTfSend" onclick="emSendTask_(\'' + emEsc_(problemId || '') + '\')">Send task</button></div>' +
     '<p id="emModalMsg" class="dt-msg" aria-live="polite"></p>';
@@ -845,11 +977,13 @@ function emSendTask_(problemId) {
     priority: document.getElementById('emTfPriority').value,
     description: document.getElementById('emTfDesc').value.trim(),
     photos: emPhotoUrls_('task'),
+    voice: emVoiceUrl_('task'),
     problemId: problemId
   };
   if (!body.section) { emSetMsg_('emModalMsg', 'Choose the section.', true); return; }
   if (!body.tower) { emSetMsg_('emModalMsg', 'Choose the tower.', true); return; }
-  if (!body.description) { emSetMsg_('emModalMsg', 'Write what needs to be done.', true); return; }
+  if (emVoiceBusy_('task')) { emSetMsg_('emModalMsg', 'Stop the recording and wait for the voice note to upload.', true); return; }
+  if (!body.description && !body.voice) { emSetMsg_('emModalMsg', 'Write or record what needs to be done.', true); return; }
   if (emPhotoBusy_('task')) { emSetMsg_('emModalMsg', 'Wait for the photos to finish uploading.', true); return; }
   var btn = document.getElementById('emTfSend');
   btn.disabled = true;
@@ -1110,11 +1244,13 @@ function emPhOpenChecklist_() {
     emPhFindCheck_(_emPh.section, _emPh.tower, sec.floors ? _emPh.floor : '');
   _emPh.marks = {};
   _emPh.notes = {};
+  if (_emRec) emVoiceStop_(false);
   list.forEach(function (it) {
     var s = null;
     if (saved) saved.items.forEach(function (x) { if (x.key === it.key) s = x; });
     _emPh.marks[it.key] = s ? s.status : '';
     _emPh.notes[it.key] = s ? (s.note || '') : '';
+    emSetVoice_('it_' + it.key, s ? s.voice : null);
     _emPhotos['it_' + it.key] = (s ? s.photos : []).map(function (ph) {
       if (typeof ph === 'string') return { id: ++_emPhotoSeq, url: ph, preview: ph, busy: false, error: '' };
       if (ph.url) return { id: ++_emPhotoSeq, url: ph.url, preview: ph.url, busy: false, error: '' };
@@ -1152,7 +1288,8 @@ function emPhRenderItem_(it) {
     var ph = mech ? emT('phNote') : st === 'problem' ? emT('phProblem') : emT('phFixed');
     var photoLabel = mech ? emT('photoBox') : st === 'fixed' ? emT('photoFix') : emT('photoOptional');
     h += '<div class="em-item-extra">' + emPhotoBoxHtml_('it_' + it.key, photoLabel) +
-      '<textarea rows="2" maxlength="1000" placeholder="' + emEsc_(ph) + '" oninput="emPhNote_(\'' + it.key + '\', this)">' + emEsc_(_emPh.notes[it.key] || '') + '</textarea></div>';
+      '<textarea rows="2" maxlength="1000" placeholder="' + emEsc_(ph) + '" oninput="emPhNote_(\'' + it.key + '\', this)">' + emEsc_(_emPh.notes[it.key] || '') + '</textarea>' +
+      emVoiceHtml_('it_' + it.key, _emPh.section) + '</div>';
   }
   el.innerHTML = h;
 }
@@ -1184,11 +1321,11 @@ function emPhMissing_() {
     var st = _emPh.marks[it.key];
     var photos = emPhotoCount_('it_' + it.key);
     var name = emItemName_(it.label);
-    if (emPhotoBusy_('it_' + it.key)) out.push(name + ': ' + emT('needUploading'));
+    if (emPhotoBusy_('it_' + it.key) || emVoiceBusy_('it_' + it.key)) out.push(name + ': ' + emT('needUploading'));
     else if (!st) out.push(name + ': ' + emT('needMark'));
     else if (mech && !photos) out.push(name + ': ' + emT('needBox'));
     else if (st === 'fixed' && !photos) out.push(name + ': ' + emT('needFixPhoto'));
-    else if (st === 'problem' && !String(_emPh.notes[it.key] || '').trim()) out.push(name + ': ' + emT('needProblem'));
+    else if (st === 'problem' && !String(_emPh.notes[it.key] || '').trim() && !emVoiceHas_('it_' + it.key)) out.push(name + ': ' + emT('needProblem'));
   });
   return out;
 }
@@ -1222,6 +1359,7 @@ function emPhSave_() {
         label: it.label,
         status: _emPh.marks[it.key],
         note: String(_emPh.notes[it.key] || '').trim(),
+        voice: (_emPh.marks[it.key] === 'good' && _emPh.section !== 'mechanical') ? null : emVoiceKeep_('it_' + it.key),
         photos: emPhotoList_('it_' + it.key).filter(function (ph) { return ph.url || ph.local; }).map(function (ph) {
           return ph.url ? { url: ph.url } : (ph.blob ? { blob: ph.blob } : { data: ph.data });
         })
@@ -1333,7 +1471,7 @@ function emPhTaskCard_(t) {
     return '<button type="button" class="dt-card em-task-card' + (t.status === 'open' ? '' : ' em-task-closed') + '" onclick="emPhOpenTask_(\'' + emEsc_(t.id) + '\')">' +
       '<div class="dt-card-top"><strong>T-' + t.num + '</strong>' + emPriorityBadge_(t.priority) + emTaskStatusBadge_(t) + '</div>' +
       '<div class="em-task-where">' + emSectionHtml_(t.section) + ' · ' + emEsc_(emWhere_(t)) + '</div>' +
-      '<div class="dt-card-issues">' + emEsc_(t.description) + '</div>' +
+      '<div class="dt-card-issues">' + (t.voice ? '🎤 ' : '') + emEsc_(t.description || (t.voice ? emT('voiceNote') : '')) + '</div>' +
       '<div class="dt-card-meta"><span dir="ltr">' + emEsc_(emWhen_(t.createdAt)) + '</span> · ' + emEsc_(emPretty_(t.createdBy)) +
       (t.status === 'done' && t.doneAt ? ' · ✓ <span dir="ltr">' + emEsc_(emWhen_(t.doneAt)) + '</span>' : '') + '</div></button>';
 }
@@ -1344,8 +1482,10 @@ function emPhOpenTask_(id) {
   var h = emTaskDetailHtml_(t);
   if (t.status === 'open') {
     emSetPhotos_('done', []);
+    emSetVoice_('done', null);
     h += '<div class="em-box em-box-finish"><h3>' + emEsc_(emT('finishJob')) + '</h3>' + emPhotoBoxHtml_('done', emT('photoFinished')) +
       '<textarea id="emDoneNote" rows="3" maxlength="2000" placeholder="' + emEsc_(emT('phNote')) + '"></textarea>' +
+      emVoiceHtml_('done', t.section) +
       '<button type="button" id="emDoneBtn" class="dt-primary dt-wide" onclick="emPhCompleteTask_(\'' + emEsc_(t.id) + '\')">' + emEsc_(emT('markDone')) + '</button></div>';
   }
   h += '<p id="emModalMsg" class="dt-msg" aria-live="polite"></p>';
@@ -1353,13 +1493,13 @@ function emPhOpenTask_(id) {
 }
 
 function emPhCompleteTask_(id) {
-  if (emPhotoBusy_('done')) { emSetMsg_('emModalMsg', emT('waitUpload'), true); return; }
+  if (emPhotoBusy_('done') || emVoiceBusy_('done')) { emSetMsg_('emModalMsg', emT('waitUpload'), true); return; }
   var photos = emPhotoUrls_('done');
   if (!photos.length) { emSetMsg_('emModalMsg', emT('needFinishedPhoto'), true); return; }
   var btn = document.getElementById('emDoneBtn');
   btn.disabled = true;
   emSetMsg_('emModalMsg', emT('saving'));
-  emApi_('completeE3mTask', { id: id, photos: photos, note: document.getElementById('emDoneNote').value.trim() }).then(function () {
+  emApi_('completeE3mTask', { id: id, photos: photos, note: document.getElementById('emDoneNote').value.trim(), voice: emVoiceUrl_('done') }).then(function () {
     emCloseModal_();
     return emPhLoadTasks_(false);
   }).catch(function (err) {
@@ -1476,6 +1616,8 @@ function emPendingQueue_(item) {
     it.photos.forEach(function (ph) {
       if (ph.blob) jobs.push(emBlobToDataUrl_(ph.blob).then(function (d) { ph.data = d; delete ph.blob; }));
     });
+    var vo = it.voice;
+    if (vo && vo.blob) jobs.push(emBlobToDataUrl_(vo.blob).then(function (d) { vo.data = d; delete vo.blob; }));
   });
   return Promise.all(jobs).then(function () {
     var key = emPendingKey_(item);
@@ -1501,12 +1643,24 @@ function emSendCheck_(item, stored) {
         });
       });
     });
+    var vo = it.voice;
+    if (vo && !vo.url) {
+      chain = chain.then(function () {
+        return empireUploadAudioAsync(vo.blob || emDataUrlToBlob_(vo.data), 'e3m/' + item.section + '/voice').then(function (url) {
+          if (!url) throw new Error((typeof _lastEmpireUploadError !== 'undefined' && _lastEmpireUploadError) || 'Voice note upload failed.');
+          vo.url = url;
+          delete vo.blob;
+          delete vo.data;
+          if (stored) return emPendingPut_(item).catch(function () {});
+        });
+      });
+    }
   });
   return chain.then(function () {
     return emApi_('saveE3mCheck', {
       section: item.section, tower: item.tower, floor: item.floor, filledAt: item.filledAt,
       items: item.items.map(function (it) {
-        return { key: it.key, status: it.status, note: it.note, photos: it.photos.map(function (ph) { return ph.url; }) };
+        return { key: it.key, status: it.status, note: it.note, voice: it.voice && it.voice.url ? it.voice.url : '', photos: it.photos.map(function (ph) { return ph.url; }) };
       })
     });
   });

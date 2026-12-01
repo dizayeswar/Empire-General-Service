@@ -171,3 +171,19 @@ html[data-theme="dark"] .em-c-missday { background:rgba(197,80,79,0.22); color:#
 .em-task-tabs button.em-tt-done.on { background:#1f9d63; border-color:#1f9d63; }
 .em-task-tabs button.on .em-task-n { background:rgba(255,255,255,0.28); color:#fff; }
 .em-task-empty { text-align:center; padding:24px 8px; }
+
+/* Voice notes */
+.em-voice { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.em-voice audio { height:36px; max-width:100%; flex:1 1 200px; min-width:0; }
+.em-voice-ico { font-size:18px; }
+.em-voice button { box-shadow:none; }
+.em-voice-rec { border-radius:999px; padding:8px 16px; font-weight:700; background:#fff; border:2px solid #c7dbf5; color:#1f5fae; }
+.em-voice-stop { border-radius:999px; padding:8px 16px; font-weight:700; background:#c5504f; border:2px solid #c5504f; color:#fff; }
+.em-voice-x { border-radius:999px; padding:6px 10px; background:transparent; border:1px solid var(--card-border, #ddd); }
+.em-voice-err { color:#c5504f; font-size:12px; font-weight:600; }
+.em-rec-dot { width:12px; height:12px; border-radius:50%; background:#d33; animation:emRecBlink 1s infinite; }
+.em-rec-time { font-weight:800; font-variant-numeric:tabular-nums; min-width:38px; }
+@keyframes emRecBlink { 50% { opacity:0.25; } }
+.em-voice-play { margin-top:6px; }
+.em-note-cell .em-voice-play audio { flex-basis:180px; }
+html[data-theme="dark"] .em-voice-rec { background:transparent; color:#9cc3f5; border-color:rgba(70,130,220,0.6); }
