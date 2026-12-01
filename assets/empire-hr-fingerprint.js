@@ -414,6 +414,7 @@ function hrAttSyncNav_() {
   }
 }
 setInterval(hrAttSyncNav_, 1000);
+hrAttSyncNav_();
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hrAttSyncNav_);
 else hrAttSyncNav_();
 
@@ -467,8 +468,9 @@ function hrDockEven_(phone) {
       var c = el.children[i];
       var w = weigh(c);
       if (c.tagName !== 'BUTTON') {
-        if (phone) { c.style.flexGrow = String(w); c.style.flexBasis = '0%'; }
-        else { c.style.flexGrow = ''; c.style.flexBasis = ''; }
+        var g = phone ? String(w) : '', b = phone ? '0%' : '';
+        if (c.style.flexGrow !== g) c.style.flexGrow = g;
+        if (c.style.flexBasis !== b) c.style.flexBasis = b;
       }
       n += w;
     }
@@ -479,3 +481,28 @@ function hrDockEven_(phone) {
 setInterval(hrHeadRefreshSync_, 1000);
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hrHeadRefreshSync_);
 else hrHeadRefreshSync_();
+
+/* 2026-12-01: the old menu (Leave calendar button, Refresh in the bottom bar, uneven spaces) showed for
+ * about a second on open, because the fixes above only ran once a second. Now they also run the moment
+ * the menu or the page layout changes (before the screen is drawn). The 1-second timers stay as a backup. */
+(function hrNavWatch_() {
+  var busy = false;
+  var run = function () {
+    if (busy) return;
+    busy = true;
+    try { hrAttSyncNav_(); hrHeadRefreshSync_(); } catch (e) {}
+    busy = false;
+  };
+  var start = function () {
+    run();
+    if (typeof MutationObserver !== 'function') return;
+    var mo = new MutationObserver(function () { run(); mo.takeRecords(); });
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    var side = document.querySelector('.sidebar');
+    if (side) mo.observe(side, { attributes: true, attributeFilter: ['style', 'class', 'hidden'], childList: true, subtree: true });
+    var main = document.getElementById('mainContainer');
+    if (main) mo.observe(main, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
