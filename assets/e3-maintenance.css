@@ -157,3 +157,9 @@ html[data-theme="dark"] .em-box textarea { background:var(--input-bg, transparen
 .em-c-fri { opacity:0.55; font-style:italic; }
 .em-c-future { opacity:0.45; }
 html[data-theme="dark"] .em-c-missday { background:rgba(197,80,79,0.22); color:#f0a3a2; }
+
+/* Phone tasks: To do and Done in separate boxes. */
+.em-task-group { display:flex; flex-direction:column; gap:10px; }
+.em-task-group > h3 { display:flex; align-items:center; gap:8px; }
+.em-task-n { font-size:12px; font-weight:800; padding:2px 9px; border-radius:999px; background:rgba(0,0,0,0.08); }
+.em-task-group .dt-card { margin:0; }
