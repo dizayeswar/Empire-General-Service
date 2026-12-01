@@ -1305,16 +1305,26 @@ function emPhRenderTasks_() {
   b.style.display = open.length ? '' : 'none';
   var host = document.getElementById('emPhTaskList');
   var rank = { urgent: 0, high: 1, normal: 2, low: 3 };
-  var rows = open.sort(function (a, b2) { return (rank[a.priority] - rank[b2.priority]) || (a.num - b2.num); })
-    .concat(_emTasks.filter(function (t) { return t.status !== 'open'; }));
-  if (!rows.length) { host.innerHTML = empireEmptyHtml(emT('noTasks'), emT('noTasksHint')); return; }
-  host.innerHTML = rows.map(function (t) {
+  open.sort(function (a, b2) { return (rank[a.priority] - rank[b2.priority]) || (a.num - b2.num); });
+  // Done (and cancelled) jobs sit in their own box below, newest first.
+  var closed = _emTasks.filter(function (t) { return t.status !== 'open'; }).sort(function (a, b2) {
+    return String(b2.doneAt || b2.updatedAt || b2.createdAt).localeCompare(String(a.doneAt || a.updatedAt || a.createdAt));
+  });
+  if (!open.length && !closed.length) { host.innerHTML = empireEmptyHtml(emT('noTasks'), emT('noTasksHint')); return; }
+  host.innerHTML =
+    '<div class="em-box em-box-todo em-task-group"><h3>⏳ ' + emEsc_(emT('tasksTodo')) + ' <span class="em-task-n">' + open.length + '</span></h3>' +
+    (open.length ? open.map(emPhTaskCard_).join('') : '<p class="dt-hint">' + emEsc_(emT('noTodo')) + '</p>') + '</div>' +
+    '<div class="em-box em-box-done em-task-group"><h3>✓ ' + emEsc_(emT('tasksDone')) + ' <span class="em-task-n">' + closed.length + '</span></h3>' +
+    (closed.length ? closed.map(emPhTaskCard_).join('') : '<p class="dt-hint">' + emEsc_(emT('noDone')) + '</p>') + '</div>';
+}
+
+function emPhTaskCard_(t) {
     return '<button type="button" class="dt-card em-task-card' + (t.status === 'open' ? '' : ' em-task-closed') + '" onclick="emPhOpenTask_(\'' + emEsc_(t.id) + '\')">' +
       '<div class="dt-card-top"><strong>T-' + t.num + '</strong>' + emPriorityBadge_(t.priority) + emTaskStatusBadge_(t) + '</div>' +
       '<div class="em-task-where">' + emSectionHtml_(t.section) + ' · ' + emEsc_(emWhere_(t)) + '</div>' +
       '<div class="dt-card-issues">' + emEsc_(t.description) + '</div>' +
-      '<div class="dt-card-meta"><span dir="ltr">' + emEsc_(emWhen_(t.createdAt)) + '</span> · ' + emEsc_(emPretty_(t.createdBy)) + '</div></button>';
-  }).join('');
+      '<div class="dt-card-meta"><span dir="ltr">' + emEsc_(emWhen_(t.createdAt)) + '</span> · ' + emEsc_(emPretty_(t.createdBy)) +
+      (t.status === 'done' && t.doneAt ? ' · ✓ <span dir="ltr">' + emEsc_(emWhen_(t.doneAt)) + '</span>' : '') + '</div></button>';
 }
 
 function emPhOpenTask_(id) {
