@@ -76,8 +76,8 @@ function emSection_(k) {
   for (var i = 0; i < list.length; i++) if (list[i].key === k) return list[i];
   return { key: k, label: k, floors: k !== 'mechanical' };
 }
-function emSectionLabel_(k) { return (EM_SECTION_ICON[k] || '') + ' ' + emSection_(k).label; }
-function emFloorLabel_(f) { return !f ? '' : (f === 'G' ? 'Ground' : 'Floor ' + f); }
+function emSectionLabel_(k) { return (EM_SECTION_ICON[k] || '') + ' ' + emT('sec_' + k); }
+function emFloorLabel_(f) { return !f ? '' : (f === 'G' ? emT('ground') : emT('floorN', { n: f })); }
 function emWhere_(r) {
   return [r.tower, emFloorLabel_(r.floor), r.location].filter(Boolean).join(' · ');
 }
@@ -92,18 +92,16 @@ function emSetMsg_(id, text, isError) {
 }
 function emMarkBadge_(st) {
   for (var i = 0; i < EM_MARKS.length; i++) {
-    if (EM_MARKS[i].key === st) return '<span class="em-badge em-b-' + st + '">' + EM_MARKS[i].icon + ' ' + EM_MARKS[i].label + '</span>';
+    if (EM_MARKS[i].key === st) return '<span class="em-badge em-b-' + st + '">' + EM_MARKS[i].icon + ' ' + emEsc_(emT(st)) + '</span>';
   }
   return '';
 }
 function emPriorityBadge_(p) {
-  var lbl = p;
-  EM_PRIORITIES.forEach(function (x) { if (x.key === p) lbl = x.label; });
+  var lbl = emT('pr_' + p);
   return '<span class="em-badge em-p-' + emEsc_(p) + '">' + emEsc_(lbl) + '</span>';
 }
 function emTaskStatusBadge_(t) {
-  var map = { open: 'Open', done: '✓ Done', cancelled: 'Cancelled' };
-  return '<span class="em-badge em-t-' + emEsc_(t.status) + '">' + emEsc_(map[t.status] || t.status) + '</span>';
+  return '<span class="em-badge em-t-' + emEsc_(t.status) + '">' + emEsc_(emT('st_' + t.status)) + '</span>';
 }
 function emThumbs_(urls) {
   return (urls || []).map(function (u) {
@@ -153,11 +151,11 @@ function emPhotoBoxInner_(id, addLabel) {
   var h = emPhotoList_(id).map(function (p, i) {
     return '<div class="em-photo' + (p.error ? ' em-photo-err' : '') + '">' +
       '<img src="' + emEsc_(p.preview || p.url) + '" alt="" onclick="emBigImg_(this.src)">' +
-      (p.busy ? '<span class="em-photo-busy">Uploading…</span>' : '') +
-      (p.error ? '<span class="em-photo-busy">Failed — remove and try again</span>' : '') +
-      '<button type="button" class="em-photo-x" onclick="emRemovePhoto_(\'' + emEsc_(id) + '\',' + i + ')" aria-label="Remove photo">×</button></div>';
+      (p.busy ? '<span class="em-photo-busy">' + emEsc_(emT('uploading')) + '</span>' : '') +
+      (p.error ? '<span class="em-photo-busy">' + emEsc_(emT('uploadFailed')) + '</span>' : '') +
+      '<button type="button" class="em-photo-x" onclick="emRemovePhoto_(\'' + emEsc_(id) + '\',' + i + ')" aria-label="' + emEsc_(emT('removePhoto')) + '">×</button></div>';
   }).join('');
-  h += '<button type="button" class="em-photo-add" data-label="' + emEsc_(addLabel || '') + '" onclick="emAddPhoto_(\'' + emEsc_(id) + '\')">📷 ' + emEsc_(addLabel || 'Add photo') + '</button>';
+  h += '<button type="button" class="em-photo-add" data-label="' + emEsc_(addLabel || '') + '" onclick="emAddPhoto_(\'' + emEsc_(id) + '\')">📷 ' + emEsc_(addLabel || emT('addPhoto')) + '</button>';
   return h;
 }
 function emRenderPhotoBox_(id) {
@@ -288,6 +286,8 @@ function emSwitchMode_(mode) {
   document.getElementById('emDeskWho').textContent = 'Signed in as ' + emPretty_(emMe_()) + ' · E3 Towers T2–T5';
   if (_emPollTimer) clearInterval(_emPollTimer);
   if (mode === 'desk') {
+    document.getElementById('emModal').setAttribute('dir', 'ltr');
+    document.documentElement.setAttribute('lang', 'en');
     emDeskInit_();
     _emPollTimer = setInterval(function () {
       if (document.hidden) return;
@@ -652,17 +652,17 @@ function emRenderTasks_() {
 }
 
 function emTaskDetailHtml_(t) {
-  var h = '<h2>Task T-' + t.num + ' ' + emTaskStatusBadge_(t) + '</h2>' +
+  var h = '<h2>' + emEsc_(emT('task')) + ' T-' + t.num + ' ' + emTaskStatusBadge_(t) + '</h2>' +
     '<div class="cp-kv">' +
-    '<div><span>Section</span><strong>' + emEsc_(emSectionLabel_(t.section)) + '</strong></div>' +
-    '<div><span>Where</span><strong>' + emEsc_(emWhere_(t)) + '</strong></div>' +
-    '<div><span>Priority</span>' + emPriorityBadge_(t.priority) + '</div>' +
-    '<div><span>Sent</span><strong>' + emEsc_(emWhen_(t.createdAt)) + ' · ' + emEsc_(emPretty_(t.createdBy)) + '</strong></div>' +
+    '<div><span>' + emEsc_(emT('section')) + '</span><strong>' + emEsc_(emSectionLabel_(t.section)) + '</strong></div>' +
+    '<div><span>' + emEsc_(emT('where')) + '</span><strong>' + emEsc_(emWhere_(t)) + '</strong></div>' +
+    '<div><span>' + emEsc_(emT('priority')) + '</span>' + emPriorityBadge_(t.priority) + '</div>' +
+    '<div><span>' + emEsc_(emT('sent')) + '</span><strong>' + emEsc_(emWhen_(t.createdAt)) + ' · ' + emEsc_(emPretty_(t.createdBy)) + '</strong></div>' +
     '</div>' +
-    '<h3>What to do</h3><p class="em-desc">' + emEsc_(t.description) + '</p>' +
+    '<h3>' + emEsc_(emT('whatToDo')) + '</h3><p class="em-desc">' + emEsc_(t.description) + '</p>' +
     (t.photos.length ? '<div class="em-ci-photos">' + emThumbs_(t.photos) + '</div>' : '');
   if (t.status === 'done') {
-    h += '<h3>Done</h3><p class="dt-hint">' + emEsc_(emPretty_(t.doneBy)) + ' · ' + emEsc_(emWhen_(t.doneAt)) + '</p>' +
+    h += '<h3>' + emEsc_(emT('done')) + '</h3><p class="dt-hint">' + emEsc_(emPretty_(t.doneBy)) + ' · ' + emEsc_(emWhen_(t.doneAt)) + '</p>' +
       (t.doneNote ? '<p class="em-desc">' + emEsc_(t.doneNote) + '</p>' : '') +
       '<div class="em-ci-photos">' + emThumbs_(t.donePhotos) + '</div>';
   }
@@ -769,13 +769,88 @@ function emPhoneInit_() {
   _emPh.tower = _emSetup.towers.indexOf(savedTower) !== -1 ? savedTower : '';
   _emPh.floor = '';
   document.getElementById('emPhSectionWrap').style.display = secs.length > 1 ? '' : 'none';
-  document.getElementById('emPhSections').innerHTML = secs.map(function (s) {
-    return '<button type="button" class="cp-opt" data-section="' + s + '" onclick="emPhPickSection_(\'' + s + '\')"><strong>' + (EM_SECTION_ICON[s] || '') + '</strong><span>' + emEsc_(emSection_(s).label) + '</span></button>';
-  }).join('');
+  emPhApplyLang_();
   emPhTab_(_emPh.tab);
   emPhRenderAll_();
   emPhLoadChecks_();
   emPhLoadTasks_(true);
+}
+
+// ---- Language (English / Kurdish / Arabic) ----
+
+function emPhSetText_(id, text) {
+  var el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+
+/** Labels that are written in the page itself, plus right-to-left for Kurdish and Arabic. */
+function emPhApplyLang_() {
+  var rtl = emIsRtl_();
+  var dir = rtl ? 'rtl' : 'ltr';
+  document.getElementById('emPhoneApp').setAttribute('dir', dir);
+  document.getElementById('emModal').setAttribute('dir', dir);
+  document.documentElement.setAttribute('lang', _emLang === 'ar' ? 'ar' : (_emLang === 'ckb' ? 'ckb' : 'en'));
+  emPhSetText_('emPhTitle', emT('appTitle'));
+  emPhSetText_('emPhTabCheckTxt', emT('tabCheck'));
+  emPhSetText_('emPhTabTasksTxt', emT('tabTasks'));
+  emPhSetText_('emPhStepSection', emT('section'));
+  emPhSetText_('emPhStepTower', emT('tower'));
+  emPhSetText_('emPhStepFloor', emT('floor'));
+  emPhSetText_('emPhFriday', emT('fridayNote'));
+  emPhSetText_('emPhAllGood', emT('markRestGood'));
+  emPhSetText_('emPhMyTasks', emT('myTasks'));
+  emPhSetText_('emToDeskBtn', emT('portal'));
+  emPhSetText_('emPhLogoutBtn', emT('logout'));
+  if (!_emPh.busy) emPhSetText_('emPhSave', emT('saveChecklist'));
+  var langBtn = document.getElementById('emPhLangBtn');
+  langBtn.textContent = emT('langNext');
+  langBtn.setAttribute('aria-label', emT('langAria'));
+  document.getElementById('emPhRefreshBtn').setAttribute('aria-label', emT('refresh'));
+  document.getElementById('emPhSections').innerHTML = (_emSetup.mySections || []).map(function (s) {
+    return '<button type="button" class="cp-opt" data-section="' + s + '" onclick="emPhPickSection_(\'' + s + '\')"><strong>' + (EM_SECTION_ICON[s] || '') + '</strong><span>' + emEsc_(emT('sec_' + s)) + '</span></button>';
+  }).join('');
+}
+
+/** English → کوردی → عربي → English. Answers already marked on the open checklist are kept. */
+function emPhToggleLang_() {
+  var i = EM_LANGS.indexOf(_emLang);
+  _emLang = EM_LANGS[(i + 1) % EM_LANGS.length];
+  try { localStorage.setItem(EM_LANG_KEY, _emLang); } catch (e) {}
+  emPhApplyLang_();
+  emPhRenderAll_();
+  if (document.getElementById('emPhItemsWrap').style.display !== 'none') {
+    emPhRenderItemsTitle_();
+    emChecklist_(_emPh.section, _emPh.tower).forEach(function (it) { emPhRenderItem_(it); });
+    emPhSync_();
+  }
+  emPhRenderTasks_();
+}
+
+// ---- Refresh (spins until today's checklists and the tasks are loaded again) ----
+
+function emPhRefresh_() {
+  var btn = document.getElementById('emPhRefreshBtn');
+  var icon = document.getElementById('emPhRefreshIcon');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  icon.classList.add('spinning');
+  emPhSetText_('emPhNetMsg', '');
+  var started = Date.now();
+  var setup = emApi_('getE3mSetup').then(function (d) {
+    _emSetup.today = d.today;
+    _emSetup.todayIsFriday = d.todayIsFriday;
+    _emSetup.checklists = d.checklists;
+  });
+  Promise.all([setup, emPhLoadChecks_(true), emPhLoadTasks_(false, true)]).catch(function () {
+    emPhSetText_('emPhNetMsg', emT('noInternet'));
+  }).then(function () {
+    // Keep it spinning a moment so a quick reload is still visible.
+    setTimeout(function () {
+      icon.classList.remove('spinning');
+      btn.disabled = false;
+      emPhRenderAll_();
+    }, Math.max(0, 600 - (Date.now() - started)));
+  });
 }
 
 function emPhTab_(tab) {
@@ -787,13 +862,13 @@ function emPhTab_(tab) {
   if (tab === 'tasks') emPhLoadTasks_(false);
 }
 
-function emPhLoadChecks_() {
+function emPhLoadChecks_(throwErrors) {
   return emApi_('getE3mChecks', { mode: 'phone' }).then(function (d) {
     _emPhChecks = d.checks || [];
     if (d.today) _emSetup.today = d.today;
     emPhRenderTowers_();
     emPhRenderFloors_();
-  }).catch(function () {});
+  }).catch(function (err) { if (throwErrors) throw err; });
 }
 
 function emPhFindCheck_(section, tower, floor) {
@@ -844,20 +919,20 @@ function emPhRenderAll_() {
 function emPhPlaceResult_(top) {
   var res = document.getElementById('emPhResult');
   var anchor = top ? document.getElementById('emPhSavedTop') : document.getElementById('emPhItemsWrap');
-  anchor.parentNode.insertBefore(res, top ? anchor.nextSibling : anchor.nextSibling);
+  anchor.parentNode.insertBefore(res, anchor.nextSibling);
 }
 
 function emPhRenderTowers_() {
   var host = document.getElementById('emPhTowers');
-  if (!_emPh.section) { host.innerHTML = '<p class="dt-hint">Choose the section first.</p>'; return; }
+  if (!_emPh.section) { host.innerHTML = '<p class="dt-hint">' + emEsc_(emT('chooseSectionFirst')) + '</p>'; return; }
   var sec = emSection_(_emPh.section);
   host.innerHTML = _emSetup.towers.map(function (t) {
     var sub;
     if (sec.floors) {
       var n = _emPhChecks.filter(function (c) { return c.section === _emPh.section && c.tower === t; }).length;
-      sub = n + '/' + _emSetup.floors.length + ' floors today';
+      sub = emT('floorsToday', { n: n, total: _emSetup.floors.length });
     } else {
-      sub = emPhFindCheck_(_emPh.section, t, '') ? '✓ Done today' : (_emSetup.todayIsFriday ? 'Friday' : 'Not done');
+      sub = emPhFindCheck_(_emPh.section, t, '') ? emT('doneToday') : (_emSetup.todayIsFriday ? emT('friday') : emT('notDone'));
     }
     return '<button type="button" class="cp-opt' + (t === _emPh.tower ? ' on' : '') + '" onclick="emPhPickTower_(\'' + t + '\')"><strong>' + t + '</strong><span>' + emEsc_(sub) + '</span></button>';
   }).join('');
@@ -871,6 +946,16 @@ function emPhRenderFloors_() {
     var cls = 'em-floor' + (c ? (c.problem ? ' em-floor-bad' : ' em-floor-done') : '') + (f === _emPh.floor ? ' on' : '');
     return '<button type="button" class="' + cls + '" onclick="emPhPickFloor_(\'' + f + '\')">' + (c ? '✓ ' : '') + emEsc_(f) + '</button>';
   }).join('');
+}
+
+/** Title and "saved today by…" line above the item list. */
+function emPhRenderItemsTitle_() {
+  var sec = emSection_(_emPh.section);
+  var saved = emPhFindCheck_(_emPh.section, _emPh.tower, sec.floors ? _emPh.floor : '');
+  document.getElementById('emPhItemsTitle').textContent = emT('sec_' + _emPh.section) + ' · ' + _emPh.tower + (sec.floors ? ' · ' + emFloorLabel_(_emPh.floor) : '');
+  document.getElementById('emPhSavedInfo').textContent = saved
+    ? emT('savedBy', { who: emPretty_(saved.updatedBy || saved.checkedBy), time: emTime_(saved.updatedAt) })
+    : (sec.floors ? '' : emT('boxHint'));
 }
 
 /** Show the item list for the chosen section + tower (+ floor), filled with today's saved answers if any. */
@@ -887,10 +972,7 @@ function emPhOpenChecklist_() {
     _emPh.notes[it.key] = s ? (s.note || '') : '';
     emSetPhotos_('it_' + it.key, s ? s.photos : []);
   });
-  document.getElementById('emPhItemsTitle').textContent = emSection_(_emPh.section).label + ' · ' + _emPh.tower + (sec.floors ? ' · ' + emFloorLabel_(_emPh.floor) : '');
-  document.getElementById('emPhSavedInfo').textContent = saved
-    ? 'Saved today by ' + emPretty_(saved.updatedBy || saved.checkedBy) + ' at ' + emTime_(saved.updatedAt) + '. You can change it and save again.'
-    : (sec.floors ? '' : 'Take a photo of the box for each pump.');
+  emPhRenderItemsTitle_();
   document.getElementById('emPhResult').style.display = 'none';
   document.getElementById('emPhAllGood').parentNode.style.display = '';
   document.getElementById('emPhItems').innerHTML = list.map(function (it) { return '<div class="em-item" id="emIt_' + it.key + '"></div>'; }).join('');
@@ -910,14 +992,16 @@ function emPhRenderItem_(it) {
   if (!el) return;
   var st = _emPh.marks[it.key] || '';
   var mech = _emPh.section === 'mechanical';
+  var name = emItemName_(it.label);
   el.className = 'em-item' + (st ? ' em-item-' + st : '');
-  var h = '<div class="em-item-head"><strong>' + emEsc_(it.label) + '</strong></div><div class="em-marks">' +
+  var h = '<div class="em-item-head"><strong>' + emEsc_(name) + '</strong>' +
+    (name !== it.label ? '<span class="em-item-en" dir="ltr">' + emEsc_(it.label) + '</span>' : '') + '</div><div class="em-marks">' +
     EM_MARKS.map(function (m) {
-      return '<button type="button" class="em-mark em-mark-' + m.key + (st === m.key ? ' on' : '') + '" onclick="emPhMark_(\'' + it.key + '\',\'' + m.key + '\')">' + m.icon + ' ' + m.label + '</button>';
+      return '<button type="button" class="em-mark em-mark-' + m.key + (st === m.key ? ' on' : '') + '" onclick="emPhMark_(\'' + it.key + '\',\'' + m.key + '\')">' + m.icon + ' ' + emEsc_(emT(m.key)) + '</button>';
     }).join('') + '</div>';
   if (st === 'fixed' || st === 'problem' || mech) {
-    var ph = mech ? 'Note (optional)' : st === 'problem' ? 'What is the problem? Why can it not be fixed now? (required)' : 'What did you fix? (optional)';
-    var photoLabel = mech ? 'Box photo (required)' : st === 'fixed' ? 'Photo of the fix (required)' : 'Photo (optional)';
+    var ph = mech ? emT('phNote') : st === 'problem' ? emT('phProblem') : emT('phFixed');
+    var photoLabel = mech ? emT('photoBox') : st === 'fixed' ? emT('photoFix') : emT('photoOptional');
     h += '<div class="em-item-extra">' + emPhotoBoxHtml_('it_' + it.key, photoLabel) +
       '<textarea rows="2" maxlength="1000" placeholder="' + emEsc_(ph) + '" oninput="emPhNote_(\'' + it.key + '\', this)">' + emEsc_(_emPh.notes[it.key] || '') + '</textarea></div>';
   }
@@ -950,11 +1034,12 @@ function emPhMissing_() {
   emChecklist_(_emPh.section, _emPh.tower).forEach(function (it) {
     var st = _emPh.marks[it.key];
     var photos = emPhotoUrls_('it_' + it.key).length;
-    if (emPhotoBusy_('it_' + it.key)) out.push(it.label + ': photo is uploading');
-    else if (!st) out.push(it.label + ': choose Good, Fixed or Problem');
-    else if (mech && !photos) out.push(it.label + ': box photo');
-    else if (st === 'fixed' && !photos) out.push(it.label + ': photo of the fix');
-    else if (st === 'problem' && !String(_emPh.notes[it.key] || '').trim()) out.push(it.label + ': write the problem');
+    var name = emItemName_(it.label);
+    if (emPhotoBusy_('it_' + it.key)) out.push(name + ': ' + emT('needUploading'));
+    else if (!st) out.push(name + ': ' + emT('needMark'));
+    else if (mech && !photos) out.push(name + ': ' + emT('needBox'));
+    else if (st === 'fixed' && !photos) out.push(name + ': ' + emT('needFixPhoto'));
+    else if (st === 'problem' && !String(_emPh.notes[it.key] || '').trim()) out.push(name + ': ' + emT('needProblem'));
   });
   return out;
 }
@@ -963,7 +1048,8 @@ function emPhSync_() {
   if (document.getElementById('emPhItemsWrap').style.display === 'none') return;
   var missing = emPhMissing_();
   var el = document.getElementById('emPhMissing');
-  el.innerHTML = missing.length ? 'Still needed: ' + missing.slice(0, 4).map(emEsc_).join(' · ') + (missing.length > 4 ? ' · +' + (missing.length - 4) + ' more' : '') : '';
+  el.innerHTML = missing.length ? emEsc_(emT('stillNeeded')) + ': ' + missing.slice(0, 4).map(emEsc_).join(' · ') +
+    (missing.length > 4 ? ' · ' + emEsc_(emT('more', { n: missing.length - 4 })) : '') : '';
   document.getElementById('emPhSave').disabled = !!missing.length || _emPh.busy;
   var anyEmpty = emChecklist_(_emPh.section, _emPh.tower).some(function (it) { return !_emPh.marks[it.key]; });
   document.getElementById('emPhAllGood').disabled = !anyEmpty;
@@ -982,7 +1068,7 @@ function emPhSave_() {
   };
   _emPh.busy = true;
   var btn = document.getElementById('emPhSave');
-  btn.textContent = 'Saving…';
+  btn.textContent = emT('saving');
   emPhSync_();
   var res = document.getElementById('emPhResult');
   res.style.display = 'none';
@@ -991,8 +1077,8 @@ function emPhSave_() {
     _emPhChecks = _emPhChecks.filter(function (x) { return x.id !== c.id; });
     _emPhChecks.unshift(c);
     res.className = 'cp-result ' + (c.problem ? 'cp-result-warn' : 'cp-result-ok');
-    res.innerHTML = '<strong>✓ Saved — ' + emEsc_(c.tower + (c.floor ? ' · ' + emFloorLabel_(c.floor) : '')) + '</strong><br>' +
-      c.good + ' good · ' + c.fixed + ' fixed · ' + c.problem + ' problem' + (c.problem ? '<br>The problems were sent to the office.' : '');
+    res.innerHTML = '<strong>' + emEsc_(emT('savedTitle', { where: c.tower + (c.floor ? ' · ' + emFloorLabel_(c.floor) : '') })) + '</strong><br>' +
+      emEsc_(emT('counts', c)) + (c.problem ? '<br>' + emEsc_(emT('problemsSent')) : '');
     res.style.display = '';
     if (sec.floors) {
       // Ready for the next floor.
@@ -1003,29 +1089,32 @@ function emPhSave_() {
     } else {
       emPhPlaceResult_(false);
       emPhRenderTowers_();
-      document.getElementById('emPhSavedInfo').textContent = 'Saved today at ' + emTime_(c.updatedAt) + '. You can change it and save again.';
+      document.getElementById('emPhSavedInfo').textContent = emT('savedAt', { time: emTime_(c.updatedAt) });
     }
   }).catch(function (err) {
     emPhPlaceResult_(false);
     res.className = 'cp-result cp-result-bad';
-    res.innerHTML = '<strong>Not saved.</strong> ' + emEsc_(err.message) + '<br>Your answers are still here — tap Save checklist to try again.';
+    res.innerHTML = '<strong>' + emEsc_(emT('notSaved')) + '</strong> ' + emEsc_(err.message) + '<br>' + emEsc_(emT('answersKept'));
     res.style.display = '';
   }).then(function () {
     _emPh.busy = false;
-    btn.textContent = 'Save checklist';
+    btn.textContent = emT('saveChecklist');
     emPhSync_();
   });
 }
 
 // ---- Phone: tasks ----
 
-function emPhLoadTasks_(showLoading) {
+function emPhLoadTasks_(showLoading, throwErrors) {
   var host = document.getElementById('emPhTaskList');
   if (showLoading) host.innerHTML = empireLoadingHtml();
   return emApi_('getE3mTasks', { mode: 'phone' }).then(function (d) {
     _emTasks = d.tasks || [];
     emPhRenderTasks_();
-  }).catch(function (err) { if (showLoading) host.innerHTML = empireErrorHtml(err.message); });
+  }).catch(function (err) {
+    if (showLoading) host.innerHTML = empireErrorHtml(err.message);
+    if (throwErrors) throw err;
+  });
 }
 
 function emPhRenderTasks_() {
@@ -1037,13 +1126,13 @@ function emPhRenderTasks_() {
   var rank = { urgent: 0, high: 1, normal: 2, low: 3 };
   var rows = open.sort(function (a, b2) { return (rank[a.priority] - rank[b2.priority]) || (a.num - b2.num); })
     .concat(_emTasks.filter(function (t) { return t.status !== 'open'; }));
-  if (!rows.length) { host.innerHTML = empireEmptyHtml('No tasks', 'Jobs the office sends to your section show here.'); return; }
+  if (!rows.length) { host.innerHTML = empireEmptyHtml(emT('noTasks'), emT('noTasksHint')); return; }
   host.innerHTML = rows.map(function (t) {
     return '<button type="button" class="dt-card em-task-card' + (t.status === 'open' ? '' : ' em-task-closed') + '" onclick="emPhOpenTask_(\'' + emEsc_(t.id) + '\')">' +
       '<div class="dt-card-top"><strong>T-' + t.num + '</strong>' + emPriorityBadge_(t.priority) + emTaskStatusBadge_(t) + '</div>' +
       '<div class="em-task-where">' + emEsc_(emSectionLabel_(t.section)) + ' · ' + emEsc_(emWhere_(t)) + '</div>' +
       '<div class="dt-card-issues">' + emEsc_(t.description) + '</div>' +
-      '<div class="dt-card-meta">' + emEsc_(emWhen_(t.createdAt)) + ' · ' + emEsc_(emPretty_(t.createdBy)) + '</div></button>';
+      '<div class="dt-card-meta"><span dir="ltr">' + emEsc_(emWhen_(t.createdAt)) + '</span> · ' + emEsc_(emPretty_(t.createdBy)) + '</div></button>';
   }).join('');
 }
 
@@ -1053,21 +1142,21 @@ function emPhOpenTask_(id) {
   var h = emTaskDetailHtml_(t);
   if (t.status === 'open') {
     emSetPhotos_('done', []);
-    h += '<h3>Finish the job</h3>' + emPhotoBoxHtml_('done', 'Photo of the finished work (required)') +
-      '<textarea id="emDoneNote" rows="3" maxlength="2000" placeholder="Note (optional)"></textarea>' +
-      '<button type="button" id="emDoneBtn" class="dt-primary dt-wide" onclick="emPhCompleteTask_(\'' + emEsc_(t.id) + '\')">✓ Mark done</button>';
+    h += '<h3>' + emEsc_(emT('finishJob')) + '</h3>' + emPhotoBoxHtml_('done', emT('photoFinished')) +
+      '<textarea id="emDoneNote" rows="3" maxlength="2000" placeholder="' + emEsc_(emT('phNote')) + '"></textarea>' +
+      '<button type="button" id="emDoneBtn" class="dt-primary dt-wide" onclick="emPhCompleteTask_(\'' + emEsc_(t.id) + '\')">' + emEsc_(emT('markDone')) + '</button>';
   }
   h += '<p id="emModalMsg" class="dt-msg" aria-live="polite"></p>';
   emOpenModal_(h);
 }
 
 function emPhCompleteTask_(id) {
-  if (emPhotoBusy_('done')) { emSetMsg_('emModalMsg', 'Wait for the photo to finish uploading.', true); return; }
+  if (emPhotoBusy_('done')) { emSetMsg_('emModalMsg', emT('waitUpload'), true); return; }
   var photos = emPhotoUrls_('done');
-  if (!photos.length) { emSetMsg_('emModalMsg', 'Take a photo of the finished work.', true); return; }
+  if (!photos.length) { emSetMsg_('emModalMsg', emT('needFinishedPhoto'), true); return; }
   var btn = document.getElementById('emDoneBtn');
   btn.disabled = true;
-  emSetMsg_('emModalMsg', 'Saving…');
+  emSetMsg_('emModalMsg', emT('saving'));
   emApi_('completeE3mTask', { id: id, photos: photos, note: document.getElementById('emDoneNote').value.trim() }).then(function () {
     emCloseModal_();
     return emPhLoadTasks_(false);
