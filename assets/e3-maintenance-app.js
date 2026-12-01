@@ -1826,10 +1826,15 @@ function emPushSave_(silent) {
     });
   }).then(function (sub) {
     if (!sub) throw new Error('No subscription');
-    return fetchJSONRetry({
-      action: 'saveWorkerPushToken', token: empireGetToken(), username: user,
-      fcmToken: JSON.stringify(sub.toJSON()), platform: 'web-push'
-    }, 1, 30000);
+    var raw = JSON.stringify(sub.toJSON());
+    // E3's own list keeps every phone of an account (and admins); the older list keeps one phone per account.
+    return fetchJSONRetry({ action: 'saveE3mPushToken', token: empireGetToken(), subscription: raw }, 1, 30000).then(function (d) {
+      if (!d || d.ok === false) throw new Error('Not saved');
+      return fetchJSONRetry({
+        action: 'saveWorkerPushToken', token: empireGetToken(), username: user,
+        fcmToken: raw, platform: 'web-push'
+      }, 1, 30000).catch(function () { return { ok: true }; });
+    });
   }).then(function (d) {
     if (!d || d.ok === false) throw new Error('Not saved');
     _emPushSaved = true;

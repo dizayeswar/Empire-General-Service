@@ -87,7 +87,7 @@ function vapidKeys_(): { publicKey: string; privateKey: string; subject: string 
   return { publicKey, privateKey, subject };
 }
 
-async function sendWebPush_(raw: string, payload: string): Promise<boolean> {
+export async function sendWebPush_(raw: string, payload: string): Promise<boolean> {
   const vapid = vapidKeys_();
   if (!vapid) return false;
   let sub: { endpoint?: string };
