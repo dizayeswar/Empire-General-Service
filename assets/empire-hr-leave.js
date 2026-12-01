@@ -3180,6 +3180,18 @@ function hrFmtAbsenceDate_(iso) {
 function hrFmtDate_(iso) {
   return hrFmtPaperDate_(iso) || String(iso || '').trim() || '—';
 }
+// 2026-12-01: Saved requests list "Created date" column (list only, paper unchanged).
+function hrCreatedCellHtml_(raw) {
+  var s = String(raw || '').trim();
+  if (!s) return '—';
+  var d = new Date(s);
+  if (isNaN(d.getTime())) return hrEsc_(hrFmtDate_(s.slice(0, 10)));
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  var ymd = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  var time = /\d{1,2}:\d{2}/.test(s) ? pad(d.getHours()) + ':' + pad(d.getMinutes()) : '';
+  return hrEsc_(hrFmtDate_(ymd)) +
+    (time ? '<div style="color:var(--text-soft);font-size:12px;">' + hrEsc_(time) + '</div>' : '');
+}
 function hrSyncPaperDate_(el) {
   if (!el || !el.id) return;
   var view = document.getElementById(el.id + '-view');
@@ -4481,7 +4493,7 @@ function hrRenderTable_() {
   }
   h += '<div class="hr-table-wrap"><table class="hr-list-table hr-board-table"><thead><tr>' +
     (showSel ? '<th class="hr-sel-col"><input type="checkbox" id="hrSelAll" onclick="hrSelectAllVisible_(event)"' + (selectable.length && groupSelN === selectable.length ? ' checked' : '') + '></th>' : '') +
-    '<th>' + hrEsc_(hrT('colHash', '#')) + '</th><th>' + hrEsc_(hrT('colEmployee', 'Employee')) + '</th><th>' + hrEsc_(hrT('colDepartment', 'Department')) + '</th><th>' + hrEsc_(hrT('colType', 'Type')) + '</th><th>' + hrEsc_(hrT('colDates', 'Dates')) + '</th><th>' + hrEsc_(hrT('colDays', 'Days')) + '</th><th>' + hrEsc_(hrT('colStatus', 'Status')) + '</th><th></th>' +
+    '<th>' + hrEsc_(hrT('colHash', '#')) + '</th><th>' + hrEsc_(hrT('colEmployee', 'Employee')) + '</th><th>' + hrEsc_(hrT('colDepartment', 'Department')) + '</th><th>' + hrEsc_(hrT('colType', 'Type')) + '</th><th>' + hrEsc_(hrT('colDates', 'Dates')) + '</th><th>' + hrEsc_(hrT('colDays', 'Days')) + '</th><th>' + hrEsc_(hrT('colStatus', 'Status')) + '</th><th>' + hrEsc_(hrT('colCreated', 'Created date')) + '</th><th></th>' +
     '</tr></thead><tbody>';
   rows.forEach(function (r) {
     var id = hrEsc_(r.id);
@@ -4520,6 +4532,7 @@ function hrRenderTable_() {
       '<td>' + hrEsc_(hrFmtDate_(r.startDate)) + (r.endDate && r.endDate !== r.startDate ? ' – ' + hrEsc_(hrFmtDate_(r.endDate)) : '') + '</td>' +
       '<td>' + hrEsc_(r.daysOut || '—') + '</td>' +
       '<td>' + statusCell + '</td>' +
+      '<td>' + hrCreatedCellHtml_(r.createdAt || r.created_at) + '</td>' +
       '<td class="hr-phone-acts"><div class="hr-row-acts">' +
         '<button type="button" class="hr-btn-edit" onclick="event.stopPropagation();' + openFn + '(\'' + id + '\',\'list\')">' + hrEsc_(hrT('view', 'View')) + '</button>' +
         hrTrashBtnHtml_(r.id) +
