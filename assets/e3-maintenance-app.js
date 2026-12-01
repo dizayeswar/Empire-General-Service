@@ -287,6 +287,7 @@ function emSwitchMode_(mode) {
   if (_emPollTimer) clearInterval(_emPollTimer);
   if (mode === 'desk') {
     document.getElementById('emModal').setAttribute('dir', 'ltr');
+    emPushShow_('');
     document.documentElement.setAttribute('lang', 'en');
     emDeskInit_();
     _emPollTimer = setInterval(function () {
@@ -746,7 +747,9 @@ function emSendTask_(problemId) {
     emDeskTab_('tasks');
     document.getElementById('emTkStatus').value = 'open';
     return Promise.all([emLoadTasks_(false), emLoadProblems_(false)]).then(function () {
-      alert('Task T-' + d.task.num + ' sent to ' + emSection_(d.task.section).label + '.');
+      var n = Number(d.alerted) || 0;
+      alert('Task T-' + d.task.num + ' sent to ' + emSection_(d.task.section).label + '.\n' +
+        (n ? 'Alert sent to ' + n + ' phone' + (n === 1 ? '' : 's') + '.' : 'No ' + emSection_(d.task.section).label + ' technician has alerts turned on yet, so no alert was sent. They will see it in Tasks.'));
     });
   }).catch(function (err) {
     btn.disabled = false;
@@ -774,6 +777,7 @@ function emPhoneInit_() {
   emPhRenderAll_();
   emPhLoadChecks_();
   emPhLoadTasks_(true);
+  emPushSync_();
 }
 
 // ---- Language (English / Kurdish / Arabic) ----
@@ -806,6 +810,7 @@ function emPhApplyLang_() {
   langBtn.textContent = emT('langNext');
   langBtn.setAttribute('aria-label', emT('langAria'));
   document.getElementById('emPhRefreshBtn').setAttribute('aria-label', emT('refresh'));
+  if (!document.getElementById('emPushBar').hidden) emPushSync_();
   document.getElementById('emPhSections').innerHTML = (_emSetup.mySections || []).map(function (s) {
     return '<button type="button" class="cp-opt" data-section="' + s + '" onclick="emPhPickSection_(\'' + s + '\')"><strong>' + (EM_SECTION_ICON[s] || '') + '</strong><span>' + emEsc_(emT('sec_' + s)) + '</span></button>';
   }).join('');
@@ -1111,6 +1116,7 @@ function emPhLoadTasks_(showLoading, throwErrors) {
   return emApi_('getE3mTasks', { mode: 'phone' }).then(function (d) {
     _emTasks = d.tasks || [];
     emPhRenderTasks_();
+    emPhOpenPendingJob_();
   }).catch(function (err) {
     if (showLoading) host.innerHTML = empireErrorHtml(err.message);
     if (throwErrors) throw err;
@@ -1167,12 +1173,122 @@ function emPhCompleteTask_(id) {
 }
 
 // ---------------------------------------------------------------------------
+// Phone: task alerts (web push, same keys as the HR leave alerts)
+// ---------------------------------------------------------------------------
+
+var _emPushSaved = false;
+var _emPendingJob = '';
+
+function emPushSupported_() {
+  return typeof Notification !== 'undefined' && 'PushManager' in window && 'serviceWorker' in navigator &&
+    typeof HR_PUSH_VAPID_KEY === 'string' && !!HR_PUSH_VAPID_KEY;
+}
+function emPushIos_() {
+  var ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function emPushInstalled_() {
+  if (window.navigator.standalone === true) return true;
+  return !!(window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches ||
+    window.matchMedia('(display-mode: fullscreen)').matches));
+}
+
+/** mode: '' (hidden), 'ask' (Allow button), 'home' (iPhone: add to home screen), 'blocked'. */
+function emPushShow_(mode) {
+  var bar = document.getElementById('emPushBar');
+  if (!bar) return;
+  bar.hidden = !mode;
+  if (!mode) return;
+  document.getElementById('emPushText').textContent = emT(mode === 'home' ? 'pushHome' : mode === 'blocked' ? 'pushBlocked' : 'pushAsk');
+  var btn = document.getElementById('emPushBtn');
+  btn.textContent = emT('pushAllow');
+  btn.hidden = mode !== 'ask';
+  btn.disabled = false;
+  bar.classList.toggle('em-push-bar-off', mode === 'blocked');
+}
+
+/** Phone view only: show the bar, or (already allowed) quietly register this phone for this account. */
+function emPushSync_() {
+  if (_emMode !== 'phone') { emPushShow_(''); return; }
+  if (emPushIos_() && !emPushInstalled_()) { emPushShow_('home'); return; }
+  if (!emPushSupported_()) { emPushShow_(''); return; }
+  if (Notification.permission === 'granted') {
+    emPushShow_('');
+    if (!_emPushSaved) emPushSave_(true);
+    return;
+  }
+  emPushShow_(Notification.permission === 'denied' ? 'blocked' : 'ask');
+}
+
+function emPushKeyBytes_() {
+  var key = HR_PUSH_VAPID_KEY;
+  var b64 = (key + '='.repeat((4 - key.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+  var raw = atob(b64);
+  var out = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+function emPushSave_(silent) {
+  var user = emMe_();
+  if (!user || !empireGetToken()) return Promise.resolve();
+  return navigator.serviceWorker.ready.then(function (reg) {
+    return reg.pushManager.getSubscription().then(function (existing) {
+      return existing || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: emPushKeyBytes_() });
+    });
+  }).then(function (sub) {
+    if (!sub) throw new Error('No subscription');
+    return fetchJSONRetry({
+      action: 'saveWorkerPushToken', token: empireGetToken(), username: user,
+      fcmToken: JSON.stringify(sub.toJSON()), platform: 'web-push'
+    }, 1, 30000);
+  }).then(function (d) {
+    if (!d || d.ok === false) throw new Error('Not saved');
+    _emPushSaved = true;
+    emPushShow_('');
+  }).catch(function () {
+    if (!silent) emPushShow_('ask');
+  });
+}
+
+function emPushEnable_() {
+  if (!emPushSupported_()) { emPushShow_(emPushIos_() ? 'home' : ''); return; }
+  document.getElementById('emPushBtn').disabled = true;
+  Notification.requestPermission().then(function (perm) {
+    if (perm === 'granted') return emPushSave_(false);
+    emPushShow_(perm === 'denied' ? 'blocked' : 'ask');
+  }).catch(function () { emPushShow_('ask'); });
+}
+
+/** Tapping an alert opens e3-maintenance.html?job=<task id>: show that task once the list is loaded. */
+function emPhOpenPendingJob_() {
+  if (!_emPendingJob || _emMode !== 'phone') return;
+  var t = emFindTask_(_emPendingJob);
+  if (!t) return;
+  _emPendingJob = '';
+  emPhTab_('tasks');
+  emPhOpenTask_(t.id);
+}
+
+// ---------------------------------------------------------------------------
 // Boot
 // ---------------------------------------------------------------------------
 
 (function emBoot_() {
   function run() {
     empireAuthPageBoot({ dept: EM_LOGIN_DEPT, sendToHomeLogin: false, onEnter: emEnter_ });
+  }
+  try { _emPendingJob = new URLSearchParams(location.search).get('job') || ''; } catch (e) {}
+  if (_emPendingJob && window.history && history.replaceState) {
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (ev) {
+      var m = ev.data || {};
+      if (m.type !== 'EMPUSH_OPEN_JOB' || !m.issueId || String(m.url || '').indexOf('e3-maintenance') === -1) return;
+      _emPendingJob = String(m.issueId);
+      if (_emMode === 'phone') emPhLoadTasks_(false);
+    });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
   else run();

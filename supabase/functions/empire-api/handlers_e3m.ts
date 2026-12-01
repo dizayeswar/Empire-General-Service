@@ -1,6 +1,14 @@
 import { AuthOk } from "./auth.ts";
 import { nextCounter, sb, selectAllRows } from "./db.ts";
-import { type AccessLevel, isAdminAccount, type ModuleAccessKey, moduleLevel } from "./helpers.ts";
+import { notifyUsers_ } from "./fcm.ts";
+import {
+  type AccessLevel,
+  isAdminAccount,
+  type ModuleAccessKey,
+  moduleLevel,
+  normalizeWorkerId,
+  parseModuleAccess,
+} from "./helpers.ts";
 
 type Body = Record<string, unknown>;
 type Row = Record<string, unknown>;
@@ -399,7 +407,40 @@ export async function handleCreateE3mTask(body: Body, auth: AuthOk) {
       .eq("id", problemId);
     if (e2) throw e2;
   }
-  return { ok: true, success: true, task: taskToApi(data as Row) };
+  const alerted = await alertSection(section, data as Row);
+  return { ok: true, success: true, task: taskToApi(data as Row), alerted };
+}
+
+/** Accounts that fill this section on the phone (admins left out, like Send Task). */
+async function sectionTechnicians(section: Section): Promise<string[]> {
+  const rows = await selectAllRows<Row>("users", { columns: "username,module_access,role" });
+  return rows
+    .filter((u) => String(u.role || "").toLowerCase() !== "admin" &&
+      parseModuleAccess(u.module_access)[SECTION_KEY[section]] === "write")
+    .map((u) => normalizeWorkerId(u.username))
+    .filter(Boolean);
+}
+
+/**
+ * Lock-screen alert to the section's technicians. The server does not know each phone's language,
+ * so the title says "New task" in English, Kurdish and Arabic. Returns how many phones got it.
+ */
+async function alertSection(section: Section, t: Row): Promise<number> {
+  try {
+    const floor = String(t.floor || "");
+    const where = [t.tower, floor ? (floor === "G" ? "Ground" : "Floor " + floor) : "", t.location]
+      .map((x) => String(x || "").trim()).filter(Boolean).join(" · ");
+    const desc = String(t.description || "").replace(/\s+/g, " ").trim();
+    const urgent = t.priority === "urgent" ? "⚠️ " : "";
+    return await notifyUsers_(
+      await sectionTechnicians(section),
+      urgent + "🛠️ T-" + t.num + " · New task · ئەرکی نوێ · مهمة جديدة",
+      where + " — " + (desc.length > 120 ? desc.slice(0, 117) + "…" : desc),
+      { type: "e3m_task", deptPage: "e3-maintenance.html", issueId: String(t.id) },
+    );
+  } catch (_e) {
+    return 0; // a missed alert must not undo the task
+  }
 }
 
 /** Phone: the technician closes a task with at least one photo. Closes its problem too. */
