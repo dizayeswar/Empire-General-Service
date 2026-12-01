@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="assets/empire.css?v=2026-09-22-search-pill">
 <link rel="stylesheet" href="assets/empire-civil-worker.css?v=2026-09-22-search-pill">
 <link rel="stylesheet" href="assets/car-park.css?v=2026-11-16-offline">
-<link rel="stylesheet" href="assets/e3-maintenance.css?v=2026-12-01-e3m-alerts">
+<link rel="stylesheet" href="assets/e3-maintenance.css?v=2026-12-01-e3m-offline">
 </head>
 <body class="auth-login-visible">
 <div class="login-page show" id="loginPage">
@@ -167,6 +167,12 @@
   </div>
 
   <div class="cp-phone" id="emPhCheck">
+    <div id="emPhPending" class="em-pending" style="display:none">
+      <h2 class="cp-step"><span id="emPhPendingTitle">Waiting to send</span> <span id="emPhPendingCount" class="side-nav-badge"></span></h2>
+      <p class="dt-hint" id="emPhPendingHint"></p>
+      <div class="dt-actions"><button type="button" id="emPhSendAll" class="dt-primary" onclick="emPendingSendAll_(false)">Send now</button><span id="emPendMsg" class="dt-msg" aria-live="polite"></span></div>
+      <div id="emPhPendingList" class="dt-phone-list cp-ph-list"></div>
+    </div>
     <div id="emPhSectionWrap">
       <h2 class="cp-step" id="emPhStepSection">Section</h2>
       <div class="cp-choice em-choice-sections" id="emPhSections"></div>
@@ -214,7 +220,7 @@
 <script src="assets/empire-api.js?v=2026-09-15-sec-acc"></script>
 <script src="assets/empire-auth.js?v=2026-11-30-e3-maintenance"></script>
 <script src="assets/empire-core.js?v=2026-09-15-sec-acc"></script>
-<script src="assets/e3-maintenance-i18n.js?v=2026-12-01-e3m-alerts"></script>
-<script src="assets/e3-maintenance-app.js?v=2026-12-01-e3m-alerts"></script>
+<script src="assets/e3-maintenance-i18n.js?v=2026-12-01-e3m-offline"></script>
+<script src="assets/e3-maintenance-app.js?v=2026-12-01-e3m-offline"></script>
 </body>
 </html>

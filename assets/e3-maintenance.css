@@ -122,3 +122,12 @@ html[data-theme="dark"] .em-c-none { background:#2a2f37; color:#6d7480; }
 .em-push-bar button { flex-shrink:0; padding:8px 14px; }
 .em-push-bar button[hidden] { display:none; }
 .em-push-bar-off { background:rgba(197,80,79,0.08); border-color:#C5504F; font-weight:500; }
+
+/* Offline: waiting to send */
+.em-pending { margin-bottom:8px; padding:4px 0 8px; border-bottom:2px dashed #d68910; }
+.em-pend-card { border-color:#d68910; border-style:dashed; }
+.em-pend-err { font-size:12px; color:#C5504F; margin-top:6px; font-weight:600; }
+.em-pend-btns { display:flex; gap:8px; margin-top:8px; }
+.em-pend-btns button { padding:7px 12px; font-size:13px; }
+.em-floor-wait { background:rgba(214,137,16,0.14); border-color:#d68910; border-style:dashed; color:#b0700a; }
+.em-photo-local { background:rgba(176,112,10,0.85); }

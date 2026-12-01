@@ -141,6 +141,8 @@ function emFloorOpts_() { return _emSetup.floors.map(function (f) { return { val
 function emPhotoList_(id) { return _emPhotos[id] || (_emPhotos[id] = []); }
 function emPhotoUrls_(id) { return emPhotoList_(id).filter(function (p) { return p.url; }).map(function (p) { return p.url; }); }
 function emPhotoBusy_(id) { return emPhotoList_(id).some(function (p) { return p.busy; }); }
+/** Photos that count: uploaded, or kept on the phone until there is internet. */
+function emPhotoCount_(id) { return emPhotoList_(id).filter(function (p) { return p.url || p.local; }).length; }
 function emSetPhotos_(id, urls) {
   _emPhotos[id] = (urls || []).map(function (u) { return { id: ++_emPhotoSeq, url: u, preview: u, busy: false, error: '' }; });
 }
@@ -153,6 +155,7 @@ function emPhotoBoxInner_(id, addLabel) {
       '<img src="' + emEsc_(p.preview || p.url) + '" alt="" onclick="emBigImg_(this.src)">' +
       (p.busy ? '<span class="em-photo-busy">' + emEsc_(emT('uploading')) + '</span>' : '') +
       (p.error ? '<span class="em-photo-busy">' + emEsc_(emT('uploadFailed')) + '</span>' : '') +
+      (p.local ? '<span class="em-photo-busy em-photo-local">' + emEsc_(emT('photoOnPhone')) + '</span>' : '') +
       '<button type="button" class="em-photo-x" onclick="emRemovePhoto_(\'' + emEsc_(id) + '\',' + i + ')" aria-label="' + emEsc_(emT('removePhoto')) + '">×</button></div>';
   }).join('');
   h += '<button type="button" class="em-photo-add" data-label="' + emEsc_(addLabel || '') + '" onclick="emAddPhoto_(\'' + emEsc_(id) + '\')">📷 ' + emEsc_(addLabel || emT('addPhoto')) + '</button>';
@@ -188,15 +191,16 @@ function emPhotoPicked_(ev) {
     var p = { id: ++_emPhotoSeq, url: '', preview: '', busy: true, error: '' };
     try { p.preview = URL.createObjectURL(file); } catch (e) {}
     list.push(p);
+    var keepLocal = id.indexOf('it_') === 0;
     emShrinkImage_(file).then(function (blob) {
-      return new Promise(function (resolve, reject) {
-        empireUploadPhoto(blob, 'e3m/' + (_emPh.section || 'tasks'), function (url) {
-          if (url) resolve(url);
-          else reject(new Error((typeof _lastEmpireUploadError !== 'undefined' && _lastEmpireUploadError) || 'Photo upload failed.'));
-        });
+      if (keepLocal && !emOnline_()) { p.blob = blob; p.local = true; return; }
+      return emUploadBlob_(blob, _emPh.section).then(function (url) {
+        p.url = url;
+      }, function (err) {
+        // No signal: a checklist photo stays on the phone and is uploaded when the checklist is sent.
+        if (keepLocal && emIsNetErr_(err)) { p.blob = blob; p.local = true; return; }
+        throw err;
       });
-    }).then(function (url) {
-      p.url = url;
     }).catch(function (err) {
       p.error = (err && err.message) || 'Photo upload failed.';
     }).then(function () {
@@ -260,6 +264,18 @@ function emEnter_() {
     return;
   }
   emApi_('getE3mSetup').then(function (d) {
+    emCacheSet_('em_setup_', d);
+    return d;
+  }).catch(function (err) {
+    // No signal: use what this phone saved last time (only for the technician view).
+    var cached = emIsNetErr_(err) ? emCacheGet_('em_setup_') : null;
+    if (!cached || !(cached.mySections || []).length) throw err;
+    cached.today = emBaghdadToday_();
+    cached.todayIsFriday = new Date(cached.today + 'T00:00:00Z').getUTCDay() === 5;
+    cached.portal = 'none';
+    cached.offline = true;
+    return cached;
+  }).then(function (d) {
     _emSetup = d;
     var saved = '';
     try { saved = localStorage.getItem('em_mode_' + emMe_()) || ''; } catch (e) {}
@@ -297,7 +313,11 @@ function emSwitchMode_(mode) {
     }, EM_POLL_MS);
   } else {
     emPhoneInit_();
-    _emPollTimer = setInterval(function () { if (!document.hidden) emPhLoadTasks_(false); }, EM_POLL_MS);
+    _emPollTimer = setInterval(function () {
+      if (document.hidden) return;
+      emPhLoadTasks_(false);
+      emPendingSendAll_(true);
+    }, EM_POLL_MS);
   }
 }
 
@@ -775,7 +795,9 @@ function emPhoneInit_() {
   emPhApplyLang_();
   emPhTab_(_emPh.tab);
   emPhRenderAll_();
-  emPhLoadChecks_();
+  if (_emSetup.offline) emPhSetText_('emPhNetMsg', emT('offlineOpen'));
+  emPendingLoad_().then(function () { emPhRenderAll_(); });
+  emPhLoadChecks_().then(function () { emPendingSendAll_(true); });
   emPhLoadTasks_(true);
   emPushSync_();
 }
@@ -829,6 +851,7 @@ function emPhToggleLang_() {
     emPhSync_();
   }
   emPhRenderTasks_();
+  emRenderPending_();
 }
 
 // ---- Refresh (spins until today's checklists and the tasks are loaded again) ----
@@ -846,7 +869,10 @@ function emPhRefresh_() {
     _emSetup.todayIsFriday = d.todayIsFriday;
     _emSetup.checklists = d.checklists;
   });
-  Promise.all([setup, emPhLoadChecks_(true), emPhLoadTasks_(false, true)]).catch(function () {
+  Promise.all([setup, emPhLoadChecks_(true), emPhLoadTasks_(false, true)]).then(function () {
+    if (_emSetup.offline) { _emSetup.offline = false; emPhSetText_('emPhNetMsg', ''); }
+    return emPendingSendAll_(false);
+  }, function () {
     emPhSetText_('emPhNetMsg', emT('noInternet'));
   }).then(function () {
     // Keep it spinning a moment so a quick reload is still visible.
@@ -871,9 +897,18 @@ function emPhLoadChecks_(throwErrors) {
   return emApi_('getE3mChecks', { mode: 'phone' }).then(function (d) {
     _emPhChecks = d.checks || [];
     if (d.today) _emSetup.today = d.today;
+    emPhCacheChecks_();
     emPhRenderTowers_();
     emPhRenderFloors_();
-  }).catch(function (err) { if (throwErrors) throw err; });
+  }).catch(function (err) {
+    var c = emCacheGet_('em_checks_');
+    if (!_emPhChecks.length && c && c.today === _emSetup.today) {
+      _emPhChecks = c.checks || [];
+      emPhRenderTowers_();
+      emPhRenderFloors_();
+    }
+    if (throwErrors) throw err;
+  });
 }
 
 function emPhFindCheck_(section, tower, floor) {
@@ -934,8 +969,12 @@ function emPhRenderTowers_() {
   host.innerHTML = _emSetup.towers.map(function (t) {
     var sub;
     if (sec.floors) {
-      var n = _emPhChecks.filter(function (c) { return c.section === _emPh.section && c.tower === t; }).length;
-      sub = emT('floorsToday', { n: n, total: _emSetup.floors.length });
+      var done = {};
+      _emPhChecks.forEach(function (c) { if (c.section === _emPh.section && c.tower === t) done[c.floor] = 1; });
+      _emPending.forEach(function (p) { if (p.section === _emPh.section && p.tower === t && p.day === _emSetup.today) done[p.floor] = 1; });
+      sub = emT('floorsToday', { n: Object.keys(done).length, total: _emSetup.floors.length });
+    } else if (emPhPendingNewer_(_emPh.section, t, '')) {
+      sub = '⏳ ' + emT('waitingShort');
     } else {
       sub = emPhFindCheck_(_emPh.section, t, '') ? emT('doneToday') : (_emSetup.todayIsFriday ? emT('friday') : emT('notDone'));
     }
@@ -948,8 +987,9 @@ function emPhRenderFloors_() {
   if (!_emPh.section || !_emPh.tower || !emSection_(_emPh.section).floors) { host.innerHTML = ''; return; }
   host.innerHTML = _emSetup.floors.map(function (f) {
     var c = emPhFindCheck_(_emPh.section, _emPh.tower, f);
-    var cls = 'em-floor' + (c ? (c.problem ? ' em-floor-bad' : ' em-floor-done') : '') + (f === _emPh.floor ? ' on' : '');
-    return '<button type="button" class="' + cls + '" onclick="emPhPickFloor_(\'' + f + '\')">' + (c ? '✓ ' : '') + emEsc_(f) + '</button>';
+    var w = emPhPendingNewer_(_emPh.section, _emPh.tower, f);
+    var cls = 'em-floor' + (w ? ' em-floor-wait' : c ? (c.problem ? ' em-floor-bad' : ' em-floor-done') : '') + (f === _emPh.floor ? ' on' : '');
+    return '<button type="button" class="' + cls + '" onclick="emPhPickFloor_(\'' + f + '\')">' + (w ? '⏳ ' : c ? '✓ ' : '') + emEsc_(f) + '</button>';
   }).join('');
 }
 
@@ -957,8 +997,11 @@ function emPhRenderFloors_() {
 function emPhRenderItemsTitle_() {
   var sec = emSection_(_emPh.section);
   var saved = emPhFindCheck_(_emPh.section, _emPh.tower, sec.floors ? _emPh.floor : '');
+  var waiting = emPhPendingNewer_(_emPh.section, _emPh.tower, sec.floors ? _emPh.floor : '');
   document.getElementById('emPhItemsTitle').textContent = emT('sec_' + _emPh.section) + ' · ' + _emPh.tower + (sec.floors ? ' · ' + emFloorLabel_(_emPh.floor) : '');
-  document.getElementById('emPhSavedInfo').textContent = saved
+  document.getElementById('emPhSavedInfo').textContent = waiting
+    ? emT('waitingInfo', { time: emTime_(waiting.filledAt) })
+    : saved
     ? emT('savedBy', { who: emPretty_(saved.updatedBy || saved.checkedBy), time: emTime_(saved.updatedAt) })
     : (sec.floors ? '' : emT('boxHint'));
 }
@@ -967,7 +1010,8 @@ function emPhRenderItemsTitle_() {
 function emPhOpenChecklist_() {
   var sec = emSection_(_emPh.section);
   var list = emChecklist_(_emPh.section, _emPh.tower);
-  var saved = emPhFindCheck_(_emPh.section, _emPh.tower, sec.floors ? _emPh.floor : '');
+  var saved = emPhPendingNewer_(_emPh.section, _emPh.tower, sec.floors ? _emPh.floor : '') ||
+    emPhFindCheck_(_emPh.section, _emPh.tower, sec.floors ? _emPh.floor : '');
   _emPh.marks = {};
   _emPh.notes = {};
   list.forEach(function (it) {
@@ -975,7 +1019,11 @@ function emPhOpenChecklist_() {
     if (saved) saved.items.forEach(function (x) { if (x.key === it.key) s = x; });
     _emPh.marks[it.key] = s ? s.status : '';
     _emPh.notes[it.key] = s ? (s.note || '') : '';
-    emSetPhotos_('it_' + it.key, s ? s.photos : []);
+    _emPhotos['it_' + it.key] = (s ? s.photos : []).map(function (ph) {
+      if (typeof ph === 'string') return { id: ++_emPhotoSeq, url: ph, preview: ph, busy: false, error: '' };
+      if (ph.url) return { id: ++_emPhotoSeq, url: ph.url, preview: ph.url, busy: false, error: '' };
+      return { id: ++_emPhotoSeq, url: '', data: ph.data, preview: ph.data, local: true, busy: false, error: '' };
+    });
   });
   emPhRenderItemsTitle_();
   document.getElementById('emPhResult').style.display = 'none';
@@ -1038,7 +1086,7 @@ function emPhMissing_() {
   var out = [];
   emChecklist_(_emPh.section, _emPh.tower).forEach(function (it) {
     var st = _emPh.marks[it.key];
-    var photos = emPhotoUrls_('it_' + it.key).length;
+    var photos = emPhotoCount_('it_' + it.key);
     var name = emItemName_(it.label);
     if (emPhotoBusy_('it_' + it.key)) out.push(name + ': ' + emT('needUploading'));
     else if (!st) out.push(name + ': ' + emT('needMark'));
@@ -1063,12 +1111,25 @@ function emPhSync_() {
 function emPhSave_() {
   if (_emPh.busy || emPhMissing_().length) return;
   var sec = emSection_(_emPh.section);
-  var body = {
+  var item = {
+    id: 'em' + Date.now() + '_' + Math.random().toString(36).slice(2, 8),
+    user: emMe_(),
     section: _emPh.section,
     tower: _emPh.tower,
     floor: sec.floors ? _emPh.floor : '',
+    day: _emSetup.today,
+    filledAt: new Date().toISOString(),
+    error: '',
     items: emChecklist_(_emPh.section, _emPh.tower).map(function (it) {
-      return { key: it.key, status: _emPh.marks[it.key], note: String(_emPh.notes[it.key] || '').trim(), photos: emPhotoUrls_('it_' + it.key) };
+      return {
+        key: it.key,
+        label: it.label,
+        status: _emPh.marks[it.key],
+        note: String(_emPh.notes[it.key] || '').trim(),
+        photos: emPhotoList_('it_' + it.key).filter(function (ph) { return ph.url || ph.local; }).map(function (ph) {
+          return ph.url ? { url: ph.url } : (ph.blob ? { blob: ph.blob } : { data: ph.data });
+        })
+      };
     })
   };
   _emPh.busy = true;
@@ -1077,14 +1138,8 @@ function emPhSave_() {
   emPhSync_();
   var res = document.getElementById('emPhResult');
   res.style.display = 'none';
-  emApi_('saveE3mCheck', body).then(function (d) {
-    var c = d.check;
-    _emPhChecks = _emPhChecks.filter(function (x) { return x.id !== c.id; });
-    _emPhChecks.unshift(c);
-    res.className = 'cp-result ' + (c.problem ? 'cp-result-warn' : 'cp-result-ok');
-    res.innerHTML = '<strong>' + emEsc_(emT('savedTitle', { where: c.tower + (c.floor ? ' · ' + emFloorLabel_(c.floor) : '') })) + '</strong><br>' +
-      emEsc_(emT('counts', c)) + (c.problem ? '<br>' + emEsc_(emT('problemsSent')) : '');
-    res.style.display = '';
+  var where = item.tower + (item.floor ? ' · ' + emFloorLabel_(item.floor) : '');
+  var done = function () {
     if (sec.floors) {
       // Ready for the next floor.
       _emPh.floor = '';
@@ -1094,14 +1149,39 @@ function emPhSave_() {
     } else {
       emPhPlaceResult_(false);
       emPhRenderTowers_();
-      document.getElementById('emPhSavedInfo').textContent = emT('savedAt', { time: emTime_(c.updatedAt) });
+      emPhRenderItemsTitle_();
     }
-  }).catch(function (err) {
+  };
+  var keepOnPhone = function () {
+    return emPendingQueue_(item).then(function () {
+      res.className = 'cp-result cp-result-warn';
+      res.innerHTML = '<strong>' + emEsc_(emT('savedOnPhoneTitle', { where: where })) + '</strong><br>' + emEsc_(emT('savedOnPhoneText'));
+      res.style.display = '';
+      done();
+    }, function (err) {
+      emPhPlaceResult_(false);
+      res.className = 'cp-result cp-result-bad';
+      res.innerHTML = '<strong>' + emEsc_(emT('notSaved')) + '</strong> ' + emEsc_(emT('couldNotKeep')) + ' ' + emEsc_(err && err.message ? err.message : '') + '<br>' + emEsc_(emT('answersKept'));
+      res.style.display = '';
+    });
+  };
+  var go = !emOnline_() ? keepOnPhone() : emSendCheck_(item, false).then(function (d) {
+    var c = d.check;
+    return emPhAfterSent_(item, c).then(function () {
+      res.className = 'cp-result ' + (c.problem ? 'cp-result-warn' : 'cp-result-ok');
+      res.innerHTML = '<strong>' + emEsc_(emT('savedTitle', { where: where })) + '</strong><br>' +
+        emEsc_(emT('counts', c)) + (c.problem ? '<br>' + emEsc_(emT('problemsSent')) : '');
+      res.style.display = '';
+      done();
+    });
+  }, function (err) {
+    if (emIsNetErr_(err)) return keepOnPhone();
     emPhPlaceResult_(false);
     res.className = 'cp-result cp-result-bad';
     res.innerHTML = '<strong>' + emEsc_(emT('notSaved')) + '</strong> ' + emEsc_(err.message) + '<br>' + emEsc_(emT('answersKept'));
     res.style.display = '';
-  }).then(function () {
+  });
+  go.then(function () {
     _emPh.busy = false;
     btn.textContent = emT('saveChecklist');
     emPhSync_();
@@ -1118,7 +1198,7 @@ function emPhLoadTasks_(showLoading, throwErrors) {
     emPhRenderTasks_();
     emPhOpenPendingJob_();
   }).catch(function (err) {
-    if (showLoading) host.innerHTML = empireErrorHtml(err.message);
+    if (showLoading) host.innerHTML = emIsNetErr_(err) ? empireEmptyHtml('📵', emT('noInternet')) : empireErrorHtml(err.message);
     if (throwErrors) throw err;
   });
 }
@@ -1171,6 +1251,238 @@ function emPhCompleteTask_(id) {
     emSetMsg_('emModalMsg', err.message, true);
   });
 }
+
+// ---------------------------------------------------------------------------
+// Phone: offline checklists. With no signal a saved checklist (and its photos) is kept in this
+// phone's IndexedDB and sent later — automatically when internet is back, or with Send now.
+// The server files it under the day it was filled (filledAt).
+// ---------------------------------------------------------------------------
+
+var EM_PENDING_DB = 'empire_e3m_pending';
+var _emPendingDb = null;
+var _emPending = [];
+var _emPendingBusy = false;
+
+function emOnline_() { return typeof navigator === 'undefined' || navigator.onLine !== false; }
+
+/** A network problem (no internet / timeout), not the server saying no. */
+function emIsNetErr_(err) {
+  if (!emOnline_()) return true;
+  var m = String((err && err.message) || err || '');
+  return /load failed|failed to fetch|networkerror|network request|took too long|timed out|timeout|internet|offline|^HTTP 5\d\d|^HTTP 0|abort/i.test(m);
+}
+
+function emUploadBlob_(blob, section) {
+  return new Promise(function (resolve, reject) {
+    empireUploadPhoto(blob, 'e3m/' + (section || 'tasks'), function (url) {
+      if (url) resolve(url);
+      else reject(new Error((typeof _lastEmpireUploadError !== 'undefined' && _lastEmpireUploadError) || 'Photo upload failed.'));
+    });
+  });
+}
+function emBlobToDataUrl_(blob) {
+  return new Promise(function (resolve, reject) {
+    var r = new FileReader();
+    r.onload = function () { resolve(r.result); };
+    r.onerror = function () { reject(new Error('Could not keep the photo on this phone.')); };
+    r.readAsDataURL(blob);
+  });
+}
+function emDataUrlToBlob_(dataUrl) {
+  var parts = String(dataUrl).split(',');
+  var mime = (/data:([^;]+)/.exec(parts[0]) || [])[1] || 'image/jpeg';
+  var raw = atob(parts[1] || '');
+  var arr = new Uint8Array(raw.length);
+  for (var i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+function emPendingDb_() {
+  if (_emPendingDb) return _emPendingDb;
+  _emPendingDb = new Promise(function (resolve, reject) {
+    if (!window.indexedDB) { reject(new Error('This phone cannot keep checklists offline.')); return; }
+    var req = indexedDB.open(EM_PENDING_DB, 1);
+    req.onupgradeneeded = function (e) { e.target.result.createObjectStore('checks', { keyPath: 'id' }); };
+    req.onsuccess = function (e) { resolve(e.target.result); };
+    req.onerror = function () { reject(req.error || new Error('Could not open phone storage.')); };
+  });
+  _emPendingDb.catch(function () { _emPendingDb = null; });
+  return _emPendingDb;
+}
+function emPendingTx_(mode, fn) {
+  return emPendingDb_().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction('checks', mode);
+      var out = fn(tx.objectStore('checks'));
+      tx.oncomplete = function () { resolve(out && out.result !== undefined ? out.result : undefined); };
+      tx.onerror = function () { reject(tx.error || new Error('Phone storage error.')); };
+    });
+  });
+}
+function emPendingLoad_() {
+  return emPendingTx_('readonly', function (st) { return st.getAll(); }).then(function (rows) {
+    var me = emMe_();
+    _emPending = (rows || []).filter(function (r) { return r.user === me; })
+      .sort(function (a, b) { return String(a.filledAt).localeCompare(String(b.filledAt)); });
+    emRenderPending_();
+    return _emPending;
+  }).catch(function () { _emPending = []; emRenderPending_(); return []; });
+}
+function emPendingPut_(item) { return emPendingTx_('readwrite', function (st) { st.put(item); }); }
+function emPendingDel_(id) { return emPendingTx_('readwrite', function (st) { st['delete'](id); }); }
+
+function emPendingKey_(r) { return [r.section, r.tower, r.floor || '', r.day].join('|'); }
+/** Today's waiting checklist for this floor (newest), or null. */
+function emPhFindPending_(section, tower, floor) {
+  var found = null;
+  _emPending.forEach(function (p) {
+    if (p.section === section && p.tower === tower && (p.floor || '') === floor && p.day === _emSetup.today) found = p;
+  });
+  return found;
+}
+/** A waiting copy counts only when it is newer than what the server has. */
+function emPhPendingNewer_(section, tower, floor) {
+  var p = emPhFindPending_(section, tower, floor);
+  if (!p) return null;
+  var c = emPhFindCheck_(section, tower, floor);
+  return (!c || String(p.filledAt) > String(c.updatedAt)) ? p : null;
+}
+
+/** Keep a checklist on this phone: photos not uploaded yet are stored as data. Older copies of the floor go. */
+function emPendingQueue_(item) {
+  var jobs = [];
+  item.items.forEach(function (it) {
+    it.photos.forEach(function (ph) {
+      if (ph.blob) jobs.push(emBlobToDataUrl_(ph.blob).then(function (d) { ph.data = d; delete ph.blob; }));
+    });
+  });
+  return Promise.all(jobs).then(function () {
+    var key = emPendingKey_(item);
+    var old = _emPending.filter(function (p) { return emPendingKey_(p) === key && p.id !== item.id; });
+    return Promise.all(old.map(function (p) { return emPendingDel_(p.id); })).then(function () {
+      return emPendingPut_(item);
+    });
+  }).then(function () { return emPendingLoad_(); });
+}
+
+/** Upload the photos still on the phone, then save the checklist. Progress is kept if it stops half way. */
+function emSendCheck_(item, stored) {
+  var chain = Promise.resolve();
+  item.items.forEach(function (it) {
+    it.photos.forEach(function (ph) {
+      if (ph.url) return;
+      chain = chain.then(function () {
+        return emUploadBlob_(ph.blob || emDataUrlToBlob_(ph.data), item.section).then(function (url) {
+          ph.url = url;
+          delete ph.blob;
+          delete ph.data;
+          if (stored) return emPendingPut_(item).catch(function () {});
+        });
+      });
+    });
+  });
+  return chain.then(function () {
+    return emApi_('saveE3mCheck', {
+      section: item.section, tower: item.tower, floor: item.floor, filledAt: item.filledAt,
+      items: item.items.map(function (it) {
+        return { key: it.key, status: it.status, note: it.note, photos: it.photos.map(function (ph) { return ph.url; }) };
+      })
+    });
+  });
+}
+
+/** The server copy replaces the phone's: update ticks and drop waiting copies it covers. */
+function emPhAfterSent_(item, check) {
+  if (check.day === _emSetup.today) {
+    // Today's list: this copy replaces the floor's old one. A late copy from an earlier day changes nothing here.
+    _emPhChecks = _emPhChecks.filter(function (x) {
+      return x.id !== check.id && !(x.section === check.section && x.tower === check.tower && x.floor === check.floor);
+    });
+    _emPhChecks.unshift(check);
+    emPhCacheChecks_();
+  }
+  var key = emPendingKey_(item);
+  var gone = _emPending.filter(function (p) { return emPendingKey_(p) === key && String(p.filledAt) <= String(item.filledAt); });
+  return Promise.all(gone.map(function (p) { return emPendingDel_(p.id).catch(function () {}); })).then(function () {
+    return emPendingLoad_();
+  });
+}
+
+/** Send every waiting checklist, one by one. auto = skip the ones the server refused before. */
+function emPendingSendAll_(auto) {
+  if (_emPendingBusy || _emMode !== 'phone' || !_emPending.length || !emOnline_()) return Promise.resolve();
+  _emPendingBusy = true;
+  var list = _emPending.filter(function (p) { return !auto || !p.error; });
+  var sent = 0;
+  var stop = false;
+  emSetMsg_('emPendMsg', list.length ? emT('sendingWaiting') : '');
+  emRenderPending_();
+  var chain = Promise.resolve();
+  list.forEach(function (item) {
+    chain = chain.then(function () {
+      if (stop) return;
+      return emSendCheck_(item, true).then(function (d) {
+        sent++;
+        return emPhAfterSent_(item, d.check);
+      }).catch(function (err) {
+        if (emIsNetErr_(err)) { stop = true; return; }
+        item.error = err.message;
+        item.triedAt = new Date().toISOString();
+        return emPendingPut_(item).catch(function () {});
+      });
+    });
+  });
+  return chain.then(function () {
+    _emPendingBusy = false;
+    return emPendingLoad_();
+  }).then(function () {
+    emSetMsg_('emPendMsg', sent ? emT('sentWaiting', { n: sent }) : (stop ? emT('noInternet') : ''), !sent && stop);
+    emPhRenderTowers_();
+    emPhRenderFloors_();
+    if (document.getElementById('emPhItemsWrap').style.display !== 'none' && document.getElementById('emPhItems').children.length) emPhRenderItemsTitle_();
+  });
+}
+
+function emPendingDelete_(id) {
+  if (!confirm(emT('deleteWaitingConfirm'))) return;
+  emPendingDel_(id).then(emPendingLoad_).then(function () {
+    emPhRenderTowers_();
+    emPhRenderFloors_();
+  });
+}
+
+function emRenderPending_() {
+  var wrap = document.getElementById('emPhPending');
+  if (!wrap) return;
+  wrap.style.display = _emPending.length ? '' : 'none';
+  document.getElementById('emPhPendingTitle').textContent = emT('waitingTitle');
+  document.getElementById('emPhPendingCount').textContent = String(_emPending.length);
+  document.getElementById('emPhPendingHint').textContent = emT('waitingHint');
+  var all = document.getElementById('emPhSendAll');
+  all.textContent = emT('sendNow');
+  all.disabled = _emPendingBusy;
+  document.getElementById('emPhPendingList').innerHTML = _emPending.map(function (p) {
+    var n = { good: 0, fixed: 0, problem: 0 };
+    p.items.forEach(function (it) { n[it.status] = (n[it.status] || 0) + 1; });
+    return '<div class="dt-card em-pend-card">' +
+      '<div class="dt-card-top"><strong>' + emEsc_(emSectionLabel_(p.section)) + '</strong><span class="em-badge em-t-open">⏳ ' + emEsc_(emT('waitingShort')) + '</span></div>' +
+      '<div class="em-task-where">' + emEsc_(p.tower + (p.floor ? ' · ' + emFloorLabel_(p.floor) : '')) + '</div>' +
+      '<div class="dt-card-meta"><span dir="ltr">' + emEsc_(emWhen_(p.filledAt)) + '</span> · ' + emEsc_(emT('counts', n)) + '</div>' +
+      (p.error ? '<div class="em-pend-err">' + emEsc_(p.error) + '</div>' : '') +
+      '<div class="em-pend-btns"><button type="button" class="dt-danger"' + (_emPendingBusy ? ' disabled' : '') + ' onclick="emPendingDelete_(\'' + emEsc_(p.id) + '\')">' + emEsc_(emT('deleteWaiting')) + '</button></div></div>';
+  }).join('');
+}
+
+// ---- What the phone remembers so the page opens with no signal ----
+
+function emCacheGet_(key) {
+  try { return JSON.parse(localStorage.getItem(key + emMe_()) || 'null'); } catch (e) { return null; }
+}
+function emCacheSet_(key, val) {
+  try { localStorage.setItem(key + emMe_(), JSON.stringify(val)); } catch (e) {}
+}
+function emBaghdadToday_() { return new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10); }
+function emPhCacheChecks_() { emCacheSet_('em_checks_', { today: _emSetup.today, checks: _emPhChecks }); }
 
 // ---------------------------------------------------------------------------
 // Phone: task alerts (web push, same keys as the HR leave alerts)
@@ -1290,6 +1602,11 @@ function emPhOpenPendingJob_() {
       if (_emMode === 'phone') emPhLoadTasks_(false);
     });
   }
+  window.addEventListener('online', function () {
+    if (_emMode !== 'phone') return;
+    emPhSetText_('emPhNetMsg', '');
+    setTimeout(function () { emPendingSendAll_(true); }, 1500);
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
   else run();
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') emCloseModal_(); });
