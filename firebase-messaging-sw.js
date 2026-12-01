@@ -112,6 +112,30 @@ var PRECACHE = [
   './assets/empire-hr-tour.js',
   './assets/empire-charging.css',
   './assets/empire-charging.js',
+  /* Newer pages (added 2026-12-01) so they open offline too */
+  './application.html',
+  './car-park.html',
+  './cleaning.html',
+  './e3-maintenance.html',
+  './fire-issue.html',
+  './hse-department.html',
+  './hse-inspection.html',
+  './warehouse.html',
+  './assets/application.css',
+  './assets/empire-app-header.css',
+  './assets/application-app.js',
+  './assets/application-portal-sync.js',
+  './assets/empire-app-header.js',
+  './assets/car-park.css',
+  './assets/car-park-app.js',
+  './assets/e3-maintenance.css',
+  './assets/e3-maintenance-app.js',
+  './assets/issue-excel-export.js',
+  './assets/issue-recycle-bin.js',
+  './assets/empire-hse.css',
+  './assets/empire-hse-app.js',
+  './assets/empire-warehouse.css',
+  './assets/empire-warehouse-sp.js',
   './assets/empire-storage.js'
 ];
 
@@ -282,6 +306,14 @@ function offlineNavigateFallback_(request) {
     if (path.indexOf('hr-leave') !== -1) return matchPageOrRetry_('./hr-leave.html', path);
     if (path.indexOf('hr-department') !== -1) return matchPageOrRetry_('./hr-department.html', path);
     if (path.indexOf('charging-electricity') !== -1) return matchPageOrRetry_('./charging-electricity.html', path);
+    if (path.indexOf('application') !== -1) return matchPageOrRetry_('./application.html', path);
+    if (path.indexOf('car-park') !== -1) return matchPageOrRetry_('./car-park.html', path);
+    if (path.indexOf('e3-maintenance') !== -1) return matchPageOrRetry_('./e3-maintenance.html', path);
+    if (path.indexOf('fire-issue') !== -1) return matchPageOrRetry_('./fire-issue.html', path);
+    if (path.indexOf('hse-department') !== -1) return matchPageOrRetry_('./hse-department.html', path);
+    if (path.indexOf('hse-inspection') !== -1) return matchPageOrRetry_('./hse-inspection.html', path);
+    if (path.indexOf('warehouse') !== -1) return matchPageOrRetry_('./warehouse.html', path);
+    if (path.indexOf('cleaning.html') !== -1) return matchPageOrRetry_('./cleaning.html', path);
     if (path.indexOf('index.html') !== -1 || /\/$/.test(path)) return matchPageOrRetry_('./index.html', path);
     return offlineRetryPage_(path);
   });
