@@ -872,9 +872,13 @@ function slimRowMayNeedRepair(raw: Record<string, unknown>, directorCodes: Set<s
 }
 
 /** Leave list for HR staff: small rows from list_hr_leave_slim, full rows only for papers that need repair. */
-async function loadHrLeaveListForStaff(): Promise<Record<string, unknown>[]> {
+async function loadHrLeaveListForStaff(
+  timing: Record<string, number> = {},
+  t0 = Date.now(),
+): Promise<Record<string, unknown>[]> {
   const company = currentCompany();
   const { data: packed, error } = await sb().rpc("list_hr_leave_slim", { p_company: company });
+  timing.rpc = Date.now() - t0;
   if (error) {
     if (!rpcMissing_(error)) throw error;
     // SQL function not installed yet: old full read.
@@ -891,7 +895,9 @@ async function loadHrLeaveListForStaff(): Promise<Record<string, unknown>[]> {
   const directorCodes = unstamped
     ? new Set((await readHrEmployees()).filter((p) => p.active && p.route === "director").map((p) => p.code))
     : null;
+  if (unstamped) timing.employees = Date.now() - t0;
   const ids = rows.filter((raw) => slimRowMayNeedRepair(raw, directorCodes)).map((raw) => String(raw.id || "")).filter(Boolean);
+  timing.repairPapers = ids.length;
   if (!ids.length) return rows;
   const full: Record<string, unknown>[] = [];
   for (let i = 0; i < ids.length; i += 40) {
@@ -901,7 +907,9 @@ async function loadHrLeaveListForStaff(): Promise<Record<string, unknown>[]> {
   }
   await healExclusiveDualStamps(full);
   await releaseGailanFromLineManager(full);
+  timing.repairRead = Date.now() - t0;
   await stampDirectorPapersWithEmployeeSig(full);
+  timing.repairDone = Date.now() - t0;
   const byId = new Map(full.map((raw) => [String(raw.id || ""), raw]));
   return rows.map((raw) => byId.get(String(raw.id || "")) || raw);
 }
@@ -937,16 +945,27 @@ export async function handleGetHrVacScanUrls(auth: AuthOk) {
   return { ok: true, success: true, urls, expiresIn: HR_VAC_LINK_SECONDS };
 }
 
-export async function handleGetHrLeaveRequests(auth?: AuthOk) {
+export async function handleGetHrLeaveRequests(auth?: AuthOk, body?: Record<string, unknown>) {
+  // Opt-in step timing (body.timing === true) for speed checks; pages never send it.
+  const t0 = Date.now();
+  const timing: Record<string, number> = {};
   await healUnconfirmedLeaveDays();
+  timing.heal = Date.now() - t0;
   const light = !auth || !isHrStaff(auth);
+  // The username list does not depend on the papers: fetch both at the same time.
+  const usersP = loadUsernames().then((u) => {
+    timing.users = Date.now() - t0;
+    return u;
+  });
+  usersP.catch(() => {});
   const data = light
     ? await selectAllRows<Record<string, unknown>>("hr_leave_requests", {
       columns: LEAVE_LIST_COLS,
       filter: (q) => q.eq("company", currentCompany()),
     })
-    : await loadHrLeaveListForStaff();
-  const users = await loadUsernames();
+    : await loadHrLeaveListForStaff(timing, t0);
+  timing.list = Date.now() - t0;
+  const users = await usersP;
   let out = data.map((raw) => applyResolvedAssignee(rowToApi(raw, { slim: true }), raw, users));
   if (auth && isDirectorOnly(auth)) {
     out = out.filter((r) => {
@@ -977,6 +996,10 @@ export async function handleGetHrLeaveRequests(auth?: AuthOk) {
     });
   }
   out.sort((a, b) => (b.num || 0) - (a.num || 0));
+  if (body && body.timing === true) {
+    timing.total = Date.now() - t0;
+    return { ok: true, success: true, rows: out, timing };
+  }
   return { ok: true, success: true, rows: out };
 }
 
@@ -2142,14 +2165,21 @@ async function saveDirectorConfirm_(
 
 const DAYS_ON_CONFIRM_KEY = "hr_days_on_director_confirm";
 
+/** Set once the one-time heal below has finished; it never needs to run again in this instance. */
+let healLeaveDaysDone = false;
+
 async function healUnconfirmedLeaveDays() {
   if (currentCompany() !== "E2") return;
+  if (healLeaveDaysDone) return;
   const { data: flagRow, error: flagErr } = await sb().from("ui_settings").select("settings, updated_at").eq("key", DAYS_ON_CONFIRM_KEY).maybeSingle();
   if (flagErr) throw flagErr;
   const flagged = flagRow && flagRow.settings && typeof flagRow.settings === "object"
     ? flagRow.settings as { done?: boolean }
     : null;
-  if (flagged && flagged.done) return;
+  if (flagged && flagged.done) {
+    healLeaveDaysDone = true;
+    return;
+  }
   if (flagRow) {
     const started = Date.parse(String(flagRow.updated_at || ""));
     if (Number.isFinite(started) && Date.now() - started < 120000) return;
@@ -2194,6 +2224,7 @@ async function healUnconfirmedLeaveDays() {
     updated_at: isoNow(),
   });
   if (doneErr) throw doneErr;
+  healLeaveDaysDone = true;
 }
 
 async function applyLeaveDays(code: string, delta: number, by = "", note = "") {

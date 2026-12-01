@@ -36,7 +36,7 @@ const CORS = {
 
 // HR runs inside one company (E2 or E3). Every HR action goes through here.
 const HR_ACTIONS: Record<string, (b: Record<string, unknown>, a: AuthOk) => Promise<unknown>> = {
-  getHrLeaveRequests: (_b, a) => hr.handleGetHrLeaveRequests(a),
+  getHrLeaveRequests: (b, a) => hr.handleGetHrLeaveRequests(a, b),
   getHrLeaveRequest: (b, a) => hr.handleGetHrLeaveRequest(b, a),
   getHrVacScanUrls: (_b, a) => hr.handleGetHrVacScanUrls(a),
   addHrLeaveRequest: (b, a) => hr.handleAddHrLeaveRequest(b, a),
