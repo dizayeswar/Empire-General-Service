@@ -1,6 +1,6 @@
 import { AuthOk } from "./auth.ts";
 import { nextCounter, sb, selectAllRows } from "./db.ts";
-import { notifyUsers_ } from "./fcm.ts";
+import { notifyUsers_, sendWebPush_ } from "./fcm.ts";
 import {
   type AccessLevel,
   isAdminAccount,
@@ -474,18 +474,44 @@ export async function handleCreateE3mTask(body: Body, auth: AuthOk) {
 }
 
 /** Accounts that fill this section on the phone (admins left out, like Send Task). */
-async function sectionTechnicians(section: Section): Promise<string[]> {
+/** Accounts that work in a section: everyone with its phone key, admins included (admins have every section). */
+async function sectionPeople(section: Section): Promise<{ username: string; admin: boolean }[]> {
   const rows = await selectAllRows<Row>("users", { columns: "username,module_access,role" });
   return rows
-    .filter((u) => String(u.role || "").toLowerCase() !== "admin" &&
+    .filter((u) => String(u.role || "").toLowerCase() === "admin" ||
       parseModuleAccess(u.module_access)[SECTION_KEY[section]] === "write")
-    .map((u) => normalizeWorkerId(u.username))
-    .filter(Boolean);
+    .map((u) => ({ username: normalizeWorkerId(u.username), admin: String(u.role || "").toLowerCase() === "admin" }))
+    .filter((u) => !!u.username);
 }
 
 /**
- * Lock-screen alert to the section's technicians. The server does not know each phone's language,
- * so the title says "New task" in English, Kurdish and Arabic. Returns how many phones got it.
+ * Phone: this phone tapped "Allow" on the E3 Maintenance page. Every phone is kept (many per account);
+ * a phone that signs in with another account moves to that account.
+ */
+export async function handleSaveE3mPushToken(body: Body, auth: AuthOk) {
+  const raw = str(body.subscription, 4000);
+  let endpoint = "";
+  try {
+    endpoint = String((JSON.parse(raw) as { endpoint?: string }).endpoint || "");
+  } catch {
+    endpoint = "";
+  }
+  if (!/^https:\/\//i.test(endpoint)) return fail("This phone did not give a push address.", "bad_input");
+  const { error } = await sb().from("e3m_push_tokens").upsert({
+    endpoint,
+    username: normalizeWorkerId(auth.username),
+    subscription: raw,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "endpoint" });
+  if (error) throw error;
+  return { ok: true, success: true };
+}
+
+/**
+ * Lock-screen alert to every phone of the section's people that allowed alerts on the E3 page.
+ * Technicians with no phone on that list yet still get it on their older (HR list) phone.
+ * The server does not know each phone's language, so the title says "New task" in English, Kurdish and Arabic.
+ * Returns how many phones got it.
  */
 async function alertSection(section: Section, t: Row): Promise<number> {
   try {
@@ -494,12 +520,36 @@ async function alertSection(section: Section, t: Row): Promise<number> {
       .map((x) => String(x || "").trim()).filter(Boolean).join(" · ");
     const desc = String(t.description || "").replace(/\s+/g, " ").trim() || (t.voice ? "🎤 Voice note" : "");
     const urgent = t.priority === "urgent" ? "⚠️ " : "";
-    return await notifyUsers_(
-      await sectionTechnicians(section),
-      urgent + "🛠️ T-" + t.num + " · New task · ئەرکی نوێ · مهمة جديدة",
-      where + " — " + (desc.length > 120 ? desc.slice(0, 117) + "…" : desc),
-      { type: "e3m_task", deptPage: "e3-maintenance.html", issueId: String(t.id) },
-    );
+    const title = urgent + "🛠️ T-" + t.num + " · New task · ئەرکی نوێ · مهمة جديدة";
+    const text = where + " — " + (desc.length > 120 ? desc.slice(0, 117) + "…" : desc);
+    const data = { type: "e3m_task", deptPage: "e3-maintenance.html", issueId: String(t.id) };
+
+    const people = await sectionPeople(section);
+    if (!people.length) return 0;
+    const names = people.map((p) => p.username);
+    const phones = await selectAllRows<Row>("e3m_push_tokens", {
+      columns: "endpoint,username,subscription",
+      filter: (q) => q.in("username", names),
+    });
+    const payload = JSON.stringify({ ...data, title, body: text });
+    let sent = 0;
+    const withPhone = new Set<string>();
+    for (const ph of phones) {
+      withPhone.add(String(ph.username));
+      try {
+        if (await sendWebPush_(String(ph.subscription), payload)) sent++;
+      } catch (e) {
+        // 404 / 410: the phone's address is gone (uninstalled, browser data cleared): forget it.
+        const code = Number((e as { statusCode?: number })?.statusCode) || 0;
+        if (code === 404 || code === 410) {
+          await sb().from("e3m_push_tokens").delete().eq("endpoint", String(ph.endpoint));
+        }
+      }
+    }
+    // Technicians who allowed alerts before this list existed: their phone is on the older list.
+    const older = people.filter((p) => !p.admin && !withPhone.has(p.username)).map((p) => p.username);
+    if (older.length) sent += await notifyUsers_(older, title, text, data);
+    return sent;
   } catch (_e) {
     return 0; // a missed alert must not undo the task
   }
