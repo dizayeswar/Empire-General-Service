@@ -1912,7 +1912,7 @@
     var btn = document.getElementById('cmLoginBtn');
     var userEl = document.getElementById('cmUsername');
     var passEl = document.getElementById('cmPassword');
-    var username = userEl ? String(userEl.value || '').trim() : '';
+    var username = userEl ? String(userEl.value || '').replace(/\s+/g, '').toLowerCase() : '';
     var password = passEl ? String(passEl.value || '') : '';
     if (!username || !password) {
       setMsg(msg, 'Enter username and password.', true);
