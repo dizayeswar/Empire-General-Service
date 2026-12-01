@@ -131,3 +131,23 @@ html[data-theme="dark"] .em-c-none { background:#2a2f37; color:#6d7480; }
 .em-pend-btns button { padding:7px 12px; font-size:13px; }
 .em-floor-wait { background:rgba(214,137,16,0.14); border-color:#d68910; border-style:dashed; color:#b0700a; }
 .em-photo-local { background:rgba(176,112,10,0.85); }
+
+/* Painter paint-roller icon (no emoji for it). */
+.em-ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -0.2em; }
+
+/* Task window: each part sits in its own tinted box. */
+.em-box { border-radius:14px; padding:12px 14px; margin:12px 0; border:1px solid; }
+.em-box > h3 { margin:0 0 8px; }
+.em-box .em-desc { background:rgba(255,255,255,0.75); margin:0 0 8px; }
+.em-box .em-ci-photos { margin-top:6px; }
+.em-box textarea { background:#fff; }
+.em-box-info { background:#f8eef5; border-color:#ecd5e4; }
+.em-box-todo { background:#fff6e0; border-color:#f1dca6; }
+.em-box-done { background:#e9f7ee; border-color:#bfe5cc; }
+.em-box-finish { background:#eaf2fd; border-color:#c7dbf5; }
+html[data-theme="dark"] .em-box-info { background:rgba(160,50,125,0.18); border-color:rgba(160,50,125,0.45); }
+html[data-theme="dark"] .em-box-todo { background:rgba(242,177,52,0.14); border-color:rgba(242,177,52,0.4); }
+html[data-theme="dark"] .em-box-done { background:rgba(46,160,90,0.16); border-color:rgba(46,160,90,0.45); }
+html[data-theme="dark"] .em-box-finish { background:rgba(70,130,220,0.16); border-color:rgba(70,130,220,0.45); }
+html[data-theme="dark"] .em-box .em-desc { background:rgba(0,0,0,0.2); }
+html[data-theme="dark"] .em-box textarea { background:var(--input-bg, transparent); }

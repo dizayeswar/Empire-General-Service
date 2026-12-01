@@ -6,7 +6,7 @@ var EM_SECTION_KEYS = {
   painter: 'e3_maint_painter', carpenter: 'e3_maint_carpenter', electrical: 'e3_maint_electrical',
   plumber: 'e3_maint_plumber', mechanical: 'e3_maint_mechanical'
 };
-var EM_SECTION_ICON = { painter: '🖌️', carpenter: '🪚', electrical: '⚡', plumber: '🚰', mechanical: '⚙️' };
+var EM_SECTION_ICON = { painter: '', carpenter: '🪚', electrical: '⚡', plumber: '🚰', mechanical: '⚙️' };
 var EM_MARKS = [
   { key: 'good', icon: '✅', label: 'Good' },
   { key: 'fixed', icon: '🔧', label: 'Fixed' },
@@ -76,7 +76,14 @@ function emSection_(k) {
   for (var i = 0; i < list.length; i++) if (list[i].key === k) return list[i];
   return { key: k, label: k, floors: k !== 'mechanical' };
 }
-function emSectionLabel_(k) { return (EM_SECTION_ICON[k] || '') + ' ' + emT('sec_' + k); }
+function emSectionLabel_(k) { return ((EM_SECTION_ICON[k] || '') + ' ' + emT('sec_' + k)).trim(); }
+/** Painter has no fitting emoji, so it gets a small paint-roller drawing. */
+var EM_ROLLER_SVG = '<svg class="em-ico" viewBox="0 0 24 24" aria-hidden="true">' +
+  '<rect x="2.5" y="3" width="14" height="6.5" rx="2" fill="#f2b134" stroke="#9a6a10" stroke-width="1.2"/>' +
+  '<path d="M16.5 6.25h3.5v5.5h-8.5v3" fill="none" stroke="#555" stroke-width="1.7" stroke-linejoin="round"/>' +
+  '<rect x="10" y="14" width="3" height="7.5" rx="1.3" fill="#444"/></svg>';
+function emIconHtml_(k) { return k === 'painter' ? EM_ROLLER_SVG : emEsc_(EM_SECTION_ICON[k] || ''); }
+function emSectionHtml_(k) { return emIconHtml_(k) + ' ' + emEsc_(emT('sec_' + k)); }
 function emFloorLabel_(f) { return !f ? '' : (f === 'G' ? emT('ground') : emT('floorN', { n: f })); }
 function emWhere_(r) {
   return [r.tower, emFloorLabel_(r.floor), r.location].filter(Boolean).join(' · ');
@@ -394,7 +401,7 @@ function emRenderToday_() {
   var floors = _emSetup.floors;
   var h = '';
   _emSetup.sections.forEach(function (s) {
-    h += '<div class="em-today-card"><h3>' + emEsc_(emSectionLabel_(s.key)) + '</h3>';
+    h += '<div class="em-today-card"><h3>' + emSectionHtml_(s.key) + '</h3>';
     if (s.floors) {
       _emSetup.towers.forEach(function (t) {
         var done = 0;
@@ -437,7 +444,7 @@ function emRenderToday_() {
 function emOpenCheck_(id) {
   var c = _emChecksById[id];
   if (!c) return;
-  var h = '<h2>' + emEsc_(emSectionLabel_(c.section)) + '</h2>' +
+  var h = '<h2>' + emSectionHtml_(c.section) + '</h2>' +
     '<div class="cp-kv">' +
     '<div><span>Where</span><strong>' + emEsc_(c.tower + (c.floor ? ' · ' + emFloorLabel_(c.floor) : '')) + '</strong></div>' +
     '<div><span>Day</span><strong>' + emEsc_(c.day) + '</strong></div>' +
@@ -507,7 +514,7 @@ function emRenderReport_() {
   rows.forEach(function (c) {
     h += '<tr>' +
       '<td>' + emEsc_(c.day) + '<div class="dt-sub">' + emEsc_(emTime_(c.updatedAt)) + '</div></td>' +
-      '<td>' + emEsc_(emSectionLabel_(c.section)) + '</td>' +
+      '<td>' + emSectionHtml_(c.section) + '</td>' +
       '<td><strong>' + emEsc_(c.tower) + '</strong></td>' +
       '<td>' + emEsc_(c.floor || '—') + '</td>' +
       '<td>' + c.good + '</td>' +
@@ -615,7 +622,7 @@ function emRenderProblems_() {
     h += '<tr>' +
       '<td><strong>P-' + p.num + '</strong></td>' +
       '<td>' + emEsc_(p.foundOn) + '<div class="dt-sub">' + emEsc_(emPretty_(p.foundBy)) + '</div></td>' +
-      '<td>' + emEsc_(emSectionLabel_(p.section)) + '</td>' +
+      '<td>' + emSectionHtml_(p.section) + '</td>' +
       '<td><strong>' + emEsc_(p.tower) + '</strong>' + (p.floor ? ' · ' + emEsc_(emFloorLabel_(p.floor)) : '') + '</td>' +
       '<td>' + emEsc_(p.itemLabel) + '</td>' +
       '<td class="em-note-cell">' + emEsc_(p.note) + '</td>' +
@@ -711,7 +718,7 @@ function emRenderTasks_() {
     h += '<tr>' +
       '<td><strong>T-' + t.num + '</strong></td>' +
       '<td>' + emEsc_(emWhen_(t.createdAt)) + '<div class="dt-sub">' + emEsc_(emPretty_(t.createdBy)) + '</div></td>' +
-      '<td>' + emEsc_(emSectionLabel_(t.section)) + '</td>' +
+      '<td>' + emSectionHtml_(t.section) + '</td>' +
       '<td>' + emEsc_(emWhere_(t)) + '</td>' +
       '<td class="em-note-cell">' + emEsc_(t.description) + '</td>' +
       '<td>' + emPriorityBadge_(t.priority) + '</td>' +
@@ -724,18 +731,18 @@ function emRenderTasks_() {
 
 function emTaskDetailHtml_(t) {
   var h = '<h2>' + emEsc_(emT('task')) + ' T-' + t.num + ' ' + emTaskStatusBadge_(t) + '</h2>' +
-    '<div class="cp-kv">' +
-    '<div><span>' + emEsc_(emT('section')) + '</span><strong>' + emEsc_(emSectionLabel_(t.section)) + '</strong></div>' +
+    '<div class="cp-kv em-box em-box-info">' +
+    '<div><span>' + emEsc_(emT('section')) + '</span><strong>' + emSectionHtml_(t.section) + '</strong></div>' +
     '<div><span>' + emEsc_(emT('where')) + '</span><strong>' + emEsc_(emWhere_(t)) + '</strong></div>' +
     '<div><span>' + emEsc_(emT('priority')) + '</span>' + emPriorityBadge_(t.priority) + '</div>' +
     '<div><span>' + emEsc_(emT('sent')) + '</span><strong>' + emEsc_(emWhen_(t.createdAt)) + ' · ' + emEsc_(emPretty_(t.createdBy)) + '</strong></div>' +
     '</div>' +
-    '<h3>' + emEsc_(emT('whatToDo')) + '</h3><p class="em-desc">' + emEsc_(t.description) + '</p>' +
-    (t.photos.length ? '<div class="em-ci-photos">' + emThumbs_(t.photos) + '</div>' : '');
+    '<div class="em-box em-box-todo"><h3>' + emEsc_(emT('whatToDo')) + '</h3><p class="em-desc">' + emEsc_(t.description) + '</p>' +
+    (t.photos.length ? '<div class="em-ci-photos">' + emThumbs_(t.photos) + '</div>' : '') + '</div>';
   if (t.status === 'done') {
-    h += '<h3>' + emEsc_(emT('done')) + '</h3><p class="dt-hint">' + emEsc_(emPretty_(t.doneBy)) + ' · ' + emEsc_(emWhen_(t.doneAt)) + '</p>' +
+    h += '<div class="em-box em-box-done"><h3>' + emEsc_(emT('done')) + '</h3><p class="dt-hint">' + emEsc_(emPretty_(t.doneBy)) + ' · ' + emEsc_(emWhen_(t.doneAt)) + '</p>' +
       (t.doneNote ? '<p class="em-desc">' + emEsc_(t.doneNote) + '</p>' : '') +
-      '<div class="em-ci-photos">' + emThumbs_(t.donePhotos) + '</div>';
+      '<div class="em-ci-photos">' + emThumbs_(t.donePhotos) + '</div></div>';
   }
   return h;
 }
@@ -894,7 +901,7 @@ function emPhApplyLang_() {
   document.getElementById('emPhRefreshBtn').setAttribute('aria-label', emT('refresh'));
   if (!document.getElementById('emPushBar').hidden) emPushSync_();
   document.getElementById('emPhSections').innerHTML = (_emSetup.mySections || []).map(function (s) {
-    return '<button type="button" class="cp-opt" data-section="' + s + '" onclick="emPhPickSection_(\'' + s + '\')"><strong>' + (EM_SECTION_ICON[s] || '') + '</strong><span>' + emEsc_(emT('sec_' + s)) + '</span></button>';
+    return '<button type="button" class="cp-opt" data-section="' + s + '" onclick="emPhPickSection_(\'' + s + '\')"><strong>' + emIconHtml_(s) + '</strong><span>' + emEsc_(emT('sec_' + s)) + '</span></button>';
   }).join('');
 }
 
@@ -1277,7 +1284,7 @@ function emPhRenderTasks_() {
   host.innerHTML = rows.map(function (t) {
     return '<button type="button" class="dt-card em-task-card' + (t.status === 'open' ? '' : ' em-task-closed') + '" onclick="emPhOpenTask_(\'' + emEsc_(t.id) + '\')">' +
       '<div class="dt-card-top"><strong>T-' + t.num + '</strong>' + emPriorityBadge_(t.priority) + emTaskStatusBadge_(t) + '</div>' +
-      '<div class="em-task-where">' + emEsc_(emSectionLabel_(t.section)) + ' · ' + emEsc_(emWhere_(t)) + '</div>' +
+      '<div class="em-task-where">' + emSectionHtml_(t.section) + ' · ' + emEsc_(emWhere_(t)) + '</div>' +
       '<div class="dt-card-issues">' + emEsc_(t.description) + '</div>' +
       '<div class="dt-card-meta"><span dir="ltr">' + emEsc_(emWhen_(t.createdAt)) + '</span> · ' + emEsc_(emPretty_(t.createdBy)) + '</div></button>';
   }).join('');
@@ -1289,9 +1296,9 @@ function emPhOpenTask_(id) {
   var h = emTaskDetailHtml_(t);
   if (t.status === 'open') {
     emSetPhotos_('done', []);
-    h += '<h3>' + emEsc_(emT('finishJob')) + '</h3>' + emPhotoBoxHtml_('done', emT('photoFinished')) +
+    h += '<div class="em-box em-box-finish"><h3>' + emEsc_(emT('finishJob')) + '</h3>' + emPhotoBoxHtml_('done', emT('photoFinished')) +
       '<textarea id="emDoneNote" rows="3" maxlength="2000" placeholder="' + emEsc_(emT('phNote')) + '"></textarea>' +
-      '<button type="button" id="emDoneBtn" class="dt-primary dt-wide" onclick="emPhCompleteTask_(\'' + emEsc_(t.id) + '\')">' + emEsc_(emT('markDone')) + '</button>';
+      '<button type="button" id="emDoneBtn" class="dt-primary dt-wide" onclick="emPhCompleteTask_(\'' + emEsc_(t.id) + '\')">' + emEsc_(emT('markDone')) + '</button></div>';
   }
   h += '<p id="emModalMsg" class="dt-msg" aria-live="polite"></p>';
   emOpenModal_(h);
@@ -1526,7 +1533,7 @@ function emRenderPending_() {
     var n = { good: 0, fixed: 0, problem: 0 };
     p.items.forEach(function (it) { n[it.status] = (n[it.status] || 0) + 1; });
     return '<div class="dt-card em-pend-card">' +
-      '<div class="dt-card-top"><strong>' + emEsc_(emSectionLabel_(p.section)) + '</strong><span class="em-badge em-t-open">⏳ ' + emEsc_(emT('waitingShort')) + '</span></div>' +
+      '<div class="dt-card-top"><strong>' + emSectionHtml_(p.section) + '</strong><span class="em-badge em-t-open">⏳ ' + emEsc_(emT('waitingShort')) + '</span></div>' +
       '<div class="em-task-where">' + emEsc_(p.tower + (p.floor ? ' · ' + emFloorLabel_(p.floor) : '')) + '</div>' +
       '<div class="dt-card-meta"><span dir="ltr">' + emEsc_(emWhen_(p.filledAt)) + '</span> · ' + emEsc_(emT('counts', n)) + '</div>' +
       (p.error ? '<div class="em-pend-err">' + emEsc_(p.error) + '</div>' : '') +
