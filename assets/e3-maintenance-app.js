@@ -977,6 +977,7 @@ function emPhRefresh_() {
 }
 
 function emPhTab_(tab) {
+  if (tab === 'tasks' && _emPh.tab !== 'tasks') _emPh.taskView = 'todo';
   _emPh.tab = tab;
   document.getElementById('emPhTabCheck').classList.toggle('on', tab === 'check');
   document.getElementById('emPhTabTasks').classList.toggle('on', tab === 'tasks');
@@ -1311,11 +1312,21 @@ function emPhRenderTasks_() {
     return String(b2.doneAt || b2.updatedAt || b2.createdAt).localeCompare(String(a.doneAt || a.updatedAt || a.createdAt));
   });
   if (!open.length && !closed.length) { host.innerHTML = empireEmptyHtml(emT('noTasks'), emT('noTasksHint')); return; }
+  // Two tabs, like Checklist / Tasks: To do (opens first) and Done.
+  var view = _emPh.taskView === 'done' ? 'done' : 'todo';
+  var list = view === 'done' ? closed : open;
   host.innerHTML =
-    '<div class="em-box em-box-todo em-task-group"><h3>⏳ ' + emEsc_(emT('tasksTodo')) + ' <span class="em-task-n">' + open.length + '</span></h3>' +
-    (open.length ? open.map(emPhTaskCard_).join('') : '<p class="dt-hint">' + emEsc_(emT('noTodo')) + '</p>') + '</div>' +
-    '<div class="em-box em-box-done em-task-group"><h3>✓ ' + emEsc_(emT('tasksDone')) + ' <span class="em-task-n">' + closed.length + '</span></h3>' +
-    (closed.length ? closed.map(emPhTaskCard_).join('') : '<p class="dt-hint">' + emEsc_(emT('noDone')) + '</p>') + '</div>';
+    '<div class="em-ph-tabs em-task-tabs">' +
+    '<button type="button" class="em-tt-todo' + (view === 'todo' ? ' on' : '') + '" onclick="emPhTaskView_(\'todo\')">⏳ ' + emEsc_(emT('tasksTodo')) + ' <span class="em-task-n">' + open.length + '</span></button>' +
+    '<button type="button" class="em-tt-done' + (view === 'done' ? ' on' : '') + '" onclick="emPhTaskView_(\'done\')">✓ ' + emEsc_(emT('tasksDone')) + ' <span class="em-task-n">' + closed.length + '</span></button>' +
+    '</div><div class="em-task-group">' +
+    (list.length ? list.map(emPhTaskCard_).join('') : '<p class="dt-hint em-task-empty">' + emEsc_(emT(view === 'done' ? 'noDone' : 'noTodo')) + '</p>') +
+    '</div>';
+}
+
+function emPhTaskView_(view) {
+  _emPh.taskView = view;
+  emPhRenderTasks_();
 }
 
 function emPhTaskCard_(t) {
