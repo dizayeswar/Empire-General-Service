@@ -637,20 +637,57 @@ function emLoadTasks_(showLoading) {
   }).catch(function (err) { if (showLoading) host.innerHTML = empireErrorHtml(err.message); });
 }
 
-function emRenderTasks_() {
-  var open = _emTasks.filter(function (t) { return t.status === 'open'; }).length;
-  var b = document.getElementById('emTaskCount');
-  b.textContent = String(open);
-  b.style.display = open ? '' : 'none';
+/** Tasks matching the Status / Section / Tower filters (the list and the Excel use the same rows). */
+function emTaskRows_() {
   var st = document.getElementById('emTkStatus').value;
   var sec = document.getElementById('emTkSection').value;
   var tower = document.getElementById('emTkTower').value;
-  var rows = _emTasks.filter(function (t) {
+  return _emTasks.filter(function (t) {
     if (st && t.status !== st) return false;
     if (sec && t.section !== sec) return false;
     if (tower && t.tower !== tower) return false;
     return true;
   });
+}
+
+/** Excel of the tasks shown (same filters), one row per task, oldest first. */
+function emExportTasks_() {
+  var rows = emTaskRows_();
+  if (!rows.length) { emSetMsg_('emTkMsg', 'Nothing to download.', true); return; }
+  emSetMsg_('emTkMsg', 'Preparing…');
+  emLoadXlsx_().then(function (XLSX) {
+    var status = { open: 'Open', done: 'Done', cancelled: 'Cancelled' };
+    var aoa = [['Task', 'Sent', 'Sent by', 'Section', 'Tower', 'Floor', 'Place', 'What to do', 'Priority', 'Status',
+      'Done at', 'Done by', 'Hours to finish', 'Done note', 'Photos sent', 'Done photos', 'From problem']];
+    rows.slice().sort(function (a, b) { return a.num - b.num; }).forEach(function (t) {
+      var p = t.problemId ? emFindProblem_(t.problemId) : null;
+      var hours = '';
+      if (t.status === 'done' && t.doneAt && t.createdAt) {
+        hours = Math.round((new Date(t.doneAt) - new Date(t.createdAt)) / 360000) / 10;
+      }
+      aoa.push(['T-' + t.num, emWhen_(t.createdAt), emPretty_(t.createdBy), emSection_(t.section).label, t.tower,
+        t.floor ? emFloorLabel_(t.floor) : '', t.location, t.description, emT('pr_' + t.priority),
+        status[t.status] || t.status, t.status === 'done' ? emWhen_(t.doneAt) : '', t.status === 'done' ? emPretty_(t.doneBy) : '',
+        hours, t.doneNote || '', (t.photos || []).join('\n'), (t.donePhotos || []).join('\n'),
+        p ? 'P-' + p.num : (t.problemId ? 'Yes' : '')]);
+    });
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{ wch: 7 }, { wch: 16 }, { wch: 16 }, { wch: 15 }, { wch: 6 }, { wch: 9 }, { wch: 18 }, { wch: 45 },
+      { wch: 8 }, { wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 9 }, { wch: 30 }, { wch: 40 }, { wch: 40 }, { wch: 9 }];
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Tasks');
+    var st = document.getElementById('emTkStatus').value;
+    XLSX.writeFile(wb, 'E3-Maintenance-Tasks' + (st ? '-' + (status[st] || st) : '') + '-' + _emSetup.today + '.xlsx');
+    emSetMsg_('emTkMsg', '');
+  }).catch(function (err) { emSetMsg_('emTkMsg', err.message, true); });
+}
+
+function emRenderTasks_() {
+  var open = _emTasks.filter(function (t) { return t.status === 'open'; }).length;
+  var b = document.getElementById('emTaskCount');
+  b.textContent = String(open);
+  b.style.display = open ? '' : 'none';
+  var rows = emTaskRows_();
   var host = document.getElementById('emTkList');
   if (!rows.length) {
     host.innerHTML = empireEmptyHtml('No tasks', _emSetup.canWrite ? 'Press “Send a task” to send a job to a section.' : 'Tasks sent to the sections show here.');
