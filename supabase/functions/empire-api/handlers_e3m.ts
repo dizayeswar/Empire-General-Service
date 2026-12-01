@@ -139,6 +139,11 @@ function photoList(v: unknown): string[] {
   const arr = Array.isArray(v) ? v : [];
   return arr.map((u) => str(u, 600)).filter((u) => /^https:\/\//i.test(u)).slice(0, MAX_PHOTOS);
 }
+/** One voice note (uploaded audio file link) or "". */
+function voiceUrl(v: unknown): string {
+  const u = str(v, 600);
+  return /^https:\/\//i.test(u) ? u : "";
+}
 function asSection(v: unknown): Section | "" {
   const s = str(v, 30).toLowerCase();
   return (SECTIONS as readonly string[]).includes(s) ? s as Section : "";
@@ -183,6 +188,7 @@ function problemToApi(r: Row) {
     itemKey: r.item_key,
     itemLabel: r.item_label || "",
     note: r.note || "",
+    voice: r.voice || "",
     photos: Array.isArray(r.photos) ? r.photos : [],
     foundOn: r.found_on || "",
     foundBy: r.found_by || "",
@@ -202,6 +208,7 @@ function taskToApi(r: Row) {
     floor: r.floor || "",
     location: r.location || "",
     description: r.description || "",
+    voice: r.voice || "",
     priority: r.priority || "normal",
     photos: Array.isArray(r.photos) ? r.photos : [],
     problemId: r.problem_id || "",
@@ -209,6 +216,7 @@ function taskToApi(r: Row) {
     doneBy: r.done_by || "",
     doneAt: iso(r.done_at),
     doneNote: r.done_note || "",
+    doneVoice: r.done_voice || "",
     donePhotos: Array.isArray(r.done_photos) ? r.done_photos : [],
     createdBy: r.created_by || "",
     createdAt: iso(r.created_at),
@@ -296,11 +304,14 @@ export async function handleSaveE3mCheck(body: Body, auth: AuthOk) {
     const status = it ? str(it.status, 10) : "";
     if (!STATUSES.includes(status)) return fail(def.label + ": choose Good, Fixed or Problem.", "bad_input");
     const note = str(it.note, 1000);
+    const voice = voiceUrl(it.voice);
     const photos = photoList(it.photos);
     if (section === "mechanical" && !photos.length) return fail(def.label + ": take the photo of the box.", "bad_input");
     if (status === "fixed" && !photos.length) return fail(def.label + ": Fixed needs a photo.", "bad_input");
-    if (status === "problem" && !note) return fail(def.label + ": write what the problem is.", "bad_input");
-    out.push({ key: def.key, label: def.label, status, note, photos });
+    if (status === "problem" && !note && !voice) {
+      return fail(def.label + ": write or record what the problem is.", "bad_input");
+    }
+    out.push({ key: def.key, label: def.label, status, note, voice, photos });
   }
   const count = (s: string) => out.filter((i) => i.status === s).length;
   const { day: today, at: now } = filledWhen(body.filledAt);
@@ -353,13 +364,13 @@ export async function handleSaveE3mCheck(body: Body, auth: AuthOk) {
     const open = openByKey[String(it.key)];
     if (it.status === "problem") {
       if (open) {
-        const { error } = await sb().from("e3m_problems").update({ note: it.note, photos: it.photos, updated_at: now })
+        const { error } = await sb().from("e3m_problems").update({ note: it.note, voice: it.voice, photos: it.photos, updated_at: now })
           .eq("id", open.id);
         if (error) throw error;
       } else {
         const num = await nextCounter("e3m_problem");
         const { error } = await sb().from("e3m_problems").insert({
-          num, section, tower, floor, item_key: it.key, item_label: it.label, note: it.note, photos: it.photos,
+          num, section, tower, floor, item_key: it.key, item_label: it.label, note: it.note, voice: it.voice, photos: it.photos,
           found_on: today, found_by: auth.username,
         });
         if (error) throw error;
@@ -431,7 +442,8 @@ export async function handleCreateE3mTask(body: Body, auth: AuthOk) {
   const floor = str(body.floor, 3).toUpperCase();
   if (floor && !FLOORS.includes(floor)) return fail("Unknown floor.", "bad_input");
   const description = str(body.description, 2000);
-  if (!description) return fail("Write what needs to be done.", "bad_input");
+  const voice = voiceUrl(body.voice);
+  if (!description && !voice) return fail("Write or record what needs to be done.", "bad_input");
   const priority = PRIORITIES.includes(str(body.priority)) ? str(body.priority) : "normal";
   const problemId = str(body.problemId, 80);
   if (problemId) {
@@ -445,7 +457,7 @@ export async function handleCreateE3mTask(body: Body, auth: AuthOk) {
   const { data, error } = await sb().from("e3m_tasks").insert({
     num, section, tower, floor,
     location: str(body.location, 200),
-    description, priority,
+    description, priority, voice,
     photos: photoList(body.photos),
     problem_id: problemId || null,
     created_by: auth.username,
@@ -480,7 +492,7 @@ async function alertSection(section: Section, t: Row): Promise<number> {
     const floor = String(t.floor || "");
     const where = [t.tower, floor ? (floor === "G" ? "Ground" : "Floor " + floor) : "", t.location]
       .map((x) => String(x || "").trim()).filter(Boolean).join(" · ");
-    const desc = String(t.description || "").replace(/\s+/g, " ").trim();
+    const desc = String(t.description || "").replace(/\s+/g, " ").trim() || (t.voice ? "🎤 Voice note" : "");
     const urgent = t.priority === "urgent" ? "⚠️ " : "";
     return await notifyUsers_(
       await sectionTechnicians(section),
@@ -506,7 +518,7 @@ export async function handleCompleteE3mTask(body: Body, auth: AuthOk) {
   if (!photos.length) return fail("Take a photo of the finished work.", "bad_input");
   const now = new Date().toISOString();
   const { data, error } = await sb().from("e3m_tasks").update({
-    status: "done", done_by: auth.username, done_at: now, done_note: str(body.note, 2000), done_photos: photos,
+    status: "done", done_by: auth.username, done_at: now, done_note: str(body.note, 2000), done_voice: voiceUrl(body.voice), done_photos: photos,
     updated_by: auth.username, updated_at: now,
   }).eq("id", id).eq("status", "open").select("*").maybeSingle();
   if (error) throw error;
@@ -528,7 +540,7 @@ export async function handleSetE3mTaskStatus(body: Body, auth: AuthOk) {
   const now = new Date().toISOString();
   let patch: Row;
   if (what === "open") {
-    patch = { status: "open", done_by: "", done_at: null, done_note: "", done_photos: [] };
+    patch = { status: "open", done_by: "", done_at: null, done_note: "", done_voice: "", done_photos: [] };
   } else if (what === "cancelled") {
     patch = { status: "cancelled" };
   } else if (what === "deleted") {
