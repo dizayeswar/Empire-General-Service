@@ -129,6 +129,7 @@ var PRECACHE = [
   './assets/car-park.css',
   './assets/car-park-app.js',
   './assets/e3-maintenance.css',
+  './assets/e3-maintenance-i18n.js',
   './assets/e3-maintenance-app.js',
   './assets/issue-excel-export.js',
   './assets/issue-recycle-bin.js',

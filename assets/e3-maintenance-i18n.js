@@ -1,0 +1,178 @@
+/* E3 Maintenance — technician phone view in English / Sorani (ckb) / Arabic (ar).
+   The portal (desk) always stays English: emT() returns English unless the phone view is open. */
+var EM_LANGS = ['en', 'ckb', 'ar'];
+var EM_LANG_KEY = 'empire_e3m_lang';
+var _emLang = (function () {
+  try {
+    var s = localStorage.getItem(EM_LANG_KEY);
+    if (EM_LANGS.indexOf(s) !== -1) return s;
+  } catch (e) {}
+  return 'en';
+})();
+
+var EM_STRINGS = {
+  en: {
+    langNext: 'کوردی', langAria: 'Switch language', refresh: 'Refresh', portal: 'Portal', logout: 'Logout',
+    appTitle: 'E3 Maintenance', tabCheck: '✔ Checklist', tabTasks: '📋 Tasks',
+    section: 'Section', tower: 'Tower', floor: 'Floor', checklist: 'Checklist',
+    ground: 'Ground', floorN: function (p) { return 'Floor ' + p.n; },
+    sec_painter: 'Painter', sec_carpenter: 'Carpenter', sec_electrical: 'Electrical', sec_plumber: 'Plumber', sec_mechanical: 'Mechanical room',
+    good: 'Good', fixed: 'Fixed', problem: 'Problem',
+    chooseSectionFirst: 'Choose the section first.',
+    floorsToday: function (p) { return p.n + '/' + p.total + ' floors today'; },
+    doneToday: '✓ Done today', notDone: 'Not done', friday: 'Friday',
+    fridayNote: 'Today is Friday — the mechanical room check is not needed today.',
+    markRestGood: '✅ Mark the rest Good', saveChecklist: 'Save checklist', saving: 'Saving…',
+    photoFix: 'Photo of the fix (required)', photoOptional: 'Photo (optional)', photoBox: 'Box photo (required)',
+    addPhoto: 'Add photo', uploading: 'Uploading…', uploadFailed: 'Failed — remove and try again', removePhoto: 'Remove photo',
+    phFixed: 'What did you fix? (optional)', phProblem: 'What is the problem? Why can it not be fixed now? (required)', phNote: 'Note (optional)',
+    stillNeeded: 'Still needed', more: function (p) { return '+' + p.n + ' more'; },
+    needUploading: 'photo is uploading', needMark: 'choose Good, Fixed or Problem', needBox: 'box photo',
+    needFixPhoto: 'photo of the fix', needProblem: 'write the problem',
+    savedBy: function (p) { return 'Saved today by ' + p.who + ' at ' + p.time + '. You can change it and save again.'; },
+    savedAt: function (p) { return 'Saved today at ' + p.time + '. You can change it and save again.'; },
+    boxHint: 'Take a photo of the box for each pump.',
+    savedTitle: function (p) { return '✓ Saved — ' + p.where; },
+    counts: function (p) { return p.good + ' good · ' + p.fixed + ' fixed · ' + p.problem + ' problem'; },
+    problemsSent: 'The problems were sent to the office.',
+    notSaved: 'Not saved.', answersKept: 'Your answers are still here — tap Save checklist to try again.',
+    myTasks: 'My tasks', noTasks: 'No tasks', noTasksHint: 'Jobs the office sends to your section show here.',
+    task: 'Task', st_open: 'Open', st_done: '✓ Done', st_cancelled: 'Cancelled',
+    pr_urgent: 'Urgent', pr_high: 'High', pr_normal: 'Normal', pr_low: 'Low',
+    where: 'Where', sent: 'Sent', priority: 'Priority', whatToDo: 'What to do', done: 'Done',
+    finishJob: 'Finish the job', photoFinished: 'Photo of the finished work (required)', markDone: '✓ Mark done',
+    needFinishedPhoto: 'Take a photo of the finished work.', waitUpload: 'Wait for the photo to finish uploading.',
+    noInternet: 'No internet. Check your signal and tap refresh.'
+  },
+  ckb: {
+    langNext: 'عربي', langAria: 'گۆڕینی زمان', refresh: 'نوێکردنەوە', portal: 'پۆرتاڵ', logout: 'چوونەدەرەوە',
+    appTitle: 'چاککردنەوەی E3', tabCheck: '✔ لیستی پشکنین', tabTasks: '📋 ئەرکەکان',
+    section: 'بەش', tower: 'تاوەر', floor: 'نهۆم', checklist: 'لیستی پشکنین',
+    ground: 'نهۆمی زەوی', floorN: function (p) { return 'نهۆمی ' + p.n; },
+    sec_painter: 'بۆیاخچی', sec_carpenter: 'دارتاش', sec_electrical: 'کارەبا', sec_plumber: 'بۆریچی', sec_mechanical: 'ژووری میکانیکی',
+    good: 'باشە', fixed: 'چاککرا', problem: 'کێشە',
+    chooseSectionFirst: 'سەرەتا بەشەکە هەڵبژێرە.',
+    floorsToday: function (p) { return p.n + '/' + p.total + ' نهۆم ئەمڕۆ'; },
+    doneToday: '✓ ئەمڕۆ تەواوبوو', notDone: 'تەواو نەکراوە', friday: 'هەینی',
+    fridayNote: 'ئەمڕۆ هەینییە — پشکنینی ژووری میکانیکی ئەمڕۆ پێویست نییە.',
+    markRestGood: '✅ ئەوانی تر بکە بە باش', saveChecklist: 'پاشەکەوتکردنی لیست', saving: 'پاشەکەوت دەکرێت…',
+    photoFix: 'وێنەی چاککردنەکە (پێویستە)', photoOptional: 'وێنە (ئارەزوومەندانە)', photoBox: 'وێنەی سندوقەکە (پێویستە)',
+    addPhoto: 'وێنە زیاد بکە', uploading: 'باردەکرێت…', uploadFailed: 'سەرنەکەوت — بیسڕەوە و دووبارە هەوڵبدەوە', removePhoto: 'وێنە بسڕەوە',
+    phFixed: 'چیت چاککرد؟ (ئارەزوومەندانە)', phProblem: 'کێشەکە چییە؟ بۆچی ئێستا چاک ناکرێت؟ (پێویستە)', phNote: 'تێبینی (ئارەزوومەندانە)',
+    stillNeeded: 'هێشتا پێویستە', more: function (p) { return '+' + p.n + ' ی تر'; },
+    needUploading: 'وێنەکە باردەکرێت', needMark: 'باشە، چاککرا یان کێشە هەڵبژێرە', needBox: 'وێنەی سندوق',
+    needFixPhoto: 'وێنەی چاککردن', needProblem: 'کێشەکە بنووسە',
+    savedBy: function (p) { return 'ئەمڕۆ لەلایەن ' + p.who + ' کاتژمێر ' + p.time + ' پاشەکەوت کرا. دەتوانیت بیگۆڕیت و دووبارە پاشەکەوتی بکەیت.'; },
+    savedAt: function (p) { return 'ئەمڕۆ کاتژمێر ' + p.time + ' پاشەکەوت کرا. دەتوانیت بیگۆڕیت و دووبارە پاشەکەوتی بکەیت.'; },
+    boxHint: 'بۆ هەر پەمپێک وێنەی سندوقەکە بگرە.',
+    savedTitle: function (p) { return '✓ پاشەکەوت کرا — ' + p.where; },
+    counts: function (p) { return p.good + ' باشە · ' + p.fixed + ' چاککرا · ' + p.problem + ' کێشە'; },
+    problemsSent: 'کێشەکان نێردران بۆ ئۆفیس.',
+    notSaved: 'پاشەکەوت نەکرا.', answersKept: 'وەڵامەکانت هێشتا لێرەن — بۆ دووبارە هەوڵدان، پاشەکەوتکردنی لیست دابگرە.',
+    myTasks: 'ئەرکەکانم', noTasks: 'هیچ ئەرکێک نییە', noTasksHint: 'ئەو کارانەی ئۆفیس بۆ بەشەکەت دەینێرێت لێرە دەردەکەون.',
+    task: 'ئەرک', st_open: 'کراوە', st_done: '✓ تەواوبوو', st_cancelled: 'هەڵوەشێنرایەوە',
+    pr_urgent: 'بەپەلە', pr_high: 'بەرز', pr_normal: 'ئاسایی', pr_low: 'نزم',
+    where: 'شوێن', sent: 'نێردرا', priority: 'گرنگی', whatToDo: 'چی بکرێت', done: 'تەواوبوو',
+    finishJob: 'کارەکە تەواو بکە', photoFinished: 'وێنەی کارە تەواوبووەکە (پێویستە)', markDone: '✓ تەواو بوو',
+    needFinishedPhoto: 'وێنەی کارە تەواوبووەکە بگرە.', waitUpload: 'چاوەڕێ بکە تا وێنەکە بار دەبێت.',
+    noInternet: 'ئینتەرنێت نییە. سیگناڵەکەت بپشکنە و نوێکردنەوە دابگرە.'
+  },
+  ar: {
+    langNext: 'EN', langAria: 'تغيير اللغة', refresh: 'تحديث', portal: 'البوابة', logout: 'تسجيل الخروج',
+    appTitle: 'صيانة E3', tabCheck: '✔ قائمة الفحص', tabTasks: '📋 المهام',
+    section: 'القسم', tower: 'البرج', floor: 'الطابق', checklist: 'قائمة الفحص',
+    ground: 'الطابق الأرضي', floorN: function (p) { return 'الطابق ' + p.n; },
+    sec_painter: 'صباغ', sec_carpenter: 'نجار', sec_electrical: 'كهرباء', sec_plumber: 'سباك', sec_mechanical: 'الغرفة الميكانيكية',
+    good: 'سليم', fixed: 'تم الإصلاح', problem: 'مشكلة',
+    chooseSectionFirst: 'اختر القسم أولاً.',
+    floorsToday: function (p) { return p.n + '/' + p.total + ' طابق اليوم'; },
+    doneToday: '✓ تم اليوم', notDone: 'لم يتم', friday: 'الجمعة',
+    fridayNote: 'اليوم جمعة — فحص الغرفة الميكانيكية غير مطلوب اليوم.',
+    markRestGood: '✅ اجعل الباقي سليم', saveChecklist: 'حفظ قائمة الفحص', saving: 'جارٍ الحفظ…',
+    photoFix: 'صورة الإصلاح (مطلوبة)', photoOptional: 'صورة (اختيارية)', photoBox: 'صورة الصندوق (مطلوبة)',
+    addPhoto: 'إضافة صورة', uploading: 'جارٍ الرفع…', uploadFailed: 'فشل — احذفها وحاول مرة أخرى', removePhoto: 'حذف الصورة',
+    phFixed: 'ماذا أصلحت؟ (اختياري)', phProblem: 'ما المشكلة؟ لماذا لا يمكن إصلاحها الآن؟ (مطلوب)', phNote: 'ملاحظة (اختيارية)',
+    stillNeeded: 'ما زال مطلوباً', more: function (p) { return '+' + p.n + ' أخرى'; },
+    needUploading: 'الصورة قيد الرفع', needMark: 'اختر سليم أو تم الإصلاح أو مشكلة', needBox: 'صورة الصندوق',
+    needFixPhoto: 'صورة الإصلاح', needProblem: 'اكتب المشكلة',
+    savedBy: function (p) { return 'حُفظ اليوم بواسطة ' + p.who + ' الساعة ' + p.time + '. يمكنك تعديله وحفظه مرة أخرى.'; },
+    savedAt: function (p) { return 'حُفظ اليوم الساعة ' + p.time + '. يمكنك تعديله وحفظه مرة أخرى.'; },
+    boxHint: 'التقط صورة الصندوق لكل مضخة.',
+    savedTitle: function (p) { return '✓ تم الحفظ — ' + p.where; },
+    counts: function (p) { return p.good + ' سليم · ' + p.fixed + ' تم الإصلاح · ' + p.problem + ' مشكلة'; },
+    problemsSent: 'تم إرسال المشاكل إلى المكتب.',
+    notSaved: 'لم يتم الحفظ.', answersKept: 'إجاباتك ما زالت هنا — اضغط حفظ قائمة الفحص للمحاولة مرة أخرى.',
+    myTasks: 'مهامي', noTasks: 'لا توجد مهام', noTasksHint: 'الأعمال التي يرسلها المكتب إلى قسمك تظهر هنا.',
+    task: 'مهمة', st_open: 'مفتوحة', st_done: '✓ تمت', st_cancelled: 'ملغاة',
+    pr_urgent: 'عاجل', pr_high: 'عالي', pr_normal: 'عادي', pr_low: 'منخفض',
+    where: 'المكان', sent: 'أُرسلت', priority: 'الأولوية', whatToDo: 'المطلوب', done: 'تمت',
+    finishJob: 'إنهاء العمل', photoFinished: 'صورة العمل المنجز (مطلوبة)', markDone: '✓ تم الإنجاز',
+    needFinishedPhoto: 'التقط صورة للعمل المنجز.', waitUpload: 'انتظر حتى ينتهي رفع الصورة.',
+    noInternet: 'لا يوجد إنترنت. تحقق من الإشارة واضغط تحديث.'
+  }
+};
+
+/** Checklist item names. The number after "-" (WC-1) is kept as it is. English stays the saved name. */
+var EM_ITEM_NAMES = {
+  'WC': ['تەوالێت', 'دورة المياه'],
+  'Corridor paint': ['بۆیاخی ڕاڕەو', 'طلاء الممر'],
+  'Smoking area': ['شوێنی جگەرەکێشان', 'منطقة التدخين'],
+  'Service entrance elevator': ['مەسعەدی دەروازەی خزمەتگوزاری', 'مصعد مدخل الخدمة'],
+  'Service stairs': ['پلیکانەی خزمەتگوزاری', 'درج الخدمة'],
+  'Lock water': ['قفڵی ئاو', 'قفل الماء'],
+  'Garbage container': ['کۆنتەینەری خۆڵ', 'حاوية النفايات'],
+  'Corridor garbage': ['خۆڵی ڕاڕەو', 'نفايات الممر'],
+  'Balcony AC': ['سپلیتی باڵکۆن', 'مكيف البلكونة'],
+  'AC timer': ['تایمەری سپلیت', 'مؤقت المكيف'],
+  'Electric timer': ['تایمەری کارەبا', 'مؤقت الكهرباء'],
+  'Service elevator': ['مەسعەدی خزمەتگوزاری', 'مصعد الخدمة'],
+  'Balcony': ['باڵکۆن', 'البلكونة'],
+  'Toilet': ['تەوالێت', 'المرحاض'],
+  'Basement': ['ژێرزەمین', 'السرداب'],
+  'Water room': ['ژووری ئاو', 'غرفة المياه'],
+  'Garbage room': ['ژووری خۆڵ', 'غرفة النفايات'],
+  'Electric room': ['ژووری کارەبا', 'غرفة الكهرباء'],
+  'Stairs': ['پلیکانە', 'الدرج'],
+  'Corridors': ['ڕاڕەوەکان', 'الممرات'],
+  'WC men': ['تەوالێتی پیاوان', 'دورة مياه الرجال'],
+  'WC women': ['تەوالێتی ئافرەتان', 'دورة مياه النساء'],
+  'Outdoor': ['دەرەوە', 'الخارج'],
+  'Lighting': ['ڕووناکی', 'الإنارة'],
+  'Switch plug lighting': ['سویچ و پلاکی ڕووناکی', 'مفاتيح ومقابس الإنارة'],
+  'Switch plug': ['سویچ و پلاک', 'المفاتيح والمقابس'],
+  'Fan': ['پانکە', 'المروحة'],
+  'Flush tank': ['سیفۆن', 'خزان السيفون'],
+  'Toilet seat cover': ['سەرپۆشی کورسی تەوالێت', 'غطاء مقعد المرحاض'],
+  'Hand bidet sprayer': ['شەتافە', 'الشطاف'],
+  'Sink': ['مەغسەلە', 'المغسلة'],
+  'Stone vanity top': ['بەردی سەر مەغسەلە', 'سطح المغسلة الحجري'],
+  'Faucet': ['حەنەفیە', 'الحنفية'],
+  'Soap holder': ['جێ سابوون', 'حامل الصابون'],
+  'Toilet paper holder': ['جێ کاغەزی تەوالێت', 'حامل ورق التواليت'],
+  'Toilet bowl (WC pan)': ['کورسی تەوالێت', 'كرسي المرحاض'],
+  'Angle valve': ['سەمامی زاویە', 'محبس الزاوية'],
+  'Submersible pump': ['پەمپی نوقمبوو', 'مضخة غاطسة'],
+  'Electric submersible pump': ['پەمپی نوقمبووی کارەبایی', 'مضخة غاطسة كهربائية']
+};
+
+function emPhoneLang_() { return (typeof _emMode !== 'undefined' && _emMode === 'phone') ? _emLang : 'en'; }
+function emIsRtl_() { return emPhoneLang_() !== 'en'; }
+
+function emT(key, params) {
+  var pack = EM_STRINGS[emPhoneLang_()] || EM_STRINGS.en;
+  var v = pack[key];
+  if (v == null) v = EM_STRINGS.en[key];
+  if (typeof v === 'function') return v(params || {});
+  return v != null ? String(v) : key;
+}
+
+/** "WC-1" → "تەوالێت-1" in Kurdish. English (or an unknown name) stays as it is. */
+function emItemName_(label) {
+  var lang = emPhoneLang_();
+  if (lang === 'en') return label;
+  var m = /^(.*?)-(\d+)$/.exec(label);
+  var base = m ? m[1] : label;
+  var t = EM_ITEM_NAMES[base];
+  if (!t) return label;
+  return t[lang === 'ckb' ? 0 : 1] + (m ? '-' + m[2] : '');
+}
