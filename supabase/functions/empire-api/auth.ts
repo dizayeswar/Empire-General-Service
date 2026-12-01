@@ -43,6 +43,31 @@ export async function getUser(username: string) {
   return data;
 }
 
+/** Only the columns the login check reads — no signature image, no password hash.
+ *  verifyTokenSession and enrichAuthRole both read the same user within one request,
+ *  so keep the row for 3 seconds in this function instance to avoid the second trip. */
+const AUTH_USER_COLS = "username,dept,role,hide,projects,trade,warehouse_sig_sections,module_access,companies";
+const AUTH_USER_TTL_MS = 3000;
+const authUserCache = new Map<string, { at: number; row: Promise<Record<string, unknown> | null> }>();
+
+async function getAuthUser(username: string): Promise<Record<string, unknown> | null> {
+  const u = normalizeWorkerId(username);
+  const now = Date.now();
+  const hit = authUserCache.get(u);
+  if (hit && now - hit.at < AUTH_USER_TTL_MS) return hit.row;
+  const row = (async () => {
+    const { data, error } = await sb().from("users").select(AUTH_USER_COLS).eq("username", u).maybeSingle();
+    if (error) throw error;
+    return data as Record<string, unknown> | null;
+  })();
+  authUserCache.set(u, { at: now, row });
+  row.catch(() => authUserCache.delete(u));
+  if (authUserCache.size > 500) {
+    for (const [k, v] of authUserCache) if (now - v.at >= AUTH_USER_TTL_MS) authUserCache.delete(k);
+  }
+  return row;
+}
+
 export function projectsForUser(user: Record<string, unknown> | null): string[] {
   if (!user) return [];
   return normalizeProjectsField(user.projects, user.dept);
@@ -260,7 +285,7 @@ export async function verifyTokenSession(token: string): Promise<AuthOk | AuthFa
   if (age > 12 * 60 * 60 * 1000) {
     sb().from("sessions").update({ created_at: Date.now() }).eq("token", token).then(() => {}).catch(() => {});
   }
-  const user = await getUser(data.username);
+  const user = await getAuthUser(String(data.username));
   const access = user ? resolveModuleAccessForUser(user as Record<string, unknown>) : undefined;
   const derived = access
     ? deriveAccountFromModuleAccess(access, { hide: user?.hide })
@@ -297,7 +322,7 @@ export async function verifyToken(
 }
 
 export async function enrichAuthRole(auth: AuthOk): Promise<AuthOk> {
-  const user = await getUser(auth.username);
+  const user = await getAuthUser(auth.username);
   if (user) {
     const access = resolveModuleAccessForUser(user as Record<string, unknown>);
     const derived = deriveAccountFromModuleAccess(access, { hide: user.hide });
