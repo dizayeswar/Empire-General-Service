@@ -818,8 +818,25 @@ async function writeEmployeeBoxStamp(raw: Record<string, unknown>, stamp: { user
   if (!error) Object.assign(raw, patch, { entitlements: ents });
 }
 
+/** Papers whose employee has no signature anywhere yet. Looking again on every list call
+ *  re-read the full papers and the whole signature library for nothing, so wait 10 minutes
+ *  (per function instance) before trying the same paper again. */
+const NO_EMP_SIG_RETRY_MS = 10 * 60 * 1000;
+const noEmpSigUntil = new Map<string, number>();
+
+function empSigRecentlyMissing(raw: Record<string, unknown>): boolean {
+  const id = String(raw.id || "");
+  const until = id ? noEmpSigUntil.get(id) : undefined;
+  if (!until) return false;
+  if (Date.now() < until) return true;
+  noEmpSigUntil.delete(id);
+  return false;
+}
+
 async function stampDirectorPapersWithEmployeeSig(rows: Record<string, unknown>[]) {
-  const unstamped = rows.filter((raw) => !String(stampMap(raw).emp || "").trim() && !hasLineStamp(raw));
+  const unstamped = rows.filter((raw) =>
+    !String(stampMap(raw).emp || "").trim() && !hasLineStamp(raw) && !empSigRecentlyMissing(raw)
+  );
   if (!unstamped.length) return;
   const people = await readHrEmployees();
   const directorCodes = new Set(people.filter((person) => person.active && person.route === "director").map((person) => person.code));
@@ -840,7 +857,11 @@ async function stampDirectorPapersWithEmployeeSig(rows: Record<string, unknown>[
   const library = await loadSignatureLibrary();
   await Promise.all(missing.map(async (raw) => {
     const stamp = await employeeAccountStamp(String(raw.emp_name || ""), String(raw.emp_code || ""), accounts, sigCache, library);
-    if (!stamp) return;
+    if (!stamp) {
+      const id = String(raw.id || "");
+      if (id) noEmpSigUntil.set(id, Date.now() + NO_EMP_SIG_RETRY_MS);
+      return;
+    }
     await writeEmployeeBoxStamp(raw, stamp);
   }));
 }
@@ -896,7 +917,12 @@ async function loadHrLeaveListForStaff(
     ? new Set((await readHrEmployees()).filter((p) => p.active && p.route === "director").map((p) => p.code))
     : null;
   if (unstamped) timing.employees = Date.now() - t0;
-  const ids = rows.filter((raw) => slimRowMayNeedRepair(raw, directorCodes)).map((raw) => String(raw.id || "")).filter(Boolean);
+  const ids = rows.filter((raw) => {
+    if (!slimRowMayNeedRepair(raw, directorCodes)) return false;
+    // Only waiting for an employee signature that was not found a few minutes ago: skip the full read.
+    if (empSigRecentlyMissing(raw) && !slimRowMayNeedRepair(raw, null)) return false;
+    return true;
+  }).map((raw) => String(raw.id || "")).filter(Boolean);
   timing.repairPapers = ids.length;
   if (!ids.length) return rows;
   const full: Record<string, unknown>[] = [];
