@@ -65,6 +65,21 @@ function emTime_(isoStr) {
   var d = new Date(isoStr);
   return isNaN(d.getTime()) ? '' : emZ_(d.getHours()) + ':' + emZ_(d.getMinutes());
 }
+/** Checklist month: the 26th starts the next month (26 Nov – 25 Dec = 2026-12), same rule as Cleaning. */
+function emMonthOf_(day) {
+  var y = +day.slice(0, 4), m = +day.slice(5, 7);
+  if (+day.slice(8, 10) >= 26) { m++; if (m > 12) { m = 1; y++; } }
+  var pm = m === 1 ? 12 : m - 1, py = m === 1 ? y - 1 : y;
+  return { start: py + '-' + emZ_(pm) + '-26', end: y + '-' + emZ_(m) + '-25', key: y + '-' + emZ_(m) };
+}
+var EM_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function emShortDay_(day) { return (+day.slice(8, 10)) + ' ' + EM_MONTHS[+day.slice(5, 7) - 1]; }
+/** Floor sections count a check for the whole month; mechanical only for its own day. */
+function emCountsNow_(section, day) {
+  if (!emSection_(section).floors) return day === _emSetup.today;
+  var mo = emMonthOf_(_emSetup.today);
+  return day >= mo.start && day <= mo.end;
+}
 function emAddDays_(day, n) {
   var d = new Date(day + 'T00:00:00Z');
   d.setUTCDate(d.getUTCDate() + n);
@@ -350,7 +365,7 @@ function emDeskInit_() {
   if (!_emDeskReady) {
     _emDeskReady = true;
     var today = _emSetup.today;
-    document.getElementById('emTodayDay').value = today;
+    document.getElementById('emTodayDay').value = emMonthOf_(today).key;
     document.getElementById('emRepTo').value = today;
     document.getElementById('emRepFrom').value = today.slice(0, 8) + '01';
     ['emRepSection', 'emPrSection', 'emTkSection'].forEach(function (id) {
@@ -383,21 +398,30 @@ function emRemember_(checks) {
 // ---- Today ----
 
 function emLoadToday_(showLoading) {
-  var day = document.getElementById('emTodayDay').value || _emSetup.today;
+  var key = document.getElementById('emTodayDay').value || emMonthOf_(_emSetup.today).key;
+  var mo = emMonthOf_(key + '-01');
+  document.getElementById('emMonthRange').textContent = emShortDay_(mo.start) + ' – ' + emShortDay_(mo.end);
   var host = document.getElementById('emToday');
   if (showLoading) host.innerHTML = empireLoadingHtml();
-  return emApi_('getE3mChecks', { from: day, to: day }).then(function (d) {
+  return emApi_('getE3mChecks', { from: mo.start, to: mo.end }).then(function (d) {
     _emToday = d.checks || [];
-    _emTodayDay = day;
+    _emTodayDay = mo;
     emRemember_(_emToday);
     emRenderToday_();
   }).catch(function (err) { host.innerHTML = empireErrorHtml(err.message); });
 }
 
 function emRenderToday_() {
-  var day = _emTodayDay;
+  var mo = _emTodayDay;
+  var today = _emSetup.today;
+  // Floors: the newest check of the month. Mechanical: one per room per day.
   var by = {};
-  _emToday.forEach(function (c) { by[c.section + '|' + c.tower + '|' + c.floor] = c; });
+  _emToday.forEach(function (c) {
+    var k = c.section + '|' + c.tower + '|' + c.floor + (emSection_(c.section).floors ? '' : '|' + c.day);
+    if (!by[k] || String(c.updatedAt) > String(by[k].updatedAt)) by[k] = c;
+  });
+  var days = [];
+  for (var d = mo.start; d <= mo.end; d = emAddDays_(d, 1)) days.push(d);
   var floors = _emSetup.floors;
   var h = '';
   _emSetup.sections.forEach(function (s) {
@@ -415,23 +439,24 @@ function emRenderToday_() {
         h += '<div class="em-tower-row"><div class="em-tower-name"><strong>' + t + '</strong><span>' + done + '/' + floors.length + '</span></div><div class="em-cells">' + cells + '</div></div>';
       });
     } else {
-      if (emIsFriday_(day)) h += '<p class="dt-hint">Friday — the mechanical check is not needed.</p>';
+      // Mechanical is daily (not Friday): one square per day of the month.
       emTowersFor_(s.key).forEach(function (t) {
-        var c = by[s.key + '|' + t + '|'];
-        var list = emChecklist_(s.key, t);
-        h += '<div class="em-tower-row"><div class="em-tower-name"><strong>' + t + '</strong><span>' + (c ? '✓ ' + emEsc_(emTime_(c.updatedAt)) : (emIsFriday_(day) ? '—' : 'missing')) + '</span></div><div class="em-mech">';
-        list.forEach(function (it) {
-          var saved = null;
-          if (c) c.items.forEach(function (x) { if (x.key === it.key) saved = x; });
-          if (saved) {
-            h += '<button type="button" class="em-mech-item ' + (saved.status === 'problem' ? 'em-c-bad' : 'em-c-ok') + '" onclick="emOpenCheck_(\'' + emEsc_(c.id) + '\')">' +
-              (saved.photos && saved.photos[0] ? '<img src="' + emEsc_(saved.photos[0]) + '" alt="" loading="lazy">' : '') +
-              '<span>' + emEsc_(it.label) + '</span>' + emMarkBadge_(saved.status) + '</button>';
-          } else {
-            h += '<div class="em-mech-item ' + (emIsFriday_(day) ? 'em-c-none' : 'em-c-miss') + '"><span>' + emEsc_(it.label) + '</span><span class="dt-sub">' + (emIsFriday_(day) ? 'Friday' : 'No box photo') + '</span></div>';
+        var done = 0, due = 0;
+        var cells = days.map(function (d) {
+          var n = +d.slice(8, 10);
+          var c = by[s.key + '|' + t + '||' + d];
+          var fri = emIsFriday_(d);
+          if (c) {
+            done++;
+            if (!fri) due++;
+            return '<button type="button" class="em-cell ' + (c.problem ? 'em-c-bad' : 'em-c-ok') + '" title="' + emEsc_(t + ' · ' + d + ' · ' + emPretty_(c.checkedBy) + ' ' + emTime_(c.updatedAt)) + '" onclick="emOpenCheck_(\'' + emEsc_(c.id) + '\')">' + n + '</button>';
           }
-        });
-        h += '</div></div>';
+          if (d > today) return '<span class="em-cell em-c-none em-c-future" title="' + emEsc_(d) + '">' + n + '</span>';
+          if (fri) return '<span class="em-cell em-c-none em-c-fri" title="' + emEsc_(d + ' · Friday') + '">' + n + '</span>';
+          due++;
+          return '<span class="em-cell em-c-missday" title="' + emEsc_(t + ' · ' + d + ' · not checked') + '">' + n + '</span>';
+        }).join('');
+        h += '<div class="em-tower-row"><div class="em-tower-name"><strong>' + t + '</strong><span>' + done + '/' + due + ' days</span></div><div class="em-cells">' + cells + '</div></div>';
       });
     }
     h += '</div>';
@@ -969,7 +994,7 @@ function emPhLoadChecks_(throwErrors) {
     emPhRenderFloors_();
   }).catch(function (err) {
     var c = emCacheGet_('em_checks_');
-    if (!_emPhChecks.length && c && c.today === _emSetup.today) {
+    if (!_emPhChecks.length && c && c.today && emMonthOf_(c.today).key === emMonthOf_(_emSetup.today).key) {
       _emPhChecks = c.checks || [];
       emPhRenderTowers_();
       emPhRenderFloors_();
@@ -978,12 +1003,14 @@ function emPhLoadChecks_(throwErrors) {
   });
 }
 
+/** This month's check of a floor (mechanical: today's), the newest one. */
 function emPhFindCheck_(section, tower, floor) {
-  for (var i = 0; i < _emPhChecks.length; i++) {
-    var c = _emPhChecks[i];
-    if (c.section === section && c.tower === tower && c.floor === floor) return c;
-  }
-  return null;
+  var found = null;
+  _emPhChecks.forEach(function (c) {
+    if (c.section === section && c.tower === tower && c.floor === floor && emCountsNow_(section, c.day) &&
+        (!found || String(c.updatedAt) > String(found.updatedAt))) found = c;
+  });
+  return found;
 }
 
 function emPhPickSection_(s) {
@@ -1038,9 +1065,9 @@ function emPhRenderTowers_() {
     var sub;
     if (sec.floors) {
       var done = {};
-      _emPhChecks.forEach(function (c) { if (c.section === _emPh.section && c.tower === t) done[c.floor] = 1; });
-      _emPending.forEach(function (p) { if (p.section === _emPh.section && p.tower === t && p.day === _emSetup.today) done[p.floor] = 1; });
-      sub = emT('floorsToday', { n: Object.keys(done).length, total: _emSetup.floors.length });
+      _emPhChecks.forEach(function (c) { if (c.section === _emPh.section && c.tower === t && emCountsNow_(c.section, c.day)) done[c.floor] = 1; });
+      _emPending.forEach(function (p) { if (p.section === _emPh.section && p.tower === t && emCountsNow_(p.section, p.day)) done[p.floor] = 1; });
+      sub = emT('floorsMonth', { n: Object.keys(done).length, total: _emSetup.floors.length });
     } else if (emPhPendingNewer_(_emPh.section, t, '')) {
       sub = '⏳ ' + emT('waitingShort');
     } else {
@@ -1070,7 +1097,7 @@ function emPhRenderItemsTitle_() {
   document.getElementById('emPhSavedInfo').textContent = waiting
     ? emT('waitingInfo', { time: emTime_(waiting.filledAt) })
     : saved
-    ? emT('savedBy', { who: emPretty_(saved.updatedBy || saved.checkedBy), time: emTime_(saved.updatedAt) })
+    ? emT('savedBy', { who: emPretty_(saved.updatedBy || saved.checkedBy), time: emWhen_(saved.updatedAt) })
     : (sec.floors ? '' : emT('boxHint'));
 }
 
@@ -1399,12 +1426,17 @@ function emPendingLoad_() {
 function emPendingPut_(item) { return emPendingTx_('readwrite', function (st) { st.put(item); }); }
 function emPendingDel_(id) { return emPendingTx_('readwrite', function (st) { st['delete'](id); }); }
 
-function emPendingKey_(r) { return [r.section, r.tower, r.floor || '', r.day].join('|'); }
-/** Today's waiting checklist for this floor (newest), or null. */
+/** One waiting copy per floor per month (mechanical: per room per day). */
+function emPendingKey_(r) {
+  var when = emSection_(r.section).floors ? emMonthOf_(r.day).key : r.day;
+  return [r.section, r.tower, r.floor || '', when].join('|');
+}
+/** This month's waiting checklist for this floor (mechanical: today's), newest, or null. */
 function emPhFindPending_(section, tower, floor) {
   var found = null;
   _emPending.forEach(function (p) {
-    if (p.section === section && p.tower === tower && (p.floor || '') === floor && p.day === _emSetup.today) found = p;
+    if (p.section === section && p.tower === tower && (p.floor || '') === floor && emCountsNow_(section, p.day) &&
+        (!found || String(p.filledAt) > String(found.filledAt))) found = p;
   });
   return found;
 }
@@ -1461,10 +1493,11 @@ function emSendCheck_(item, stored) {
 
 /** The server copy replaces the phone's: update ticks and drop waiting copies it covers. */
 function emPhAfterSent_(item, check) {
-  if (check.day === _emSetup.today) {
-    // Today's list: this copy replaces the floor's old one. A late copy from an earlier day changes nothing here.
+  if (emCountsNow_(check.section, check.day)) {
+    // This month's list (mechanical: today's): this copy replaces the floor's old one.
+    // A late copy from an earlier month (or day, for mechanical) changes nothing here.
     _emPhChecks = _emPhChecks.filter(function (x) {
-      return x.id !== check.id && !(x.section === check.section && x.tower === check.tower && x.floor === check.floor);
+      return x.id !== check.id && !(x.section === check.section && x.tower === check.tower && x.floor === check.floor && x.day === check.day);
     });
     _emPhChecks.unshift(check);
     emPhCacheChecks_();
