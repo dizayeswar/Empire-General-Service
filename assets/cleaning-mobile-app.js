@@ -1889,11 +1889,15 @@
     setupPush();
     scheduleDailyLocalReminder();
     var cached = readLocalPhotos();
-    if (cached.length) {
-      state.photos = dedupePhotoList(mergeStickyIntoPhotos(cached));
-      renderAll();
-    }
-    loadPhotos(true).then(function () { syncOffline(true); });
+    state.photos = dedupePhotoList(mergeStickyIntoPhotos(cached));
+    if (cached.length) renderAll();
+    // No signal: photos still waiting to upload must show on their task right away,
+    // not only after the server answers.
+    restoreOfflinePlaceholders().catch(function () {}).then(function () {
+      state.photos = dedupePhotoList(state.photos);
+      if (state.photos.length) renderAll();
+      return loadPhotos(true);
+    }).then(function () { syncOffline(true); });
     startPhotosAutoSync();
     setTimeout(function () { startGps(); }, 2500);
     if (typeof empireApplySectionNav === 'function') empireApplySectionNav();
