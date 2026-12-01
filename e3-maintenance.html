@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="assets/empire.css?v=2026-09-22-search-pill">
 <link rel="stylesheet" href="assets/empire-civil-worker.css?v=2026-09-22-search-pill">
 <link rel="stylesheet" href="assets/car-park.css?v=2026-11-16-offline">
-<link rel="stylesheet" href="assets/e3-maintenance.css?v=2026-12-01-e3m-lang">
+<link rel="stylesheet" href="assets/e3-maintenance.css?v=2026-12-01-e3m-alerts">
 </head>
 <body class="auth-login-visible">
 <div class="login-page show" id="loginPage">
@@ -161,6 +161,10 @@
     <button type="button" id="emPhTabTasks" onclick="emPhTab_('tasks')"><span id="emPhTabTasksTxt">📋 Tasks</span> <span id="emPhTaskCount" class="side-nav-badge" style="display:none"></span></button>
   </div>
   <p id="emPhNetMsg" class="em-net-msg" aria-live="polite"></p>
+  <div id="emPushBar" class="em-push-bar" hidden>
+    <span id="emPushText"></span>
+    <button type="button" id="emPushBtn" class="dt-primary" onclick="emPushEnable_()">Allow</button>
+  </div>
 
   <div class="cp-phone" id="emPhCheck">
     <div id="emPhSectionWrap">
@@ -210,7 +214,7 @@
 <script src="assets/empire-api.js?v=2026-09-15-sec-acc"></script>
 <script src="assets/empire-auth.js?v=2026-11-30-e3-maintenance"></script>
 <script src="assets/empire-core.js?v=2026-09-15-sec-acc"></script>
-<script src="assets/e3-maintenance-i18n.js?v=2026-12-01-e3m-lang"></script>
-<script src="assets/e3-maintenance-app.js?v=2026-12-01-e3m-lang"></script>
+<script src="assets/e3-maintenance-i18n.js?v=2026-12-01-e3m-alerts"></script>
+<script src="assets/e3-maintenance-app.js?v=2026-12-01-e3m-alerts"></script>
 </body>
 </html>

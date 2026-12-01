@@ -114,3 +114,11 @@ html[data-theme="dark"] .em-c-none { background:#2a2f37; color:#6d7480; }
 #emPhoneApp .em-refresh-btn { width:36px; height:36px; }
 @media (max-width:380px) { #emPhoneApp .worker-logo { display:none; } }
 #emPhoneApp[dir="rtl"] .em-item-en { text-align:right; }
+
+/* Phone: "turn on task alerts" bar */
+.em-push-bar { max-width:560px; margin:10px auto 0; width:calc(100% - 28px); display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; background:rgba(214,137,16,0.12); border:2px solid #d68910; font-size:14px; font-weight:600; }
+.em-push-bar[hidden] { display:none; }
+.em-push-bar span { flex:1; line-height:1.35; }
+.em-push-bar button { flex-shrink:0; padding:8px 14px; }
+.em-push-bar button[hidden] { display:none; }
+.em-push-bar-off { background:rgba(197,80,79,0.08); border-color:#C5504F; font-weight:500; }

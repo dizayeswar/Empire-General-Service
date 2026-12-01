@@ -42,7 +42,10 @@ var EM_STRINGS = {
     where: 'Where', sent: 'Sent', priority: 'Priority', whatToDo: 'What to do', done: 'Done',
     finishJob: 'Finish the job', photoFinished: 'Photo of the finished work (required)', markDone: '✓ Mark done',
     needFinishedPhoto: 'Take a photo of the finished work.', waitUpload: 'Wait for the photo to finish uploading.',
-    noInternet: 'No internet. Check your signal and tap refresh.'
+    noInternet: 'No internet. Check your signal and tap refresh.',
+    pushAsk: '🔔 Get an alert on this phone when a new task is sent to you.', pushAllow: 'Allow',
+    pushHome: '🔔 For task alerts on iPhone: tap Share, then Add to Home Screen, and open E3 Maintenance from that icon.',
+    pushBlocked: '🔕 Task alerts are blocked on this phone. Allow notifications for this site in the phone settings.'
   },
   ckb: {
     langNext: 'عربي', langAria: 'گۆڕینی زمان', refresh: 'نوێکردنەوە', portal: 'پۆرتاڵ', logout: 'چوونەدەرەوە',
@@ -75,7 +78,10 @@ var EM_STRINGS = {
     where: 'شوێن', sent: 'نێردرا', priority: 'گرنگی', whatToDo: 'چی بکرێت', done: 'تەواوبوو',
     finishJob: 'کارەکە تەواو بکە', photoFinished: 'وێنەی کارە تەواوبووەکە (پێویستە)', markDone: '✓ تەواو بوو',
     needFinishedPhoto: 'وێنەی کارە تەواوبووەکە بگرە.', waitUpload: 'چاوەڕێ بکە تا وێنەکە بار دەبێت.',
-    noInternet: 'ئینتەرنێت نییە. سیگناڵەکەت بپشکنە و نوێکردنەوە دابگرە.'
+    noInternet: 'ئینتەرنێت نییە. سیگناڵەکەت بپشکنە و نوێکردنەوە دابگرە.',
+    pushAsk: '🔔 کاتێک ئەرکێکی نوێت بۆ دێت، ئاگادارکردنەوە لەسەر ئەم مۆبایلە وەربگرە.', pushAllow: 'ڕێگە بدە',
+    pushHome: '🔔 بۆ ئاگادارکردنەوەی ئەرک لە ئایفۆن: Share دابگرە، پاشان Add to Home Screen، و E3 Maintenance لەو ئایکۆنەوە بکەرەوە.',
+    pushBlocked: '🔕 ئاگادارکردنەوەی ئەرک لەم مۆبایلە داخراوە. لە ڕێکخستنەکانی مۆبایل ڕێگە بە ئاگادارکردنەوەی ئەم ماڵپەڕە بدە.'
   },
   ar: {
     langNext: 'EN', langAria: 'تغيير اللغة', refresh: 'تحديث', portal: 'البوابة', logout: 'تسجيل الخروج',
@@ -108,7 +114,10 @@ var EM_STRINGS = {
     where: 'المكان', sent: 'أُرسلت', priority: 'الأولوية', whatToDo: 'المطلوب', done: 'تمت',
     finishJob: 'إنهاء العمل', photoFinished: 'صورة العمل المنجز (مطلوبة)', markDone: '✓ تم الإنجاز',
     needFinishedPhoto: 'التقط صورة للعمل المنجز.', waitUpload: 'انتظر حتى ينتهي رفع الصورة.',
-    noInternet: 'لا يوجد إنترنت. تحقق من الإشارة واضغط تحديث.'
+    noInternet: 'لا يوجد إنترنت. تحقق من الإشارة واضغط تحديث.',
+    pushAsk: '🔔 استلم تنبيهاً على هذا الهاتف عند إرسال مهمة جديدة إليك.', pushAllow: 'السماح',
+    pushHome: '🔔 لتنبيهات المهام على الآيفون: اضغط مشاركة ثم إضافة إلى الشاشة الرئيسية، وافتح E3 Maintenance من تلك الأيقونة.',
+    pushBlocked: '🔕 تنبيهات المهام محظورة على هذا الهاتف. اسمح بالإشعارات لهذا الموقع من إعدادات الهاتف.'
   }
 };
 
