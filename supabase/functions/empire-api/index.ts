@@ -71,7 +71,7 @@ function json(obj: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-02-e3m-task-delete-admin"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-02-e3-emp-codes"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 
@@ -110,7 +110,10 @@ Deno.serve(async (req) => {
       if (!meAuth.ok) return json(meAuth);
       meAuth = await enrichAuthRole(meAuth as AuthOk);
       const meCompany = pickCompany(body.company, (meAuth as AuthOk).companies);
-      return json(await runWithCompany(meCompany, () => hr.handleGetMyProfile(meAuth as AuthOk)));
+      return json(await runWithCompany(meCompany, async () => {
+        await hr.loadAccountCodes();
+        return await hr.handleGetMyProfile(meAuth as AuthOk);
+      }));
     }
     if (action === "getSignedUpload") {
       let upAuth = await verifyTokenSession(String(body.token || ""));
@@ -129,6 +132,8 @@ Deno.serve(async (req) => {
       deleteAccountSig: 1,
       updateAccountSig: 1,
       importAccountSigs: 1,
+      getE3CodeSuggestions: 1,
+      saveE3EmpCodes: 1,
     };
     if (adminUserActions[action]) {
       let adminAuth = await verifyTokenSession(String(body.token || ""));
@@ -144,6 +149,8 @@ Deno.serve(async (req) => {
       if (action === "deleteAccountSig") return json(await users.handleDeleteAccountSig(body, a));
       if (action === "updateAccountSig") return json(await users.handleUpdateAccountSig(body, a));
       if (action === "importAccountSigs") return json(await users.handleImportAccountSigs(body, a));
+      if (action === "getE3CodeSuggestions") return json(await runWithCompany("E3", () => hr.handleGetE3CodeSuggestions(a)));
+      if (action === "saveE3EmpCodes") return json(await runWithCompany("E3", () => hr.handleSaveE3EmpCodes(body, a)));
     }
 
     const dtaskHandlers: Record<string, (b: Record<string, unknown>, a: AuthOk) => Promise<unknown>> = {
@@ -371,6 +378,7 @@ Deno.serve(async (req) => {
       return await runWithCompany(company, async () => {
         const blocked = await hr.guardHrCompanyIds(body);
         if (blocked) return json(blocked);
+        await hr.loadAccountCodes();
         return json(await HR_ACTIONS[action](body, a));
       });
     }

@@ -65,6 +65,14 @@
     @media (max-width:720px) {
       .admin-user-table { display:block; overflow-x:auto; }
     }
+    /* E3 employee codes */
+    .e3c-sum { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 12px; font-size:13px; }
+    .e3c-sum span { padding:4px 10px; border-radius:999px; background:var(--panel); border:1px solid var(--card-border); font-weight:700; }
+    .e3c-table td { vertical-align:middle; }
+    .e3c-table select, .e3c-table input { min-width:260px; max-width:100%; }
+    .e3c-st { font-size:12px; font-weight:700; white-space:nowrap; }
+    .e3c-ok { color:#1f9d63; } .e3c-warn { color:#b7791f; } .e3c-none { color:#9aa1ab; } .e3c-set { color:#1f5fae; }
+    tr.e3c-dup td { background:rgba(197,80,79,0.10); }
   </style>
 </head>
 <body>
@@ -86,8 +94,24 @@
         <h1>Users</h1>
         <p>Set No Access / Read / Read-Write for each module. Passwords are hashed — you never see the old password.</p>
       </div>
-      <button type="button" class="act-btn" id="btnNewUser" onclick="openCreateForm()">+ New user</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="act-btn" id="btnE3Codes" onclick="openE3Codes()">🪪 E3 codes from HR</button>
+        <button type="button" class="act-btn" id="btnNewUser" onclick="openCreateForm()">+ New user</button>
+      </div>
     </div>
+
+    <div id="e3CodesCard" class="admin-form-card" style="display:none;">
+      <h2 style="font-size:16px;margin:0 0 6px;">🪪 E3 employee codes</h2>
+      <p class="admin-form-hint" style="margin-top:0;">Each account that opens <strong>E3</strong> gets its person's code from <strong>HR → Employees (E3)</strong>. HR then knows who is who by code (leave papers to the right line manager, signatures, calendar) instead of guessing from the username. Check the list, fix the ⚠️ ones, then <strong>Save</strong>.</p>
+      <div id="e3CodesSum" class="e3c-sum"></div>
+      <div id="e3CodesHost"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+        <button type="button" class="act-btn" id="btnE3CodesSave" style="background:var(--accent2);color:#fff;border-color:var(--accent2);" onclick="saveE3Codes()">Save codes</button>
+        <button type="button" class="act-btn" onclick="closeE3Codes()">Close</button>
+      </div>
+      <div class="admin-msg" id="e3CodesMsg"></div>
+    </div>
+    <datalist id="e3PeopleList"></datalist>
 
     <div class="admin-recipes" aria-label="Quick recipes">
       <button type="button" onclick="applyRecipe('himdad')">Electrical + WH received (Himdad)</button>
@@ -111,10 +135,14 @@
         <div id="companyField" style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-soft);font-weight:600;">Company
           <div style="display:flex;gap:14px;align-items:center;min-height:36px;">
             <label style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="f-co-e2" value="E2" checked> E2</label>
-            <label style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="f-co-e3" value="E3"> E3</label>
+            <label style="display:inline-flex;flex-direction:row;align-items:center;gap:6px;font-weight:700;"><input type="checkbox" id="f-co-e3" value="E3" onchange="syncEmpCodeField()"> E3</label>
           </div>
           <span style="font-weight:400;">Tick both if they work in E2 and E3 — they get the E2 / E3 switch. Admins always see both.</span>
         </div>
+        <label id="empCodeE3Field" style="display:none;">E3 employee code
+          <input id="f-emp-e3" list="e3PeopleList" autocomplete="off" placeholder="e.g. 100264 — from HR → Employees (E3)">
+          <span style="font-weight:400;">The person this account belongs to. Leave empty if it is not one employee.</span>
+        </label>
         <label id="tradeField" style="display:none;">Trade (workers)
           <select id="f-trade">
             <option value="">— choose trade —</option>
@@ -558,6 +586,8 @@
       document.getElementById('f-password').placeholder = 'min 4 characters';
       document.getElementById('f-trade').value = '';
       document.getElementById('f-projects').value = '';
+      _formEmpCode = '';
+      document.getElementById('f-emp-e3').value = '';
       setCompanyBoxes('E2');
       document.getElementById('formHint').textContent = 'Password is required for new users. Upload their e-signature if they will sign in HR.';
       setMsg('formMsg', '', true);
@@ -584,6 +614,8 @@
       document.getElementById('f-password').placeholder = 'leave blank to keep';
       document.getElementById('f-trade').value = u.trade || '';
       document.getElementById('f-projects').value = u.projects || '';
+      _formEmpCode = u.empCodeE3 || '';
+      document.getElementById('f-emp-e3').value = _formEmpCode;
       setCompanyBoxes(u.companies || 'E2');
       document.getElementById('formHint').textContent = 'Leave password blank to keep the current one.';
       setMsg('formMsg', '', true);
@@ -631,6 +663,21 @@
       var list = String(text || 'E2').toUpperCase().split(/[\s,]+/);
       document.getElementById('f-co-e2').checked = list.indexOf('E2') !== -1;
       document.getElementById('f-co-e3').checked = list.indexOf('E3') !== -1;
+      syncEmpCodeField();
+    }
+
+    /* E3 employee code box: shown when the account opens E3. */
+    function syncEmpCodeField() {
+      var on = document.getElementById('f-co-e3').checked;
+      document.getElementById('empCodeE3Field').style.display = on ? '' : 'none';
+      if (on) loadE3People();
+    }
+    /** "Karzan Jamal Omer · 100264" or "100264" → "100264". */
+    function codeFromText(text) {
+      var t = String(text || '').trim();
+      if (!t) return '';
+      var m = t.match(/([A-Za-z0-9-]+)\s*$/);
+      return m ? m[1] : t;
     }
 
     function readCompanyBoxes() {
@@ -1112,9 +1159,18 @@
             if (typeof forceSessionLogout === 'function' && forceSessionLogout(d)) return;
             throw new Error((d && (d.message || d.error)) || 'Save failed');
           }
-          setMsg('formMsg', d.message || 'Saved.', true);
-          closeUserForm();
-          return Promise.all([loadUsers(true), loadSigLibrary()]);
+          var who = editingUsername || p.username;
+          var codeNow = document.getElementById('f-co-e3').checked ? codeFromText(document.getElementById('f-emp-e3').value) : '';
+          var codeStep = codeNow === _formEmpCode ? Promise.resolve() : saveE3CodesFor_(who, codeNow);
+          return codeStep.then(function () {
+            setMsg('formMsg', d.message || 'Saved.', true);
+            closeUserForm();
+            return Promise.all([loadUsers(true), loadSigLibrary()]);
+          }, function (err) {
+            editingUsername = who;
+            document.getElementById('f-username').disabled = true;
+            throw new Error('Account saved, but the E3 code was not: ' + ((err && err.message) || err));
+          });
         })
         .catch(function (e) {
           setMsg('formMsg', String((e && e.message) || e || 'Save failed'), false);
@@ -1201,6 +1257,7 @@
             '</span>' : '') + '</td>';
         h += '<td style="max-width:420px;font-size:12px;line-height:1.45;">' +
           '<span class="admin-badge">' + esc(String(u.companies || 'E2').replace(',', ' + ')) + '</span> ' +
+          (u.empCodeE3 ? '<span class="admin-badge" title="E3 employee code">🪪 ' + esc(u.empCodeE3) + '</span> ' : '') +
           esc(accessSummary(u) || '—') + '</td>';
         h += '<td>' + esc(u.trade || '—') + '</td>';
         h += '<td class="admin-updated">' + esc(formatUpdated(u.updatedAt)) + '</td>';
@@ -1220,6 +1277,166 @@
     }
     function escAttr(s) {
       return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    /* ---------------- E3 employee codes (copied from HR → Employees, E3) ---------------- */
+    var _formEmpCode = '';
+    var _e3People = null;      // [{ code, name, department, job }]
+    var _e3Accounts = [];      // suggestions from the server
+    var _e3PeopleLoading = null;
+
+    function e3PersonLabel(p) {
+      return p.name + ' · ' + p.code + (p.department ? ' · ' + p.department : '');
+    }
+    function e3PersonByCode(code) {
+      var k = String(code || '').trim();
+      return (_e3People || []).find(function (p) { return String(p.code) === k; }) || null;
+    }
+    function fillE3Datalist() {
+      var dl = document.getElementById('e3PeopleList');
+      if (!dl || !_e3People) return;
+      dl.innerHTML = _e3People.map(function (p) {
+        return '<option value="' + esc(p.code) + '">' + esc(e3PersonLabel(p)) + '</option>';
+      }).join('');
+    }
+    function fetchE3Codes() {
+      return fetchJSONRetry({ action: 'getE3CodeSuggestions', token: empireGetToken() }, 1, 45000).then(function (d) {
+        if (!d || d.ok === false) throw new Error((d && (d.message || d.error)) || 'Could not load the E3 Employees list.');
+        _e3People = d.people || [];
+        _e3Accounts = d.accounts || [];
+        fillE3Datalist();
+        return d;
+      });
+    }
+    function loadE3People() {
+      if (_e3People) return Promise.resolve();
+      if (!_e3PeopleLoading) _e3PeopleLoading = fetchE3Codes().catch(function () { _e3PeopleLoading = null; });
+      return _e3PeopleLoading;
+    }
+    function saveE3CodesFor_(username, code) {
+      var codes = {};
+      codes[username] = code;
+      return fetchJSONRetry({ action: 'saveE3EmpCodes', token: empireGetToken(), codes: codes }, 1, 30000).then(function (d) {
+        if (!d || d.ok === false) throw new Error((d && (d.message || d.error)) || 'Could not save the code.');
+        return d;
+      });
+    }
+
+    function openE3Codes() {
+      var card = document.getElementById('e3CodesCard');
+      card.style.display = '';
+      setMsg('e3CodesMsg', '', true);
+      document.getElementById('e3CodesSum').innerHTML = '';
+      var host = document.getElementById('e3CodesHost');
+      host.innerHTML = typeof empireLoadingHtml === 'function' ? empireLoadingHtml('Matching accounts to the E3 Employees list…') : 'Loading…';
+      try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+      fetchE3Codes().then(renderE3Codes).catch(function (e) {
+        host.innerHTML = '';
+        setMsg('e3CodesMsg', String((e && e.message) || e), false);
+      });
+    }
+    function closeE3Codes() { document.getElementById('e3CodesCard').style.display = 'none'; }
+
+    /** What the row starts with: its saved code, or the one clear match (not on another account). */
+    function e3RowStart(a) {
+      if (a.current) return { code: a.current, kind: 'set' };
+      var free = a.candidates.filter(function (c) { return !c.takenBy; });
+      if (a.candidates.length === 1 && free.length === 1) return { code: free[0].code, kind: 'ok' };
+      if (a.candidates.length > 1) return { code: '', kind: 'warn' };
+      if (a.candidates.length === 1) return { code: '', kind: 'warn' };
+      return { code: '', kind: 'none' };
+    }
+
+    function renderE3Codes() {
+      var order = { warn: 0, ok: 1, none: 2, set: 3 };
+      var rows = _e3Accounts.map(function (a) { return { a: a, start: e3RowStart(a) }; });
+      rows.sort(function (x, y) { return (order[x.start.kind] - order[y.start.kind]) || x.a.username.localeCompare(y.a.username); });
+      var n = { ok: 0, warn: 0, none: 0, set: 0 };
+      rows.forEach(function (r) { n[r.start.kind]++; });
+      document.getElementById('e3CodesSum').innerHTML =
+        '<span>' + rows.length + ' accounts open E3</span>' +
+        '<span class="e3c-ok">✅ ' + n.ok + ' found</span>' +
+        '<span class="e3c-warn">⚠️ ' + n.warn + ' need you to pick</span>' +
+        '<span class="e3c-none">❌ ' + n.none + ' not found</span>' +
+        '<span class="e3c-set">🪪 ' + n.set + ' already have a code</span>';
+      var h = '<div style="overflow-x:auto;"><table class="admin-user-table e3c-table"><thead><tr>' +
+        '<th>Account</th><th>Person in HR → Employees (E3)</th><th></th></tr></thead><tbody>';
+      rows.forEach(function (r) {
+        var a = r.a, k = r.start.kind;
+        var opts = '<option value="">— no code (not one employee) —</option>';
+        var listed = {};
+        a.candidates.forEach(function (c) {
+          listed[c.code] = 1;
+          opts += '<option value="' + esc(c.code) + '"' + (c.code === r.start.code ? ' selected' : '') + '>' +
+            esc(e3PersonLabel(c)) + (c.takenBy ? ' — already on ' + esc(c.takenBy) : '') + '</option>';
+        });
+        if (a.current && !listed[a.current]) {
+          var cp = e3PersonByCode(a.current);
+          opts += '<option value="' + esc(a.current) + '" selected>' + esc(cp ? e3PersonLabel(cp) : a.current) + '</option>';
+          listed[a.current] = 1;
+        }
+        opts += '<option value="__other">Someone else… (type name or code)</option>';
+        var st = k === 'ok' ? '<span class="e3c-st e3c-ok">✅ found</span>'
+          : k === 'warn' ? '<span class="e3c-st e3c-warn">⚠️ ' + (a.candidates.length > 1 ? 'pick one' : 'check: code already on another account') + '</span>'
+          : k === 'set' ? '<span class="e3c-st e3c-set">🪪 saved</span>'
+          : '<span class="e3c-st e3c-none">❌ not found</span>';
+        h += '<tr data-user="' + esc(a.username) + '" data-current="' + esc(a.current) + '">' +
+          '<td><strong>' + esc(a.username) + '</strong>' + (a.admin ? ' <span class="admin-badge">admin</span>' : '') + '</td>' +
+          '<td><select class="e3c-pick" onchange="e3PickChanged(this)">' + opts + '</select>' +
+          '<input class="e3c-other" list="e3PeopleList" placeholder="Type a name or code" style="display:none;margin-top:6px;" oninput="e3MarkDupes()"></td>' +
+          '<td>' + st + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+      document.getElementById('e3CodesHost').innerHTML = rows.length ? h : '<p>No account opens E3 yet. Tick E3 on the accounts first.</p>';
+      e3MarkDupes();
+    }
+
+    function e3PickChanged(sel) {
+      var other = sel.parentNode.querySelector('.e3c-other');
+      other.style.display = sel.value === '__other' ? '' : 'none';
+      if (sel.value === '__other') other.focus();
+      e3MarkDupes();
+    }
+    function e3RowCode(tr) {
+      var sel = tr.querySelector('.e3c-pick');
+      if (sel.value !== '__other') return sel.value;
+      return codeFromText(tr.querySelector('.e3c-other').value);
+    }
+    /** Red rows: the same person picked on two accounts. */
+    function e3MarkDupes() {
+      var trs = Array.prototype.slice.call(document.querySelectorAll('#e3CodesHost tr[data-user]'));
+      var count = {};
+      trs.forEach(function (tr) { var c = e3RowCode(tr); if (c) count[c] = (count[c] || 0) + 1; });
+      var dup = false;
+      trs.forEach(function (tr) {
+        var c = e3RowCode(tr);
+        var bad = !!(c && count[c] > 1);
+        if (bad) dup = true;
+        tr.classList.toggle('e3c-dup', bad);
+      });
+      return dup;
+    }
+
+    function saveE3Codes() {
+      if (e3MarkDupes()) { setMsg('e3CodesMsg', 'The red rows have the same person on two accounts. One person = one account.', false); return; }
+      var codes = {}, changed = 0, unknown = '';
+      Array.prototype.slice.call(document.querySelectorAll('#e3CodesHost tr[data-user]')).forEach(function (tr) {
+        var code = e3RowCode(tr);
+        if (code && _e3People && !e3PersonByCode(code)) unknown = unknown || (tr.getAttribute('data-user') + ': ' + code);
+        if (code !== (tr.getAttribute('data-current') || '')) { codes[tr.getAttribute('data-user')] = code; changed++; }
+      });
+      if (unknown) { setMsg('e3CodesMsg', 'Not in the E3 Employees list — ' + unknown, false); return; }
+      if (!changed) { setMsg('e3CodesMsg', 'Nothing changed.', true); return; }
+      var btn = document.getElementById('btnE3CodesSave');
+      btn.disabled = true;
+      setMsg('e3CodesMsg', 'Saving ' + changed + ' code(s)…', true);
+      fetchJSONRetry({ action: 'saveE3EmpCodes', token: empireGetToken(), codes: codes }, 1, 45000).then(function (d) {
+        if (!d || d.ok === false) throw new Error((d && (d.message || d.error)) || 'Save failed');
+        setMsg('e3CodesMsg', '✓ Saved ' + (d.saved || 0) + ' code(s).', true);
+        return Promise.all([fetchE3Codes().then(renderE3Codes), loadUsers(true)]);
+      }).catch(function (e) {
+        setMsg('e3CodesMsg', String((e && e.message) || e), false);
+      }).finally(function () { btn.disabled = false; });
     }
 
     function loadUsers(force) {
