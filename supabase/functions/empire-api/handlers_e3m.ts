@@ -619,6 +619,7 @@ export async function handleSetE3mTaskStatus(body: Body, auth: AuthOk) {
   } else if (what === "cancelled") {
     patch = { status: "cancelled" };
   } else if (what === "deleted") {
+    if (!isAdmin(auth)) return fail("Only an admin can delete a task.");
     patch = { deleted_at: now, deleted_by: auth.username };
   } else {
     return fail("Unknown status.", "bad_input");
