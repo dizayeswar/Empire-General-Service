@@ -613,7 +613,31 @@ function emOpenCheck_(id) {
       (it.photos && it.photos.length ? '<div class="em-ci-photos">' + emThumbs_(it.photos) + '</div>' : '') + '</div>';
   });
   h += '</div>';
+  if (_emSetup.isAdmin) {
+    h += '<div class="dt-actions"><button type="button" class="dt-danger" onclick="emDeleteCheck_(\'' + emEsc_(c.id) + '\', this)">🗑 Delete checklist</button></div>' +
+      '<p id="emModalMsg" class="dt-msg" aria-live="polite"></p>';
+  }
   emOpenModal_(h);
+}
+
+/** Admin: delete a checklist entered by mistake. The floor (or mechanical day) can then be filled again. */
+function emDeleteCheck_(id, btn) {
+  var c = _emChecksById[id];
+  var where = c ? emSection_(c.section).label + ' · ' + c.tower + (c.floor ? ' · ' + emFloorLabel_(c.floor) : '') + ' · ' + c.day : '';
+  if (!confirm('Delete this checklist?\n' + where + '\n\nThe problems it opened stay in Problems (delete them there if they are wrong too).')) return;
+  if (btn) btn.disabled = true;
+  emSetMsg_('emModalMsg', 'Deleting…');
+  emApi_('deleteE3mCheck', { id: id }).then(function () {
+    delete _emChecksById[id];
+    _emToday = _emToday.filter(function (x) { return x.id !== id; });
+    _emReport = _emReport.filter(function (x) { return x.id !== id; });
+    emCloseModal_();
+    emRenderToday_();
+    emRenderReport_();
+  }).catch(function (err) {
+    if (btn) btn.disabled = false;
+    emSetMsg_('emModalMsg', err.message, true);
+  });
 }
 
 // ---- Report ----
@@ -774,6 +798,7 @@ function emRenderProblems_() {
       if (!task) actions += '<button type="button" class="dt-primary" onclick="emOpenTaskForm_(\'' + emEsc_(p.id) + '\')">Send as task</button> ';
       actions += '<button type="button" onclick="emProblemFixed_(\'' + emEsc_(p.id) + '\', this)">Mark fixed</button>';
     }
+    if (_emSetup.isAdmin) actions += ' <button type="button" class="dt-danger" onclick="emDeleteProblem_(\'' + emEsc_(p.id) + '\', this)">🗑 Delete</button>';
     h += '<tr>' +
       '<td><strong>P-' + p.num + '</strong></td>' +
       '<td>' + emEsc_(p.foundOn) + '<div class="dt-sub">' + emEsc_(emPretty_(p.foundBy)) + '</div></td>' +
@@ -793,6 +818,19 @@ function emProblemFixed_(id, btn) {
   if (!confirm('Mark this problem as fixed?')) return;
   if (btn) btn.disabled = true;
   emApi_('setE3mProblemFixed', { id: id }).then(function () {
+    return emLoadProblems_(false);
+  }).catch(function (err) {
+    if (btn) btn.disabled = false;
+    alert(err.message);
+  });
+}
+
+/** Admin: delete a problem entered by mistake. */
+function emDeleteProblem_(id, btn) {
+  var p = emFindProblem_(id);
+  if (!confirm('Delete problem ' + (p ? 'P-' + p.num + ' (' + p.itemLabel + ', ' + p.tower + ')' : '') + '?')) return;
+  if (btn) btn.disabled = true;
+  emApi_('deleteE3mProblem', { id: id }).then(function () {
     return emLoadProblems_(false);
   }).catch(function (err) {
     if (btn) btn.disabled = false;
