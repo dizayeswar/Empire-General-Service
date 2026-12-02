@@ -141,7 +141,7 @@
         </div>
         <label id="empCodeE3Field" style="display:none;">E3 employee code
           <input id="f-emp-e3" list="e3PeopleList" autocomplete="off" placeholder="e.g. 100264 — from HR → Employees (E3)">
-          <span style="font-weight:400;">The person this account belongs to. Leave empty if it is not one employee.</span>
+          <span style="font-weight:400;">The person this account belongs to. Leave empty if it is not one employee. Someone not in the E3 Employees list (e.g. the director) can still have their code here.</span>
         </label>
         <label id="tradeField" style="display:none;">Trade (workers)
           <select id="f-trade">
@@ -1367,7 +1367,7 @@
         });
         if (a.current && !listed[a.current]) {
           var cp = e3PersonByCode(a.current);
-          opts += '<option value="' + esc(a.current) + '" selected>' + esc(cp ? e3PersonLabel(cp) : a.current) + '</option>';
+          opts += '<option value="' + esc(a.current) + '" selected>' + esc(cp ? e3PersonLabel(cp) : a.current + ' · not in the E3 Employees list') + '</option>';
           listed[a.current] = 1;
         }
         opts += '<option value="__other">Someone else… (type name or code)</option>';
@@ -1414,14 +1414,16 @@
 
     function saveE3Codes() {
       if (e3MarkDupes()) { setMsg('e3CodesMsg', 'The red rows have the same person on two accounts. One person = one account.', false); return; }
-      var codes = {}, changed = 0, unknown = '';
+      var codes = {}, changed = 0, offList = [];
       Array.prototype.slice.call(document.querySelectorAll('#e3CodesHost tr[data-user]')).forEach(function (tr) {
         var code = e3RowCode(tr);
-        if (code && _e3People && !e3PersonByCode(code)) unknown = unknown || (tr.getAttribute('data-user') + ': ' + code);
-        if (code !== (tr.getAttribute('data-current') || '')) { codes[tr.getAttribute('data-user')] = code; changed++; }
+        if (code === (tr.getAttribute('data-current') || '')) return;
+        codes[tr.getAttribute('data-user')] = code;
+        changed++;
+        if (code && _e3People && !e3PersonByCode(code)) offList.push(tr.getAttribute('data-user') + ' = ' + code);
       });
-      if (unknown) { setMsg('e3CodesMsg', 'Not in the E3 Employees list — ' + unknown, false); return; }
       if (!changed) { setMsg('e3CodesMsg', 'Nothing changed.', true); return; }
+      if (offList.length && !confirm('Not in the E3 Employees list:\n' + offList.join('\n') + '\n\nSave anyway? (Fine for someone like the director who is not on the list.)')) return;
       var btn = document.getElementById('btnE3CodesSave');
       btn.disabled = true;
       setMsg('e3CodesMsg', 'Saving ' + changed + ' code(s)…', true);
