@@ -239,6 +239,7 @@ export async function handleGetE3mSetup(_body: Body, auth: AuthOk) {
     success: true,
     portal,
     canWrite: portal === "write",
+    isAdmin: isAdmin(auth),
     mySections: secs,
     sections: SECTIONS.map((s) => ({ key: s, label: SECTION_LABEL[s], floors: hasFloors(s), towers: towersFor(s) })),
     towers: TOWERS,
@@ -406,6 +407,30 @@ export async function handleSetE3mProblemFixed(body: Body, auth: AuthOk) {
   if (error) throw error;
   if (!data) return fail("Problem not found or already fixed.", "not_found");
   return { ok: true, success: true, problem: problemToApi(data as Row) };
+}
+
+/**
+ * Admin only: delete a checklist or a problem that was entered by mistake. The row is kept but hidden
+ * (deleted_at), like a deleted task. Deleting a checklist frees that floor (or mechanical day) to be filled again;
+ * the problems it opened stay until they are deleted too.
+ */
+export async function handleDeleteE3mCheck(body: Body, auth: AuthOk) {
+  if (!isAdmin(auth)) return fail("Only an admin can delete a checklist.");
+  const now = new Date().toISOString();
+  const { data, error } = await sb().from("e3m_checks").update({ deleted_at: now, deleted_by: auth.username })
+    .eq("id", str(body.id, 80)).is("deleted_at", null).select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) return fail("Checklist not found or already deleted.", "not_found");
+  return { ok: true, success: true };
+}
+export async function handleDeleteE3mProblem(body: Body, auth: AuthOk) {
+  if (!isAdmin(auth)) return fail("Only an admin can delete a problem.");
+  const now = new Date().toISOString();
+  const { data, error } = await sb().from("e3m_problems").update({ deleted_at: now, deleted_by: auth.username })
+    .eq("id", str(body.id, 80)).is("deleted_at", null).select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) return fail("Problem not found or already deleted.", "not_found");
+  return { ok: true, success: true };
 }
 
 /** Portal: every task (open first). Phone: tasks of my sections — open, and done in the last 14 days. */
