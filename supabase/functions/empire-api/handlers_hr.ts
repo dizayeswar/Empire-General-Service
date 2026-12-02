@@ -3136,7 +3136,10 @@ export async function handleGetE3CodeSuggestions(auth: AuthOk) {
   };
 }
 
-/** body.codes = { username: "100264" | "" }. Every code must be in the E3 list and on one account only. */
+/**
+ * body.codes = { username: "100264" | "" }. A code is on one account only. It may be someone who is not in the
+ * E3 Employees list (e.g. the director, Bayar Hawree Hawar 100225): it is saved as typed and reported back in offList.
+ */
 export async function handleSaveE3EmpCodes(body: Record<string, unknown>, auth: AuthOk) {
   const denied = e3CodesDenied(auth);
   if (denied) return denied;
@@ -3150,15 +3153,17 @@ export async function handleSaveE3EmpCodes(body: Record<string, unknown>, auth: 
     final.set(normalizeWorkerId(u.username), cleanPersonText(u.emp_code_e3));
   }
   const changes: Array<[string, string]> = [];
+  const offList: string[] = [];
   for (const [rawUser, rawCode] of Object.entries(want)) {
     const user = normalizeWorkerId(rawUser);
     if (!final.has(user)) return { ok: false, success: false, error: "bad_input", message: "Unknown account: " + rawUser };
-    const code = cleanPersonText(rawCode);
-    if (code && !known.has(compactKey(code))) {
-      return { ok: false, success: false, error: "bad_input", message: code + " is not in the E3 Employees list (" + user + ")." };
+    const code = cleanPersonText(rawCode).slice(0, 30);
+    if (code && !/^[A-Za-z0-9-]+$/.test(code)) {
+      return { ok: false, success: false, error: "bad_input", message: "Code \"" + code + "\" (" + user + "): use only letters and numbers." };
     }
     const p = code ? known.get(compactKey(code)) : undefined;
-    const clean = p ? p.code : "";
+    const clean = p ? p.code : code;
+    if (clean && !p) offList.push(user + " = " + clean);
     if (final.get(user) !== clean) changes.push([user, clean]);
     final.set(user, clean);
   }
@@ -3189,5 +3194,5 @@ export async function handleSaveE3EmpCodes(body: Record<string, unknown>, auth: 
     if (e) throw e;
   }
   E3_CODES = null;
-  return { ok: true, success: true, saved: changes.length };
+  return { ok: true, success: true, saved: changes.length, offList };
 }
