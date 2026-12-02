@@ -948,7 +948,8 @@ function emOpenTask_(id) {
     h += '<div class="dt-actions">';
     if (t.status === 'open') h += '<button type="button" onclick="emSetTaskStatus_(\'' + emEsc_(t.id) + '\',\'cancelled\')">Cancel task</button>';
     else h += '<button type="button" onclick="emSetTaskStatus_(\'' + emEsc_(t.id) + '\',\'open\')">Reopen</button>';
-    h += '<button type="button" class="dt-danger" onclick="emSetTaskStatus_(\'' + emEsc_(t.id) + '\',\'deleted\')">Delete</button></div>';
+    if (_emSetup.isAdmin) h += '<button type="button" class="dt-danger" onclick="emSetTaskStatus_(\'' + emEsc_(t.id) + '\',\'deleted\')">🗑 Delete</button>';
+    h += '</div>';
   }
   h += '<p id="emModalMsg" class="dt-msg" aria-live="polite"></p>';
   emOpenModal_(h);
