@@ -103,6 +103,7 @@ function publicUser(row: Record<string, unknown>) {
     signatureRole,
     companies: companiesToText(row.companies),
     empCodeE3: String(row.emp_code_e3 || ""),
+    empCodeE2: String(row.emp_code_e2 || ""),
     updatedAt: String(row.updated_at || ""),
   };
 }
@@ -160,7 +161,13 @@ export async function handleListUsers(auth: AuthOk) {
   const cols =
     "username,dept,role,hide,projects,trade,hide_electrical,warehouse_sig_sections,module_access,signature,signature_role,companies,updated_at";
   // emp_code_e3 (E3 employee code) is read when the column exists; before its SQL runs the list still loads.
-  let { data, error } = await sb().from("users").select(cols + ",emp_code_e3").order("username");
+  // emp_code_e2 (E2 employee code, 2026-12-05) the same way.
+  let { data, error } = await sb().from("users").select(cols + ",emp_code_e3,emp_code_e2").order("username");
+  if (error && String(error.message || "").includes("emp_code_e2")) {
+    const again = await sb().from("users").select(cols + ",emp_code_e3").order("username");
+    data = again.data as typeof data;
+    error = again.error;
+  }
   if (error && String(error.message || "").includes("emp_code_e3")) {
     const again = await sb().from("users").select(cols).order("username");
     data = again.data as typeof data;
