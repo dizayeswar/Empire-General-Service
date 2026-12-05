@@ -132,6 +132,8 @@ Deno.serve(async (req) => {
       importAccountSigs: 1,
       getE3CodeSuggestions: 1,
       saveE3EmpCodes: 1,
+      getE2CodeSuggestions: 1,
+      saveE2EmpCodes: 1,
     };
     if (adminUserActions[action]) {
       let adminAuth = await verifyTokenSession(String(body.token || ""));
@@ -149,6 +151,8 @@ Deno.serve(async (req) => {
       if (action === "importAccountSigs") return json(await users.handleImportAccountSigs(body, a));
       if (action === "getE3CodeSuggestions") return json(await runWithCompany("E3", () => hr.handleGetE3CodeSuggestions(a)));
       if (action === "saveE3EmpCodes") return json(await runWithCompany("E3", () => hr.handleSaveE3EmpCodes(body, a)));
+      if (action === "getE2CodeSuggestions") return json(await runWithCompany("E2", () => hr.handleGetEmpCodeSuggestions(a)));
+      if (action === "saveE2EmpCodes") return json(await runWithCompany("E2", () => hr.handleSaveEmpCodes(body, a)));
     }
 
     const carparkHandlers: Record<string, (b: Record<string, unknown>, a: AuthOk) => Promise<unknown>> = {

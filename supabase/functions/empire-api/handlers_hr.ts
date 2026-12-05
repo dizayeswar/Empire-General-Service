@@ -121,8 +121,9 @@ function aliasMatchesName(alias: string, name: string): boolean {
   return wordsArePrefix(aw, nw) || wordsArePrefix(nw, aw);
 }
 
-/* E3 employee codes on accounts (users.emp_code_e3, 2026-12-02). In E3 an account that has a code IS that
- * person: no guessing from the username. Accounts without a code (and all of E2 for now) keep the name rules.
+/* Employee codes on accounts (users.emp_code_e3 since 2026-12-02, users.emp_code_e2 since 2026-12-05).
+ * In each company an account that has that company's code IS that person: no guessing from the username.
+ * Accounts without a code keep the name rules. E2 and E3 have separate employee lists, so separate columns.
  * Loaded once per HR request (cached 30 s) by loadAccountCodes(); index.ts calls it before every HR action. */
 type CodeCtx = {
   byUser: Map<string, string>; // username -> code
@@ -131,25 +132,34 @@ type CodeCtx = {
   codeByName: Map<string, string>; // folded employee name -> code ("" when two people share the name)
   at: number;
 };
-let E3_CODES: CodeCtx | null = null;
+const ACCOUNT_CODES: Record<string, CodeCtx | null> = { E2: null, E3: null };
+
+/** users column that holds this company's employee code. */
+function empCodeColumn(): "emp_code_e2" | "emp_code_e3" {
+  return currentCompany() === "E3" ? "emp_code_e3" : "emp_code_e2";
+}
 
 export async function loadAccountCodes(force = false): Promise<void> {
-  if (currentCompany() !== "E3") return;
-  if (!force && E3_CODES && Date.now() - E3_CODES.at < 30000) return;
+  const company = currentCompany();
+  const col = empCodeColumn();
+  const cached = ACCOUNT_CODES[company];
+  if (!force && cached && Date.now() - cached.at < 30000) return;
   const ctx: CodeCtx = { byUser: new Map(), byCode: new Map(), nameOf: new Map(), codeByName: new Map(), at: Date.now() };
   try {
     const rows = await selectAllRows<Record<string, unknown>>("users", {
-      columns: "username,emp_code_e3",
-      filter: (q) => q.neq("emp_code_e3", ""),
+      columns: "username," + col,
+      filter: (q) => q.neq(col, ""),
     });
     for (const r of rows) {
       const user = normalizeWorkerId(r.username);
-      const code = cleanPersonText(r.emp_code_e3);
+      const code = cleanPersonText(r[col]);
       if (!user || !code) continue;
       ctx.byUser.set(user, code);
       ctx.byCode.set(compactKey(code), user);
     }
-    for (const p of (await readHrEmployees()).filter((x) => x.active)) {
+    // No coded account in this company yet: name rules only, no need to read the Employees list.
+    const people = ctx.byUser.size ? await readHrEmployees() : [];
+    for (const p of people.filter((x) => x.active)) {
       ctx.nameOf.set(compactKey(p.code), p.name);
       const k = foldPersonKey(p.name);
       if (!k) continue;
@@ -158,12 +168,13 @@ export async function loadAccountCodes(force = false): Promise<void> {
   } catch (_e) {
     // Column not added yet (SQL not run): behave exactly as before.
   }
-  E3_CODES = ctx;
+  ACCOUNT_CODES[company] = ctx;
 }
 
 function codeCtx(): CodeCtx | null {
-  if (currentCompany() !== "E3" || !E3_CODES || !E3_CODES.byUser.size) return null;
-  return E3_CODES;
+  const ctx = ACCOUNT_CODES[currentCompany()];
+  if (!ctx || !ctx.byUser.size) return null;
+  return ctx;
 }
 
 function codeForName(ctx: CodeCtx, name: unknown): string {
@@ -349,7 +360,7 @@ function matchRosterUser(
   const label = rosterEntry(name) || String(name || "").trim();
   const ctx = codeCtx();
   if (ctx) {
-    // E3: the line manager's own account, found by their employee code.
+    // The line manager's own account, found by their employee code (this company's list).
     const code = codeForName(ctx, label);
     const acct = code ? ctx.byCode.get(compactKey(code)) || "" : "";
     if (acct && users.some((u) => normalizeWorkerId(u.username) === acct)) return { username: acct, name: label };
@@ -3012,33 +3023,36 @@ export async function handleGetMyProfile(auth: AuthOk) {
 }
 
 /* ---------------------------------------------------------------------------------------------------------
- * Admin → Users: put each account's E3 employee code on it, copied from HR → Employees (E3 list).
- * Suggestions use the name rules once; the admin checks them and saves. Runs inside company E3.
+ * Admin → Users: put each account's employee code on it, copied from HR → Employees of the company
+ * (E3 → emp_code_e3, E2 → emp_code_e2). Suggestions use the name rules once; the admin checks them and
+ * saves. index.ts runs these inside the company (getE3CodeSuggestions in E3, getE2CodeSuggestions in E2).
  * ------------------------------------------------------------------------------------------------------- */
 function e3CodesDenied(auth: AuthOk) {
   if (isAdminAccount(auth.role, auth.moduleAccess)) return null;
   return { ok: false, success: false, error: "not_allowed", message: "Only an admin can set employee codes." };
 }
 
-export async function handleGetE3CodeSuggestions(auth: AuthOk) {
+export async function handleGetEmpCodeSuggestions(auth: AuthOk) {
   const denied = e3CodesDenied(auth);
   if (denied) return denied;
+  const company = currentCompany();
+  const col = empCodeColumn();
   const people = (await readHrEmployees()).filter((p) => p.active);
-  const { data, error } = await sb().from("users").select("username,role,module_access,companies,emp_code_e3")
+  const { data, error } = await sb().from("users").select("username,role,module_access,companies," + col)
     .order("username");
   if (error) throw error;
   const rows = (data || []) as Array<Record<string, unknown>>;
   const usedBy = new Map<string, string>();
   for (const u of rows) {
-    const c = cleanPersonText(u.emp_code_e3);
+    const c = cleanPersonText(u[col]);
     if (c) usedBy.set(compactKey(c), normalizeWorkerId(u.username));
   }
   const byCode = new Map(people.map((p) => [compactKey(p.code), p]));
   const accounts = rows
-    .filter((u) => companiesForUser(u.companies, u.role, u.module_access).includes("E3"))
+    .filter((u) => companiesForUser(u.companies, u.role, u.module_access).includes(company))
     .map((u) => {
       const username = normalizeWorkerId(u.username);
-      const current = cleanPersonText(u.emp_code_e3);
+      const current = cleanPersonText(u[col]);
       const hits = current ? [] : people.filter((p) => nameGuessMatches(username, p.name, { code: p.code, job: p.job }));
       const cur = current ? byCode.get(compactKey(current)) : undefined;
       return {
@@ -3058,6 +3072,7 @@ export async function handleGetE3CodeSuggestions(auth: AuthOk) {
   return {
     ok: true,
     success: true,
+    company,
     accounts,
     people: people.map((p) => ({ code: p.code, name: p.name, department: p.department, job: p.job }))
       .sort((a, b) => a.name.localeCompare(b.name)),
@@ -3066,19 +3081,21 @@ export async function handleGetE3CodeSuggestions(auth: AuthOk) {
 
 /**
  * body.codes = { username: "100264" | "" }. A code is on one account only. It may be someone who is not in the
- * E3 Employees list (e.g. the director, Bayar Hawree Hawar 100225): it is saved as typed and reported back in offList.
+ * company's Employees list (e.g. the E3 director, Bayar Hawree Hawar 100225): it is saved as typed and reported back in offList.
  */
-export async function handleSaveE3EmpCodes(body: Record<string, unknown>, auth: AuthOk) {
+export async function handleSaveEmpCodes(body: Record<string, unknown>, auth: AuthOk) {
   const denied = e3CodesDenied(auth);
   if (denied) return denied;
+  const company = currentCompany();
+  const col = empCodeColumn();
   const want = body.codes && typeof body.codes === "object" ? body.codes as Record<string, unknown> : {};
   const people = (await readHrEmployees()).filter((p) => p.active);
   const known = new Map(people.map((p) => [compactKey(p.code), p]));
-  const { data, error } = await sb().from("users").select("username,emp_code_e3");
+  const { data, error } = await sb().from("users").select("username," + col);
   if (error) throw error;
   const final = new Map<string, string>();
   for (const u of (data || []) as Array<Record<string, unknown>>) {
-    final.set(normalizeWorkerId(u.username), cleanPersonText(u.emp_code_e3));
+    final.set(normalizeWorkerId(u.username), cleanPersonText(u[col]));
   }
   const changes: Array<[string, string]> = [];
   const offList: string[] = [];
@@ -3113,14 +3130,18 @@ export async function handleSaveE3EmpCodes(body: Record<string, unknown>, auth: 
   // Clear first, then set, so moving a code between two accounts never trips the one-account-per-code rule.
   const now = isoNow();
   for (const [user] of changes) {
-    const { error: e } = await sb().from("users").update({ emp_code_e3: "", updated_at: now }).eq("username", user);
+    const { error: e } = await sb().from("users").update({ [col]: "", updated_at: now }).eq("username", user);
     if (e) throw e;
   }
   for (const [user, code] of changes) {
     if (!code) continue;
-    const { error: e } = await sb().from("users").update({ emp_code_e3: code, updated_at: now }).eq("username", user);
+    const { error: e } = await sb().from("users").update({ [col]: code, updated_at: now }).eq("username", user);
     if (e) throw e;
   }
-  E3_CODES = null;
-  return { ok: true, success: true, saved: changes.length, offList };
+  ACCOUNT_CODES[company] = null;
+  return { ok: true, success: true, company, saved: changes.length, offList };
 }
+
+/** Old names (E3 only before 2026-12-05). */
+export const handleGetE3CodeSuggestions = handleGetEmpCodeSuggestions;
+export const handleSaveE3EmpCodes = handleSaveEmpCodes;
