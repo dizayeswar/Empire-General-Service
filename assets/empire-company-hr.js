@@ -377,6 +377,6 @@
   if (document.getElementById('hrBonusScript')) return;
   var s = document.createElement('script');
   s.id = 'hrBonusScript';
-  s.src = 'assets/empire-hr-bonus.js?v=2026-12-06-hr-bonus-i18n';
+  s.src = 'assets/empire-hr-bonus.js?v=2026-12-06-hr-bonus-key';
   (document.head || document.documentElement).appendChild(s);
 })();

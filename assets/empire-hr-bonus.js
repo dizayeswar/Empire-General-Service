@@ -57,6 +57,15 @@
   var STR = {
     en: {
       bonus: 'Bonus',
+      keyWait: 'Waiting for director',
+      keyOk: 'Approved',
+      keyChanged: 'Approved, amount changed',
+      keyNo: 'Rejected',
+      keyBack: 'Taken back',
+      tileWait: 'Waiting',
+      tileOk: 'Approved',
+      tileNo: 'Rejected',
+      tileTotal: 'Total approved',
       loading: 'Loading…',
       loadFail: 'Could not load bonus requests.',
       tryAgain: 'Try again',
@@ -84,7 +93,7 @@
       st_pending_director: 'Waiting for director',
       st_approved: 'Approved',
       st_rejected: 'Rejected',
-      st_cancelled: 'Cancelled',
+      st_cancelled: 'Taken back',
       st_changed: 'Approved — amount changed',
       reason: 'Reason:',
       askedBy: 'Asked by {name}',
@@ -121,6 +130,15 @@
     },
     ckb: {
       bonus: 'پاداشت',
+      keyWait: 'چاوەڕوانی بەڕێوەبەر',
+      keyOk: 'پەسەندکرا',
+      keyChanged: 'پەسەندکرا، بڕ گۆڕدرا',
+      keyNo: 'ڕەتکرایەوە',
+      keyBack: 'گەڕێندرایەوە',
+      tileWait: 'چاوەڕوان',
+      tileOk: 'پەسەندکراو',
+      tileNo: 'ڕەتکراوە',
+      tileTotal: 'کۆی پەسەندکراو',
       loading: 'چاوەڕێ بکە…',
       loadFail: 'داواکارییەکانی پاداشت نەهێنران.',
       tryAgain: 'دووبارە هەوڵبدەرەوە',
@@ -148,7 +166,7 @@
       st_pending_director: 'چاوەڕوانی بەڕێوەبەر',
       st_approved: 'پەسەندکرا',
       st_rejected: 'ڕەتکرایەوە',
-      st_cancelled: 'هەڵوەشێنرایەوە',
+      st_cancelled: 'گەڕێندرایەوە',
       st_changed: 'پەسەندکرا — بڕەکە گۆڕدرا',
       reason: 'هۆکار:',
       askedBy: 'داواکراوە لەلایەن {name}',
@@ -191,6 +209,15 @@
     },
     ar: {
       bonus: 'المكافأة',
+      keyWait: 'بانتظار المدير',
+      keyOk: 'تمت الموافقة',
+      keyChanged: 'تمت الموافقة، تغيّر المبلغ',
+      keyNo: 'مرفوض',
+      keyBack: 'تم السحب',
+      tileWait: 'بالانتظار',
+      tileOk: 'تمت الموافقة',
+      tileNo: 'مرفوض',
+      tileTotal: 'مجموع الموافق عليه',
       loading: 'جارٍ التحميل…',
       loadFail: 'تعذّر تحميل طلبات المكافأة.',
       tryAgain: 'حاول مرة أخرى',
@@ -218,7 +245,7 @@
       st_pending_director: 'بانتظار المدير',
       st_approved: 'تمت الموافقة',
       st_rejected: 'مرفوض',
-      st_cancelled: 'ملغى',
+      st_cancelled: 'تم السحب',
       st_changed: 'تمت الموافقة — تغيّر المبلغ',
       reason: 'السبب:',
       askedBy: 'طلبه {name}',
@@ -294,6 +321,15 @@
     if (isActive() || _b.loaded) render();
   }
 
+  /* Status colours: the same colours are used in the key, the count boxes and the edge of each card. */
+  var KEY = { wait: '#e0a100', ok: '#16794a', changed: '#185fa5', no: '#c0392b', back: '#9aa0a6' };
+  function keyOf(r) {
+    if (r.status === 'pending_director') return 'wait';
+    if (r.status === 'approved') return r.amountApproved != null && r.amountApproved !== r.amountRequested ? 'changed' : 'ok';
+    if (r.status === 'rejected') return 'no';
+    return 'back';
+  }
+
   /* ---------- styles ---------- */
   (function style() {
     if (document.getElementById('hrBonusStyle')) return;
@@ -326,7 +362,18 @@
       '#bonus .hb-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}' +
       '#bonus .hb-tabs button{all:unset;cursor:pointer;padding:7px 12px;border-radius:999px;border:1px solid #e6cddc;background:#faf6f8;color:#8d015d;font-size:14px}' +
       '#bonus .hb-tabs button.on{background:#8d015d;color:#fff;border-color:#8d015d}' +
-      '#bonus .hb-req{border:1px solid #eee;border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}' +
+      '#bonus .hb-req{border:1px solid #eee;border-inline-start:5px solid #ccc;border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}' +
+      '#bonus .hb-req.k-wait{border-inline-start-color:' + KEY.wait + '}#bonus .hb-req.k-ok{border-inline-start-color:' + KEY.ok + '}' +
+      '#bonus .hb-req.k-changed{border-inline-start-color:' + KEY.changed + '}#bonus .hb-req.k-no{border-inline-start-color:' + KEY.no + '}' +
+      '#bonus .hb-req.k-back{border-inline-start-color:' + KEY.back + '}' +
+      '#bonus .hb-badge.changed{background:#e6effa;color:' + KEY.changed + '}' +
+      '#bonus .hb-key{display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;font-size:12px;color:#5b6478}' +
+      '#bonus .hb-key span{display:inline-flex;align-items:center;gap:5px}' +
+      '#bonus .hb-key i{width:12px;height:12px;border-radius:3px;display:inline-block}' +
+      '#bonus .hb-tiles{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}' +
+      '#bonus .hb-tile{flex:1 1 90px;border:1px solid #efe8ed;border-radius:10px;padding:8px 10px}' +
+      '#bonus .hb-tile b{display:block;font-size:18px;font-weight:800}' +
+      '#bonus .hb-tile small{font-size:12px;color:#5b6478}' +
       '#bonus .hb-req-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}' +
       '#bonus .hb-req-name{font-weight:700;color:#222}' +
       '#bonus .hb-req-sub{font-size:12px;color:#777;margin-top:2px}' +
@@ -539,14 +586,29 @@
       h += '<button type="button" data-hb="filter" data-f="' + t[0] + '" class="' + (_b.filter === t[0] ? 'on' : '') + '">' + esc(t[1]) + '</button>';
     });
     h += '</div>';
+    h += guide(rows);
     var list = _b.filter === 'all' ? rows : rows.filter(function (r) { return r.status === _b.filter; });
-    if (_b.filter === 'approved' && list.length) {
-      var sum = {};
-      list.forEach(function (r) { sum[r.currency] = (sum[r.currency] || 0) + Number(r.amountApproved || 0); });
-      h += '<p class="hb-totals">' + esc(T('totalApproved')) + ' ' + Object.keys(sum).map(function (c) { return '<bdi>' + esc(money(sum[c], c)) + '</bdi>'; }).join(' + ') + '</p>';
-    }
     if (!list.length) h += '<p>' + esc(T('noRequests')) + '</p>';
     list.forEach(function (r) { h += reqCard(r, d); });
+    return h + '</div>';
+  }
+
+  /* Colour key and count boxes, like the Attendance page. */
+  function guide(rows) {
+    var sq = function (k, label) { return '<span><i style="background:' + KEY[k] + '"></i>' + esc(T(label)) + '</span>'; };
+    var h = '<div class="hb-key">' + sq('wait', 'keyWait') + sq('ok', 'keyOk') + sq('changed', 'keyChanged') +
+      sq('no', 'keyNo') + sq('back', 'keyBack') + '</div>';
+    var n = { wait: 0, ok: 0, changed: 0, no: 0, back: 0 };
+    var sum = {};
+    rows.forEach(function (r) {
+      n[keyOf(r)]++;
+      if (r.status === 'approved') sum[r.currency] = (sum[r.currency] || 0) + Number(r.amountApproved || 0);
+    });
+    var tile = function (num, label, c) {
+      return '<div class="hb-tile"><b' + (c ? ' style="color:' + c + '"' : '') + '><bdi>' + esc(num) + '</bdi></b><small>' + esc(T(label)) + '</small></div>';
+    };
+    h += '<div class="hb-tiles">' + tile(n.wait, 'tileWait', KEY.wait) + tile(n.ok + n.changed, 'tileOk', KEY.ok) + tile(n.no, 'tileNo', KEY.no);
+    ['IQD', 'USD'].forEach(function (c) { if (sum[c]) h += tile(money(sum[c], c), 'tileTotal'); });
     return h + '</div>';
   }
 
@@ -555,10 +617,10 @@
     var amt = r.status === 'approved'
       ? (changed ? '<s><bdi>' + esc(money(r.amountRequested, r.currency)) + '</bdi></s>' : '') + '<bdi>' + esc(money(r.amountApproved, r.currency)) + '</bdi>'
       : '<bdi>' + esc(money(r.amountRequested, r.currency)) + '</bdi>';
-    var h = '<div class="hb-req"><div class="hb-req-top"><div>' +
+    var h = '<div class="hb-req k-' + keyOf(r) + '"><div class="hb-req-top"><div>' +
       '<div class="hb-req-name">' + esc(r.empName) + '</div>' +
       '<div class="hb-req-sub">' + esc([r.no, r.empCode, r.empJob].filter(Boolean).join(' · ')) + '</div></div>' +
-      '<span class="hb-badge ' + esc(r.status) + '">' + esc(changed ? T('st_changed') : T('st_' + r.status, null, r.status)) + '</span></div>' +
+      '<span class="hb-badge ' + esc(changed ? 'changed' : r.status) + '">' + esc(changed ? T('st_changed') : T('st_' + r.status, null, r.status)) + '</span></div>' +
       '<div class="hb-req-amt">' + amt + '</div>';
     if (r.reason) h += '<div class="hb-req-line"><strong>' + esc(T('reason')) + '</strong> ' + esc(r.reason) + '</div>';
     h += '<div class="hb-req-line">' + esc(T('askedBy', { name: r.requestedByName || r.requestedBy })) + (r.requestedAs === 'hr' ? ' ' + esc(T('hrTag')) : '') + ' · ' + esc(niceDate(r.createdAt)) + '</div>';
