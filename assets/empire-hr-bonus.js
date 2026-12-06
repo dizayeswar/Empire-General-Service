@@ -35,6 +35,7 @@
     if (!iso) return '';
     var d = new Date(iso);
     if (isNaN(d.getTime())) return String(iso).slice(0, 10);
+    if (lang() !== 'en') return d.getDate() + '/' + (d.getMonth() + 1) + '/' + d.getFullYear();
     var m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
     return d.getDate() + ' ' + m + ' ' + d.getFullYear();
   }
@@ -48,6 +49,250 @@
     return out;
   }
   function plain(raw) { return String(raw || '').replace(/,/g, '').trim(); }
+
+  /* ---------- languages (2026-12-06) ----------
+   * Follows the HR page's own language setting (Settings → English / العربية / کوردی), via hrFieldLang().
+   * That setting is for the phone menu; HR staff on the computer stay in English, like the rest of the page.
+   * Words match the leave page: director = بەڕێوەبەر / المدير, line manager = بەڕێوەبەری ڕاستەوخۆ / المدير المباشر. */
+  var STR = {
+    en: {
+      bonus: 'Bonus',
+      loading: 'Loading…',
+      loadFail: 'Could not load bonus requests.',
+      tryAgain: 'Try again',
+      helpDirector: 'Bonus requests from the line managers and HR. Approve, reject, or change the amount and approve. Your decision is final.',
+      helpAsk: 'Tap an employee, type the bonus amount, and send it to the director. The director approves, rejects, or changes the amount.',
+      askTitleHr: 'Ask for a bonus',
+      myEmployees: 'My employees',
+      noPeopleHr: 'No employees on the list.',
+      noPeopleLine: 'No employees are assigned to you.',
+      searchPh: 'Search name or code',
+      noMatch: 'No employee matches.',
+      amountPh: 'Amount',
+      reasonPh: 'Reason (optional)',
+      sending: 'Sending…',
+      sendDirector: 'Send to director',
+      cancel: 'Cancel',
+      waitingN: 'Waiting ({n})',
+      approvedTab: 'Approved',
+      rejectedTab: 'Rejected',
+      all: 'All',
+      requestsTitle: 'Bonus requests',
+      myRequestsTitle: 'My bonus requests',
+      totalApproved: 'Total approved:',
+      noRequests: 'No requests here.',
+      st_pending_director: 'Waiting for director',
+      st_approved: 'Approved',
+      st_rejected: 'Rejected',
+      st_cancelled: 'Cancelled',
+      st_changed: 'Approved — amount changed',
+      reason: 'Reason:',
+      askedBy: 'Asked by {name}',
+      hrTag: '(HR)',
+      approvedBy: 'Approved by {name}',
+      rejectedBy: 'Rejected by {name}',
+      director: 'director',
+      directorNote: 'Director:',
+      takeBack: 'Take back request',
+      notePh: 'Note (optional)',
+      approveNew: 'Approve new amount',
+      back: 'Back',
+      whyPh: 'Why? (optional)',
+      rejectGo: 'Reject request',
+      approve: 'Approve',
+      change: 'Change amount',
+      reject: 'Reject',
+      typeAmount: 'Type the bonus amount.',
+      typeNew: 'Type the new amount.',
+      cfSend: 'Send a bonus request of {amount} for {name} to the director?',
+      thisEmployee: 'this employee',
+      sent: 'Sent to the director.',
+      cfTakeBack: 'Take back this bonus request?',
+      takenBack: 'Request taken back.',
+      cfApprove: 'Approve {amount} for {name}?',
+      approvedMsg: 'Approved.',
+      cfApproveNew: 'Approve {amount} for {name} (asked {asked})?',
+      approvedNewMsg: 'Approved with the new amount.',
+      cfReject: 'Reject the bonus for {name}?',
+      rejectedMsg: 'Rejected.',
+      pageLoading: 'The page is still loading. Try again.',
+      wrong: 'Something went wrong.',
+      notOnList: 'Your login is not on the Employees list, so your employees cannot be shown.'
+    },
+    ckb: {
+      bonus: 'پاداشت',
+      loading: 'چاوەڕێ بکە…',
+      loadFail: 'داواکارییەکانی پاداشت نەهێنران.',
+      tryAgain: 'دووبارە هەوڵبدەرەوە',
+      helpDirector: 'داواکاری پاداشت لە بەڕێوەبەرانی ڕاستەوخۆ و سەرچاوە مرۆییەکانەوە. پەسەندی بکە، ڕەتی بکەرەوە، یان بڕەکە بگۆڕە و پەسەندی بکە. بڕیارەکەت کۆتاییە.',
+      helpAsk: 'کرتە لە کارمەندێک بکە، بڕی پاداشتەکە بنووسە و بینێرە بۆ بەڕێوەبەر. بەڕێوەبەر پەسەندی دەکات، ڕەتی دەکاتەوە، یان بڕەکە دەگۆڕێت.',
+      askTitleHr: 'داوای پاداشت بکە',
+      myEmployees: 'کارمەندەکانم',
+      noPeopleHr: 'هیچ کارمەندێک لە لیستەکەدا نییە.',
+      noPeopleLine: 'هیچ کارمەندێک بۆ تۆ دیاری نەکراوە.',
+      searchPh: 'گەڕان بە ناو یان کۆد',
+      noMatch: 'هیچ کارمەندێک نەدۆزرایەوە.',
+      amountPh: 'بڕ',
+      reasonPh: 'هۆکار (ئارەزوومەندانە)',
+      sending: 'دەنێردرێت…',
+      sendDirector: 'بینێرە بۆ بەڕێوەبەر',
+      cancel: 'پاشگەزبوونەوە',
+      waitingN: 'چاوەڕوان ({n})',
+      approvedTab: 'پەسەندکراو',
+      rejectedTab: 'ڕەتکراوە',
+      all: 'هەموو',
+      requestsTitle: 'داواکارییەکانی پاداشت',
+      myRequestsTitle: 'داواکارییەکانی پاداشتی من',
+      totalApproved: 'کۆی پەسەندکراو:',
+      noRequests: 'هیچ داواکارییەک نییە.',
+      st_pending_director: 'چاوەڕوانی بەڕێوەبەر',
+      st_approved: 'پەسەندکرا',
+      st_rejected: 'ڕەتکرایەوە',
+      st_cancelled: 'هەڵوەشێنرایەوە',
+      st_changed: 'پەسەندکرا — بڕەکە گۆڕدرا',
+      reason: 'هۆکار:',
+      askedBy: 'داواکراوە لەلایەن {name}',
+      hrTag: '(HR)',
+      approvedBy: 'پەسەندکرا لەلایەن {name}',
+      rejectedBy: 'ڕەتکرایەوە لەلایەن {name}',
+      director: 'بەڕێوەبەر',
+      directorNote: 'بەڕێوەبەر:',
+      takeBack: 'داواکارییەکە بگەڕێنەوە',
+      notePh: 'تێبینی (ئارەزوومەندانە)',
+      approveNew: 'بڕە نوێیەکە پەسەند بکە',
+      back: 'گەڕانەوە',
+      whyPh: 'بۆچی؟ (ئارەزوومەندانە)',
+      rejectGo: 'داواکارییەکە ڕەت بکەرەوە',
+      approve: 'پەسەند بکە',
+      change: 'گۆڕینی بڕ',
+      reject: 'ڕەت بکەرەوە',
+      typeAmount: 'بڕی پاداشتەکە بنووسە.',
+      typeNew: 'بڕە نوێیەکە بنووسە.',
+      cfSend: 'داواکاری پاداشتی {amount} بۆ {name} بنێردرێت بۆ بەڕێوەبەر؟',
+      thisEmployee: 'ئەم کارمەندە',
+      sent: 'نێردرا بۆ بەڕێوەبەر.',
+      cfTakeBack: 'ئەم داواکارییەی پاداشت بگەڕێندرێتەوە؟',
+      takenBack: 'داواکارییەکە گەڕێندرایەوە.',
+      cfApprove: '{amount} بۆ {name} پەسەند بکرێت؟',
+      approvedMsg: 'پەسەندکرا.',
+      cfApproveNew: '{amount} بۆ {name} پەسەند بکرێت؟ (داواکراو: {asked})',
+      approvedNewMsg: 'بە بڕە نوێیەکە پەسەندکرا.',
+      cfReject: 'پاداشتی {name} ڕەت بکرێتەوە؟',
+      rejectedMsg: 'ڕەتکرایەوە.',
+      pageLoading: 'پەڕەکە هێشتا دەکرێتەوە. دووبارە هەوڵبدەرەوە.',
+      wrong: 'هەڵەیەک ڕوویدا.',
+      notOnList: 'ناوی چوونەژوورەوەکەت لە لیستی کارمەنداندا نییە، بۆیە کارمەندەکانت پیشان نادرێن.',
+      err_not_allowed: 'ڕێگەت پێنەدراوە ئەمە بکەیت.',
+      err_bad_amount: 'بڕێکی سەرووی 0 بنووسە.',
+      err_bad_currency: 'IQD یان USD هەڵبژێرە.',
+      err_missing_employee: 'کارمەندێک هەڵبژێرە.',
+      err_not_found: 'ئەم داواکارییەی پاداشت نەدۆزرایەوە.',
+      err_bad_status: 'پێشتر بڕیار لەسەر ئەم داواکارییە دراوە.'
+    },
+    ar: {
+      bonus: 'المكافأة',
+      loading: 'جارٍ التحميل…',
+      loadFail: 'تعذّر تحميل طلبات المكافأة.',
+      tryAgain: 'حاول مرة أخرى',
+      helpDirector: 'طلبات المكافأة من المدراء المباشرين والموارد البشرية. وافق، أو ارفض، أو غيّر المبلغ ثم وافق. قرارك نهائي.',
+      helpAsk: 'اضغط على موظف، واكتب مبلغ المكافأة، وأرسلها إلى المدير. المدير يوافق أو يرفض أو يغيّر المبلغ.',
+      askTitleHr: 'طلب مكافأة',
+      myEmployees: 'موظفيني',
+      noPeopleHr: 'لا يوجد موظفون في القائمة.',
+      noPeopleLine: 'لا يوجد موظفون معيّنون لك.',
+      searchPh: 'ابحث بالاسم أو الرمز',
+      noMatch: 'لا يوجد موظف مطابق.',
+      amountPh: 'المبلغ',
+      reasonPh: 'السبب (اختياري)',
+      sending: 'جارٍ الإرسال…',
+      sendDirector: 'أرسل إلى المدير',
+      cancel: 'إلغاء',
+      waitingN: 'بالانتظار ({n})',
+      approvedTab: 'تمت الموافقة',
+      rejectedTab: 'مرفوض',
+      all: 'الكل',
+      requestsTitle: 'طلبات المكافأة',
+      myRequestsTitle: 'طلبات المكافأة الخاصة بي',
+      totalApproved: 'مجموع الموافق عليه:',
+      noRequests: 'لا توجد طلبات هنا.',
+      st_pending_director: 'بانتظار المدير',
+      st_approved: 'تمت الموافقة',
+      st_rejected: 'مرفوض',
+      st_cancelled: 'ملغى',
+      st_changed: 'تمت الموافقة — تغيّر المبلغ',
+      reason: 'السبب:',
+      askedBy: 'طلبه {name}',
+      hrTag: '(الموارد البشرية)',
+      approvedBy: 'وافق عليه {name}',
+      rejectedBy: 'رفضه {name}',
+      director: 'المدير',
+      directorNote: 'المدير:',
+      takeBack: 'سحب الطلب',
+      notePh: 'ملاحظة (اختياري)',
+      approveNew: 'وافق على المبلغ الجديد',
+      back: 'رجوع',
+      whyPh: 'لماذا؟ (اختياري)',
+      rejectGo: 'ارفض الطلب',
+      approve: 'موافقة',
+      change: 'تغيير المبلغ',
+      reject: 'رفض',
+      typeAmount: 'اكتب مبلغ المكافأة.',
+      typeNew: 'اكتب المبلغ الجديد.',
+      cfSend: 'إرسال طلب مكافأة بمبلغ {amount} لـ {name} إلى المدير؟',
+      thisEmployee: 'هذا الموظف',
+      sent: 'تم الإرسال إلى المدير.',
+      cfTakeBack: 'سحب طلب المكافأة هذا؟',
+      takenBack: 'تم سحب الطلب.',
+      cfApprove: 'الموافقة على {amount} لـ {name}؟',
+      approvedMsg: 'تمت الموافقة.',
+      cfApproveNew: 'الموافقة على {amount} لـ {name}؟ (المطلوب: {asked})',
+      approvedNewMsg: 'تمت الموافقة بالمبلغ الجديد.',
+      cfReject: 'رفض مكافأة {name}؟',
+      rejectedMsg: 'تم الرفض.',
+      pageLoading: 'الصفحة ما زالت تُحمَّل. حاول مرة أخرى.',
+      wrong: 'حدث خطأ ما.',
+      notOnList: 'حسابك غير موجود في قائمة الموظفين، لذلك لا يمكن عرض موظفيك.',
+      err_not_allowed: 'غير مسموح لك بهذا.',
+      err_bad_amount: 'اكتب مبلغًا أكبر من 0.',
+      err_bad_currency: 'اختر IQD أو USD.',
+      err_missing_employee: 'اختر موظفًا.',
+      err_not_found: 'لم يتم العثور على طلب المكافأة هذا.',
+      err_bad_status: 'تم البت في هذا الطلب مسبقًا.'
+    }
+  };
+
+  function lang() {
+    var f = fn('hrFieldLang');
+    var l = '';
+    try { l = f ? String(f() || '') : ''; } catch (e) {}
+    return STR[l] ? l : 'en';
+  }
+
+  /* T(key, {name: …}, fallback). English server messages are kept when there is no translation for that error. */
+  function T(key, params, fallback) {
+    var l = lang();
+    var s = STR[l][key];
+    if (s == null) s = l === 'en' && fallback != null ? fallback : STR.en[key];
+    if (s == null) s = fallback != null ? fallback : key;
+    if (params) {
+      s = String(s).replace(/\{(\w+)\}/g, function (m, k) { return params[k] != null ? String(params[k]) : m; });
+    }
+    return String(s);
+  }
+
+  /* When the language changes in Settings, relabel the menu button and redraw the page. */
+  var _lastLang = '';
+  function langSync() {
+    var l = lang();
+    if (l === _lastLang) return;
+    if (_lastLang) _b.msg = '';
+    _lastLang = l;
+    var lbl = document.querySelector('#' + BTN_ID + ' .lbl');
+    if (lbl) lbl.textContent = T('bonus');
+    var h2 = document.querySelector('#' + PANE_ID + ' .hb-title');
+    if (h2) h2.textContent = T('bonus');
+    if (isActive() || _b.loaded) render();
+  }
 
   /* ---------- styles ---------- */
   (function style() {
@@ -86,7 +331,9 @@
       '#bonus .hb-req-name{font-weight:700;color:#222}' +
       '#bonus .hb-req-sub{font-size:12px;color:#777;margin-top:2px}' +
       '#bonus .hb-req-amt{font-size:20px;font-weight:700;margin:8px 0 4px;color:#3b0a2c}' +
-      '#bonus .hb-req-amt s{color:#999;font-weight:500;font-size:15px;margin-right:6px}' +
+      '#bonus .hb-req-amt s{color:#999;font-weight:500;font-size:15px;margin-inline-end:6px}' +
+      '#bonus .hb-amount{direction:ltr}' +
+      'body.hr-lang-rtl #bonus .hb-amount{text-align:right}' +
       '#bonus .hb-req-line{font-size:13px;color:#555;margin-top:4px}' +
       '#bonus .hb-badge{flex:none;font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;white-space:nowrap}' +
       '#bonus .hb-badge.pending_director{background:#fff4d6;color:#8a6100}' +
@@ -119,7 +366,7 @@
       btn.id = BTN_ID;
       btn.type = 'button';
       btn.style.display = 'none';
-      btn.innerHTML = '<span class="nav-icon">' + ICON + '</span><span class="lbl">Bonus</span><span class="hb-count" hidden></span>';
+      btn.innerHTML = '<span class="nav-icon">' + ICON + '</span><span class="lbl">' + esc(T('bonus')) + '</span><span class="hb-count" hidden></span>';
       btn.addEventListener('click', function (ev) { open(ev); });
       var after = document.getElementById('tabBtnTeam');
       if (after && after.parentNode === nav) nav.insertBefore(btn, after.nextSibling);
@@ -129,7 +376,7 @@
       var pane = document.createElement('div');
       pane.id = PANE_ID;
       pane.className = 'tab-content';
-      pane.innerHTML = '<div class="form-section"><h2>Bonus</h2><div id="hrBonusHost"><p>Loading…</p></div></div>';
+      pane.innerHTML = '<div class="form-section"><h2 class="hb-title">' + esc(T('bonus')) + '</h2><div id="hrBonusHost"><p>' + esc(T('loading')) + '</p></div></div>';
       main.appendChild(pane);
     }
     return true;
@@ -169,9 +416,14 @@
   function api(body) {
     body.token = token();
     var f = fn('fetchJSONRetry');
-    if (!f) return Promise.reject(new Error('The page is still loading. Try again.'));
+    if (!f) return Promise.reject(new Error(T('pageLoading')));
     return f(body, 1, 45000).then(function (d) {
-      if (!d || d.ok === false) throw new Error((d && (d.message || d.error)) || 'Something went wrong.');
+      if (!d || d.ok === false) {
+        var code = d && d.error ? String(d.error) : '';
+        var e = new Error(T('err_' + code, null, (d && d.message) || T('wrong')));
+        e.code = code;
+        throw e;
+      }
       return d;
     });
   }
@@ -186,7 +438,7 @@
       _b.loaded = true;
       if (!_b.filter) _b.filter = d.canDecide ? 'pending_director' : 'all';
     }).catch(function (err) {
-      _b.msg = err.message || 'Could not load bonus requests.';
+      _b.msg = err.message || T('loadFail');
       _b.msgOk = false;
     }).then(function () {
       _b.loading = false;
@@ -207,30 +459,24 @@
   }
 
   /* ---------- drawing ---------- */
-  var STATUS_LABEL = {
-    pending_director: 'Waiting for director',
-    approved: 'Approved',
-    rejected: 'Rejected',
-    cancelled: 'Cancelled'
-  };
 
   function render() {
     var host = document.getElementById('hrBonusHost');
     if (!host) return;
     if (!_b.loaded) {
-      host.innerHTML = _b.loading ? '<p>Loading…</p>' : '<p class="hb-msg">' + esc(_b.msg || 'Could not load.') + '</p>' +
-        '<button type="button" class="hb-btn" data-hb="reload">Try again</button>';
+      host.innerHTML = _b.loading ? '<p>' + esc(T('loading')) + '</p>' : '<p class="hb-msg">' + esc(_b.msg || T('loadFail')) + '</p>' +
+        '<button type="button" class="hb-btn" data-hb="reload">' + esc(T('tryAgain')) + '</button>';
       return;
     }
     var d = _b.data || {};
     var h = '';
     if (d.canDecide) {
-      h += '<p class="hr-tab-help">Bonus requests from the line managers and HR. Approve, reject, or change the amount and approve. Your decision is final.</p>';
+      h += '<p class="hr-tab-help">' + esc(T('helpDirector')) + '</p>';
     } else {
-      h += '<p class="hr-tab-help">Tap an employee, type the bonus amount, and send it to the director. The director approves, rejects, or changes the amount.</p>';
+      h += '<p class="hr-tab-help">' + esc(T('helpAsk')) + '</p>';
     }
     if (_b.msg) h += '<p class="hb-msg' + (_b.msgOk ? ' ok' : '') + '">' + esc(_b.msg) + '</p>';
-    if (d.message) h += '<p class="hb-msg">' + esc(d.message) + '</p>';
+    if (d.message) h += '<p class="hb-msg">' + esc(T('notOnList', null, d.message)) + '</p>';
     if (d.canRequest) h += askCard(d);
     h += listCard(d);
     host.innerHTML = h;
@@ -240,10 +486,10 @@
 
   function askCard(d) {
     var people = d.people || [];
-    var h = '<div class="hb-card"><h3>' + (d.isStaff ? 'Ask for a bonus' : 'My employees') + '</h3>';
-    if (!people.length) return h + '<p>' + (d.isStaff ? 'No employees on the list.' : 'No employees are assigned to you.') + '</p></div>';
+    var h = '<div class="hb-card"><h3>' + esc(d.isStaff ? T('askTitleHr') : T('myEmployees')) + '</h3>';
+    if (!people.length) return h + '<p>' + esc(d.isStaff ? T('noPeopleHr') : T('noPeopleLine')) + '</p></div>';
     if (people.length > 8) {
-      h += '<input type="search" class="hb-search" data-hb-input="search" placeholder="Search name or code" value="' + esc(_b.search) + '" autocomplete="off">';
+      h += '<input type="search" class="hb-search" data-hb-input="search" placeholder="' + esc(T('searchPh')) + '" value="' + esc(_b.search) + '" autocomplete="off">';
     }
     var q = _b.search.toLowerCase();
     var shown = people.filter(function (p) {
@@ -251,7 +497,7 @@
       return [p.code, p.name, p.job, p.department].join(' ').toLowerCase().indexOf(q) !== -1;
     });
     h += '<div class="hb-people">';
-    if (!shown.length) h += '<p>No employee matches.</p>';
+    if (!shown.length) h += '<p>' + esc(T('noMatch')) + '</p>';
     shown.forEach(function (p) {
       var on = _b.open === p.code;
       h += '<button type="button" class="hb-person' + (on ? ' on' : '') + '" data-hb="pick" data-code="' + esc(p.code) + '">' +
@@ -267,15 +513,15 @@
     var f = _b.form || (_b.form = { amount: '', currency: 'IQD', reason: '' });
     return '<div class="hb-form">' +
       '<div class="hb-row">' +
-      '<input class="hb-amount" data-hb-input="amount" inputmode="decimal" placeholder="Amount" autocomplete="off" value="' + esc(f.amount) + '">' +
+      '<input class="hb-amount" data-hb-input="amount" inputmode="decimal" placeholder="' + esc(T('amountPh')) + '" autocomplete="off" value="' + esc(f.amount) + '">' +
       '<div class="hb-cur">' +
       '<button type="button" data-hb="cur" data-cur="IQD" class="' + (f.currency === 'IQD' ? 'on' : '') + '">IQD</button>' +
       '<button type="button" data-hb="cur" data-cur="USD" class="' + (f.currency === 'USD' ? 'on' : '') + '">USD</button>' +
       '</div></div>' +
-      '<textarea class="hb-note" data-hb-input="reason" placeholder="Reason (optional)">' + esc(f.reason) + '</textarea>' +
+      '<textarea class="hb-note" data-hb-input="reason" placeholder="' + esc(T('reasonPh')) + '">' + esc(f.reason) + '</textarea>' +
       '<div class="hb-acts"><button type="button" class="hb-btn pri grow" data-hb="send" data-code="' + esc(p.code) + '"' + (_b.busy ? ' disabled' : '') + '>' +
-      (_b.busy ? 'Sending…' : 'Send to director') + '</button>' +
-      '<button type="button" class="hb-btn" data-hb="pick" data-code="' + esc(p.code) + '">Cancel</button></div>' +
+      esc(_b.busy ? T('sending') : T('sendDirector')) + '</button>' +
+      '<button type="button" class="hb-btn" data-hb="pick" data-code="' + esc(p.code) + '">' + esc(T('cancel')) + '</button></div>' +
       '</div>';
   }
 
@@ -283,12 +529,12 @@
     var rows = d.rows || [];
     var count = function (st) { return rows.filter(function (r) { return r.status === st; }).length; };
     var tabs = [
-      ['pending_director', 'Waiting (' + count('pending_director') + ')'],
-      ['approved', 'Approved'],
-      ['rejected', 'Rejected'],
-      ['all', 'All']
+      ['pending_director', T('waitingN', { n: count('pending_director') })],
+      ['approved', T('approvedTab')],
+      ['rejected', T('rejectedTab')],
+      ['all', T('all')]
     ];
-    var h = '<div class="hb-card"><h3>' + (d.canDecide ? 'Bonus requests' : 'My bonus requests') + '</h3><div class="hb-tabs">';
+    var h = '<div class="hb-card"><h3>' + esc(d.canDecide ? T('requestsTitle') : T('myRequestsTitle')) + '</h3><div class="hb-tabs">';
     tabs.forEach(function (t) {
       h += '<button type="button" data-hb="filter" data-f="' + t[0] + '" class="' + (_b.filter === t[0] ? 'on' : '') + '">' + esc(t[1]) + '</button>';
     });
@@ -297,9 +543,9 @@
     if (_b.filter === 'approved' && list.length) {
       var sum = {};
       list.forEach(function (r) { sum[r.currency] = (sum[r.currency] || 0) + Number(r.amountApproved || 0); });
-      h += '<p class="hb-totals">Total approved: ' + Object.keys(sum).map(function (c) { return esc(money(sum[c], c)); }).join(' + ') + '</p>';
+      h += '<p class="hb-totals">' + esc(T('totalApproved')) + ' ' + Object.keys(sum).map(function (c) { return '<bdi>' + esc(money(sum[c], c)) + '</bdi>'; }).join(' + ') + '</p>';
     }
-    if (!list.length) h += '<p>No requests here.</p>';
+    if (!list.length) h += '<p>' + esc(T('noRequests')) + '</p>';
     list.forEach(function (r) { h += reqCard(r, d); });
     return h + '</div>';
   }
@@ -307,23 +553,23 @@
   function reqCard(r, d) {
     var changed = r.status === 'approved' && r.amountApproved != null && r.amountApproved !== r.amountRequested;
     var amt = r.status === 'approved'
-      ? (changed ? '<s>' + esc(money(r.amountRequested, r.currency)) + '</s>' : '') + esc(money(r.amountApproved, r.currency))
-      : esc(money(r.amountRequested, r.currency));
+      ? (changed ? '<s><bdi>' + esc(money(r.amountRequested, r.currency)) + '</bdi></s>' : '') + '<bdi>' + esc(money(r.amountApproved, r.currency)) + '</bdi>'
+      : '<bdi>' + esc(money(r.amountRequested, r.currency)) + '</bdi>';
     var h = '<div class="hb-req"><div class="hb-req-top"><div>' +
       '<div class="hb-req-name">' + esc(r.empName) + '</div>' +
       '<div class="hb-req-sub">' + esc([r.no, r.empCode, r.empJob].filter(Boolean).join(' · ')) + '</div></div>' +
-      '<span class="hb-badge ' + esc(r.status) + '">' + esc(changed ? 'Approved — amount changed' : (STATUS_LABEL[r.status] || r.status)) + '</span></div>' +
+      '<span class="hb-badge ' + esc(r.status) + '">' + esc(changed ? T('st_changed') : T('st_' + r.status, null, r.status)) + '</span></div>' +
       '<div class="hb-req-amt">' + amt + '</div>';
-    if (r.reason) h += '<div class="hb-req-line"><strong>Reason:</strong> ' + esc(r.reason) + '</div>';
-    h += '<div class="hb-req-line">Asked by ' + esc(r.requestedByName || r.requestedBy) + (r.requestedAs === 'hr' ? ' (HR)' : '') + ' · ' + esc(niceDate(r.createdAt)) + '</div>';
+    if (r.reason) h += '<div class="hb-req-line"><strong>' + esc(T('reason')) + '</strong> ' + esc(r.reason) + '</div>';
+    h += '<div class="hb-req-line">' + esc(T('askedBy', { name: r.requestedByName || r.requestedBy })) + (r.requestedAs === 'hr' ? ' ' + esc(T('hrTag')) : '') + ' · ' + esc(niceDate(r.createdAt)) + '</div>';
     if (r.status === 'approved' || r.status === 'rejected') {
-      h += '<div class="hb-req-line">' + (r.status === 'approved' ? 'Approved' : 'Rejected') + ' by ' + esc(r.directorName || 'director') + ' · ' + esc(niceDate(r.decidedAt)) + '</div>';
+      h += '<div class="hb-req-line">' + esc(T(r.status === 'approved' ? 'approvedBy' : 'rejectedBy', { name: r.directorName || T('director') })) + ' · ' + esc(niceDate(r.decidedAt)) + '</div>';
     }
-    if (r.directorNote) h += '<div class="hb-req-line"><strong>Director:</strong> ' + esc(r.directorNote) + '</div>';
+    if (r.directorNote) h += '<div class="hb-req-line"><strong>' + esc(T('directorNote')) + '</strong> ' + esc(r.directorNote) + '</div>';
     if (r.status === 'pending_director') {
       if (d.canDecide) h += decideBox(r);
       else if (r.mine || d.isStaff) {
-        h += '<div class="hb-acts" style="margin-top:10px"><button type="button" class="hb-btn no" data-hb="cancel" data-id="' + esc(r.id) + '"' + (_b.busy ? ' disabled' : '') + '>Take back request</button></div>';
+        h += '<div class="hb-acts" style="margin-top:10px"><button type="button" class="hb-btn no" data-hb="cancel" data-id="' + esc(r.id) + '"' + (_b.busy ? ' disabled' : '') + '>' + esc(T('takeBack')) + '</button></div>';
       }
     }
     return h + '</div>';
@@ -336,20 +582,20 @@
       return '<div style="margin-top:10px"><div class="hb-row">' +
         '<input class="hb-amount" data-hb-input="newAmount" data-cur="' + esc(r.currency) + '" inputmode="decimal" value="' + esc(_b.act.amount) + '">' +
         '<div class="hb-cur"><button type="button" class="on">' + esc(r.currency) + '</button></div></div>' +
-        '<textarea class="hb-note" data-hb-input="note" placeholder="Note (optional)">' + esc(_b.act.note || '') + '</textarea>' +
-        '<div class="hb-acts"><button type="button" class="hb-btn ok grow" data-hb="approveNew" data-id="' + esc(r.id) + '"' + dis + '>Approve new amount</button>' +
-        '<button type="button" class="hb-btn" data-hb="actClose"' + dis + '>Back</button></div></div>';
+        '<textarea class="hb-note" data-hb-input="note" placeholder="' + esc(T('notePh')) + '">' + esc(_b.act.note || '') + '</textarea>' +
+        '<div class="hb-acts"><button type="button" class="hb-btn ok grow" data-hb="approveNew" data-id="' + esc(r.id) + '"' + dis + '>' + esc(T('approveNew')) + '</button>' +
+        '<button type="button" class="hb-btn" data-hb="actClose"' + dis + '>' + esc(T('back')) + '</button></div></div>';
     }
     if (mode === 'reject') {
       return '<div style="margin-top:10px">' +
-        '<textarea class="hb-note" data-hb-input="note" placeholder="Why? (optional)">' + esc(_b.act.note || '') + '</textarea>' +
-        '<div class="hb-acts"><button type="button" class="hb-btn no grow" data-hb="rejectGo" data-id="' + esc(r.id) + '"' + dis + '>Reject request</button>' +
-        '<button type="button" class="hb-btn" data-hb="actClose"' + dis + '>Back</button></div></div>';
+        '<textarea class="hb-note" data-hb-input="note" placeholder="' + esc(T('whyPh')) + '">' + esc(_b.act.note || '') + '</textarea>' +
+        '<div class="hb-acts"><button type="button" class="hb-btn no grow" data-hb="rejectGo" data-id="' + esc(r.id) + '"' + dis + '>' + esc(T('rejectGo')) + '</button>' +
+        '<button type="button" class="hb-btn" data-hb="actClose"' + dis + '>' + esc(T('back')) + '</button></div></div>';
     }
     return '<div class="hb-acts" style="margin-top:10px">' +
-      '<button type="button" class="hb-btn ok grow" data-hb="approve" data-id="' + esc(r.id) + '"' + dis + '>Approve</button>' +
-      '<button type="button" class="hb-btn grow" data-hb="change" data-id="' + esc(r.id) + '"' + dis + '>Change amount</button>' +
-      '<button type="button" class="hb-btn no grow" data-hb="reject" data-id="' + esc(r.id) + '"' + dis + '>Reject</button></div>';
+      '<button type="button" class="hb-btn ok grow" data-hb="approve" data-id="' + esc(r.id) + '"' + dis + '>' + esc(T('approve')) + '</button>' +
+      '<button type="button" class="hb-btn grow" data-hb="change" data-id="' + esc(r.id) + '"' + dis + '>' + esc(T('change')) + '</button>' +
+      '<button type="button" class="hb-btn no grow" data-hb="reject" data-id="' + esc(r.id) + '"' + dis + '>' + esc(T('reject')) + '</button></div>';
   }
 
   /* ---------- actions ---------- */
@@ -377,10 +623,10 @@
       _b.msgOk = true;
       if (after) after(d);
     }).catch(function (err) {
-      _b.msg = err.message || 'Something went wrong.';
+      _b.msg = err.message || T('wrong');
       _b.msgOk = false;
       // Someone else may have decided it already: show the latest.
-      if (/already/i.test(_b.msg)) setTimeout(function () { load(true); }, 0);
+      if (err.code === 'bad_status') setTimeout(function () { load(true); }, 0);
     }).then(function () {
       _b.busy = false;
       render();
@@ -413,23 +659,23 @@
     if (what === 'send') {
       var f = _b.form || {};
       var amount = plain(f.amount);
-      if (!amount || !(Number(amount) > 0)) { _b.msg = 'Type the bonus amount.'; _b.msgOk = false; render(); return; }
+      if (!amount || !(Number(amount) > 0)) { _b.msg = T('typeAmount'); _b.msgOk = false; render(); return; }
       var person = ((_b.data && _b.data.people) || []).filter(function (p) { return p.code === t.getAttribute('data-code'); })[0];
-      if (!confirm('Send a bonus request of ' + money(amount, f.currency) + ' for ' + (person ? person.name : 'this employee') + ' to the director?')) return;
+      if (!confirm(T('cfSend', { amount: money(amount, f.currency), name: person ? person.name : T('thisEmployee') }))) return;
       run({ action: 'addHrBonus', empCode: t.getAttribute('data-code'), amount: amount, currency: f.currency, reason: f.reason || '' },
-        'Sent to the director.', function () { _b.open = ''; _b.form = null; _b.filter = 'pending_director'; });
+        T('sent'), function () { _b.open = ''; _b.form = null; _b.filter = 'pending_director'; });
       return;
     }
     if (what === 'cancel') {
-      if (!confirm('Take back this bonus request?')) return;
-      run({ action: 'cancelHrBonus', bonusId: id }, 'Request taken back.');
+      if (!confirm(T('cfTakeBack'))) return;
+      run({ action: 'cancelHrBonus', bonusId: id }, T('takenBack'));
       return;
     }
     if (what === 'approve') {
       var r = rowById(id);
       if (!r) return;
-      if (!confirm('Approve ' + money(r.amountRequested, r.currency) + ' for ' + r.empName + '?')) return;
-      run({ action: 'decideHrBonus', bonusId: id, decision: 'approve' }, 'Approved.');
+      if (!confirm(T('cfApprove', { amount: money(r.amountRequested, r.currency), name: r.empName }))) return;
+      run({ action: 'decideHrBonus', bonusId: id, decision: 'approve' }, T('approvedMsg'));
       return;
     }
     if (what === 'change') {
@@ -445,16 +691,16 @@
     if (what === 'approveNew') {
       var rn = rowById(id);
       var na = plain(_b.act && _b.act.amount);
-      if (!rn || !na || !(Number(na) > 0)) { _b.msg = 'Type the new amount.'; _b.msgOk = false; render(); return; }
-      if (!confirm('Approve ' + money(na, rn.currency) + ' for ' + rn.empName + ' (asked ' + money(rn.amountRequested, rn.currency) + ')?')) return;
-      run({ action: 'decideHrBonus', bonusId: id, decision: 'approve', amount: na, note: _b.act.note || '' }, 'Approved with the new amount.',
+      if (!rn || !na || !(Number(na) > 0)) { _b.msg = T('typeNew'); _b.msgOk = false; render(); return; }
+      if (!confirm(T('cfApproveNew', { amount: money(na, rn.currency), name: rn.empName, asked: money(rn.amountRequested, rn.currency) }))) return;
+      run({ action: 'decideHrBonus', bonusId: id, decision: 'approve', amount: na, note: _b.act.note || '' }, T('approvedNewMsg'),
         function () { _b.act = ''; });
       return;
     }
     if (what === 'rejectGo') {
       var rr = rowById(id);
-      if (!rr || !confirm('Reject the bonus for ' + rr.empName + '?')) return;
-      run({ action: 'decideHrBonus', bonusId: id, decision: 'reject', note: (_b.act && _b.act.note) || '' }, 'Rejected.',
+      if (!rr || !confirm(T('cfReject', { name: rr.empName }))) return;
+      run({ action: 'decideHrBonus', bonusId: id, decision: 'reject', note: (_b.act && _b.act.note) || '' }, T('rejectedMsg'),
         function () { _b.act = ''; });
     }
   });
@@ -509,6 +755,7 @@
   var _lastBadge = 0;
   function tick() {
     syncNav();
+    langSync();
     hookRefresh();
     if (!canSee()) return;
     if (_b.wantOpen) {
