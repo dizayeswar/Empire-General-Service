@@ -18,6 +18,7 @@ import * as ups from "./handlers_ups.ts";
 import * as minus from "./handlers_minus.ts";
 import * as warehouse from "./handlers_warehouse.ts";
 import * as hr from "./handlers_hr.ts";
+import * as hrBonus from "./handlers_hr_bonus.ts";
 import * as charging from "./handlers_charging.ts";
 import * as storage from "./handlers_storage.ts";
 import * as users from "./handlers_users.ts";
@@ -48,6 +49,10 @@ const HR_ACTIONS: Record<string, (b: Record<string, unknown>, a: AuthOk) => Prom
   listHrEmployees: (_b, a) => hr.handleListHrEmployees(a),
   listHrTeam: (_b, a) => hr.handleListHrTeam(a),
   getHrFingerprint: (b, a) => hr.handleGetHrFingerprint(b, a),
+  listHrBonus: (b, a) => hrBonus.handleListHrBonus(b, a),
+  addHrBonus: (b, a) => hrBonus.handleAddHrBonus(b, a),
+  decideHrBonus: (b, a) => hrBonus.handleDecideHrBonus(b, a),
+  cancelHrBonus: (b, a) => hrBonus.handleCancelHrBonus(b, a),
   saveHrEmployee: (b, a) => hr.handleSaveHrEmployee(b, a),
   getHrEmployeeSignature: (b, a) => hr.handleGetHrEmployeeSignature(b, a),
   removeHrEmployee: (b, a) => hr.handleRemoveHrEmployee(b, a),
@@ -71,7 +76,7 @@ function json(obj: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-06-e3m-bin-floors-lang"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-06-hr-bonus"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 

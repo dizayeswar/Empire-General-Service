@@ -369,3 +369,14 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 })();
+
+/* HR Bonus tab (2026-12-06). The HR-F-06 page files are locked, so the Bonus tab lives in its own file
+ * (assets/empire-hr-bonus.js) and is loaded from here, on the HR leave page only. */
+(function () {
+  if (!/hr-leave\.html$/i.test(location.pathname) && !/\/hr-leave$/i.test(location.pathname)) return;
+  if (document.getElementById('hrBonusScript')) return;
+  var s = document.createElement('script');
+  s.id = 'hrBonusScript';
+  s.src = 'assets/empire-hr-bonus.js?v=2026-12-06-hr-bonus';
+  (document.head || document.documentElement).appendChild(s);
+})();

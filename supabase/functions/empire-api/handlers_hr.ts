@@ -2113,7 +2113,7 @@ export async function handleSeedHrPdfAnnualPapers(_body: Record<string, unknown>
 
 const HR_EMPLOYEES_KEY = "hr_employees_v1";
 
-type HrPerson = {
+export type HrPerson = {
   code: string;
   name: string;
   job: string;
@@ -2180,7 +2180,7 @@ function asHrPerson(raw: Record<string, unknown>): HrPerson {
   };
 }
 
-async function readHrEmployees(): Promise<HrPerson[]> {
+export async function readHrEmployees(): Promise<HrPerson[]> {
   const key = companyKey(HR_EMPLOYEES_KEY);
   const { data, error } = await sb().from("ui_settings").select("settings").eq("key", key).maybeSingle();
   if (error) throw error;
@@ -2465,7 +2465,7 @@ function canEditHrEmployees(auth: AuthOk): boolean {
   return isHrStaff(auth) && !isDirectorOnly(auth);
 }
 
-function findPersonForAccount(people: HrPerson[], username: string): HrPerson | null {
+export function findPersonForAccount(people: HrPerson[], username: string): HrPerson | null {
   const user = normalizeWorkerId(username);
   if (!user) return null;
   const active = people.filter((p) => p.active);
