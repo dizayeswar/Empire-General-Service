@@ -187,3 +187,19 @@ html[data-theme="dark"] .em-c-missday { background:rgba(197,80,79,0.22); color:#
 .em-voice-play { margin-top:6px; }
 .em-note-cell .em-voice-play audio { flex-basis:180px; }
 html[data-theme="dark"] .em-voice-rec { background:transparent; color:#9cc3f5; border-color:rgba(70,130,220,0.6); }
+
+/* Square colours: blue = technician fixed something; half red / half green = had a problem, now fixed. */
+.em-c-fixed { background:#2f80ed; color:#fff; border-color:#2f80ed; }
+.em-c-solved { background:linear-gradient(135deg, #C5504F 0 50%, #1f9d63 50% 100%); color:#fff; }
+.em-legend.em-c-fixed, .em-legend.em-c-solved { display:inline-block; }
+/* Task form: several floors */
+.em-floor-pick { display:flex; flex-wrap:wrap; gap:5px; }
+.em-fp { width:38px; height:34px; padding:0; border-radius:8px; font-weight:700; box-shadow:none; background:var(--panel); border:1.5px solid var(--card-border, #ddd); color:var(--text); }
+.em-fp.on { background:var(--accent2); border-color:var(--accent2); color:#fff; }
+.em-fp:hover { transform:none; }
+.em-fp-acts { display:flex; gap:8px; margin-top:8px; }
+.em-fp-acts button { padding:6px 12px; font-size:12px; box-shadow:none; }
+.em-tf-floors { flex-basis:100%; }
+/* Recycle bin */
+.em-bin-h { margin:18px 0 8px; display:flex; align-items:center; gap:8px; }
+.em-link { background:none; border:none; box-shadow:none; padding:0; color:var(--accent, #1f5fae); text-decoration:underline; cursor:pointer; font:inherit; }
