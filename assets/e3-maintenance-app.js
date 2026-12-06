@@ -12,9 +12,9 @@ var EM_MARKS = [
   { key: 'fixed', icon: '🔧', label: 'Fixed' },
   { key: 'problem', icon: '⚠️', label: 'Problem' }
 ];
+// "Low" was removed for new tasks (2026-12-06); old low tasks still show it.
 var EM_PRIORITIES = [
-  { key: 'urgent', label: 'Urgent' }, { key: 'high', label: 'High' },
-  { key: 'normal', label: 'Normal' }, { key: 'low', label: 'Low' }
+  { key: 'urgent', label: 'Urgent' }, { key: 'high', label: 'High' }, { key: 'normal', label: 'Normal' }
 ];
 var EM_POLL_MS = 60000;
 
@@ -26,6 +26,7 @@ var _emTodayDay = '';
 var _emReport = [];
 var _emReportLoaded = false;
 var _emProblems = [];
+var _emProblemsLoaded = false;
 var _emTasks = [];
 var _emChecksById = {};
 var _emPhotos = {};          // listId -> [{ id, url, preview, busy, error }]
@@ -100,8 +101,15 @@ var EM_ROLLER_SVG = '<svg class="em-ico" viewBox="0 0 24 24" aria-hidden="true">
 function emIconHtml_(k) { return k === 'painter' ? EM_ROLLER_SVG : emEsc_(EM_SECTION_ICON[k] || ''); }
 function emSectionHtml_(k) { return emIconHtml_(k) + ' ' + emEsc_(emT('sec_' + k)); }
 function emFloorLabel_(f) { return !f ? '' : (f === 'G' ? emT('ground') : emT('floorN', { n: f })); }
+/** A task's floors: "3,4,7" → "Floors 3, 4, 7"; every floor → "All floors"; one floor → "Floor 3". */
+function emFloorsLabel_(floor) {
+  var list = String(floor || '').split(',').filter(Boolean);
+  if (list.length <= 1) return emFloorLabel_(list[0] || '');
+  if (_emSetup && list.length === _emSetup.floors.length) return emT('allFloors');
+  return emT('floorsList', { list: list.map(function (f) { return f === 'G' ? emT('ground') : f; }).join(emIsRtl_() ? '، ' : ', ') });
+}
 function emWhere_(r) {
-  return [r.tower, emFloorLabel_(r.floor), r.location].filter(Boolean).join(' · ');
+  return [r.tower, emFloorsLabel_(r.floor), r.location ? emItemName_(r.location) : ''].filter(Boolean).join(' · ');
 }
 function emChecklist_(section, tower) {
   return (_emSetup && _emSetup.checklists[section] && _emSetup.checklists[section][tower]) || [];
@@ -506,6 +514,7 @@ function emDeskInit_() {
     });
     document.getElementById('emRepFloor').innerHTML = emOptions_(emFloorOpts_(), true, 'All floors');
     document.getElementById('emNewTaskBar').style.display = _emSetup.canWrite ? '' : 'none';
+    document.getElementById('emTabBin').style.display = _emSetup.isAdmin ? '' : 'none';
   }
   emLoadToday_(true);
   emLoadProblems_(true);
@@ -514,11 +523,80 @@ function emDeskInit_() {
 
 function emDeskTab_(tab) {
   [['today', 'emTabToday', 'emPaneToday'], ['report', 'emTabReport', 'emPaneReport'],
-    ['problems', 'emTabProblems', 'emPaneProblems'], ['tasks', 'emTabTasks', 'emPaneTasks']].forEach(function (t) {
+    ['problems', 'emTabProblems', 'emPaneProblems'], ['tasks', 'emTabTasks', 'emPaneTasks'], ['bin', 'emTabBin', 'emPaneBin']].forEach(function (t) {
     document.getElementById(t[1]).classList.toggle('active', t[0] === tab);
     document.getElementById(t[2]).classList.toggle('active', t[0] === tab);
   });
   if (tab === 'report' && !_emReportLoaded) emLoadReport_(true);
+  if (tab === 'bin') emLoadBin_();
+}
+
+// ---- Recycle bin (admin) ----
+
+var _emBin = null;
+function emLoadBin_() {
+  var host = document.getElementById('emBinList');
+  host.innerHTML = empireLoadingHtml();
+  return emApi_('getE3mBin').then(function (d) {
+    _emBin = d;
+    emRenderBin_();
+  }).catch(function (err) { host.innerHTML = empireErrorHtml(err.message); });
+}
+function emBinActs_(kind, id) {
+  return '<td class="em-actions-cell"><button type="button" onclick="emBinRestore_(\'' + kind + '\',\'' + emEsc_(id) + '\', this)">↩ Restore</button> ' +
+    '<button type="button" class="dt-danger" onclick="emBinPurge_(\'' + kind + '\',\'' + emEsc_(id) + '\', this)">Delete forever</button></td>';
+}
+function emBinWho_(r) {
+  return '<td>' + emEsc_(emWhen_(r.deletedAt)) + '<div class="dt-sub">' + emEsc_(emPretty_(r.deletedBy)) + '</div></td>';
+}
+function emRenderBin_() {
+  var d = _emBin || { checks: [], problems: [], tasks: [] };
+  var h = '';
+  var sec = function (title, rows, head, row) {
+    h += '<h3 class="em-bin-h">' + title + ' <span class="dt-sub">' + rows.length + '</span></h3>';
+    if (!rows.length) { h += '<p class="dt-hint">Empty.</p>'; return; }
+    h += '<div class="table-wrap"><table class="data-table"><thead><tr>' + head + '<th>Deleted</th><th></th></tr></thead><tbody>' +
+      rows.map(row).join('') + '</tbody></table></div>';
+  };
+  sec('Checklists', d.checks, '<th>Day</th><th>Section</th><th>Where</th><th>Result</th>', function (c) {
+    _emChecksById[c.id] = c;
+    return '<tr><td>' + emEsc_(c.day) + '</td><td>' + emSectionHtml_(c.section) + '</td><td>' + emEsc_(c.tower + (c.floor ? ' · ' + emFloorLabel_(c.floor) : '')) + '</td>' +
+      '<td><button type="button" class="em-link" onclick="emOpenCheck_(\'' + emEsc_(c.id) + '\')">' + c.good + ' good · ' + c.fixed + ' fixed · ' + c.problem + ' problem</button></td>' +
+      emBinWho_(c) + emBinActs_('check', c.id) + '</tr>';
+  });
+  sec('Problems', d.problems, '<th>#</th><th>Section</th><th>Where</th><th>Item / note</th>', function (p) {
+    return '<tr><td><strong>P-' + p.num + '</strong></td><td>' + emSectionHtml_(p.section) + '</td><td>' + emEsc_(p.tower + (p.floor ? ' · ' + emFloorLabel_(p.floor) : '')) + '</td>' +
+      '<td>' + emEsc_(p.itemLabel) + (p.note ? '<div class="dt-sub">' + emEsc_(p.note) + '</div>' : '') + '</td>' + emBinWho_(p) + emBinActs_('problem', p.id) + '</tr>';
+  });
+  sec('Tasks', d.tasks, '<th>#</th><th>Section</th><th>Where</th><th>What</th>', function (t) {
+    return '<tr><td><strong>T-' + t.num + '</strong></td><td>' + emSectionHtml_(t.section) + '</td><td>' + emEsc_(emWhere_(t)) + '</td>' +
+      '<td class="em-note-cell">' + emEsc_(t.description || (t.voice ? '🎤 Voice note' : '')) + '</td>' + emBinWho_(t) + emBinActs_('task', t.id) + '</tr>';
+  });
+  document.getElementById('emBinList').innerHTML = h;
+}
+function emBinAfter_(kind) {
+  return Promise.all([
+    emLoadBin_(),
+    kind === 'task' ? emLoadTasks_(false) : null,
+    kind === 'problem' || kind === 'task' ? emLoadProblems_(false) : null,
+    kind === 'check' ? emLoadToday_(false) : null,
+    kind === 'check' && _emReportLoaded ? emLoadReport_(false) : null
+  ]);
+}
+function emBinRestore_(kind, id, btn) {
+  if (btn) btn.disabled = true;
+  emApi_('restoreE3mItem', { kind: kind, id: id }).then(function () { return emBinAfter_(kind); }).catch(function (err) {
+    if (btn) btn.disabled = false;
+    alert(err.message);
+  });
+}
+function emBinPurge_(kind, id, btn) {
+  if (!confirm('Delete this for good? It cannot be brought back after this.')) return;
+  if (btn) btn.disabled = true;
+  emApi_('purgeE3mItem', { kind: kind, id: id }).then(function () { return emLoadBin_(); }).catch(function (err) {
+    if (btn) btn.disabled = false;
+    alert(err.message);
+  });
 }
 
 function emRemember_(checks) {
@@ -541,8 +619,23 @@ function emLoadToday_(showLoading) {
   }).catch(function (err) { host.innerHTML = empireErrorHtml(err.message); });
 }
 
+/**
+ * Square colour for a saved check: red = a problem still open; half red / half green = it had a problem that is now
+ * fixed (Mark fixed, its task done, or checked again); blue = the technician fixed something; green = all good.
+ */
+function emCheckClass_(c) {
+  if (c.problem) {
+    var open = _emProblems.some(function (p) {
+      return p.status === 'open' && p.section === c.section && p.tower === c.tower && (p.floor || '') === (c.floor || '');
+    });
+    return (open || !_emProblemsLoaded) ? 'em-c-bad' : 'em-c-solved';
+  }
+  return c.fixed ? 'em-c-fixed' : 'em-c-ok';
+}
+
 function emRenderToday_() {
   var mo = _emTodayDay;
+  if (!mo || !mo.start) return;
   var today = _emSetup.today;
   // Floors: the newest check of the month. Mechanical: one per room per day.
   var by = {};
@@ -563,7 +656,7 @@ function emRenderToday_() {
           var c = by[s.key + '|' + t + '|' + f];
           if (!c) return '<span class="em-cell em-c-none" title="' + emEsc_(t + ' ' + emFloorLabel_(f) + ' · not checked') + '">' + emEsc_(f) + '</span>';
           done++;
-          var cls = c.problem ? 'em-c-bad' : 'em-c-ok';
+          var cls = emCheckClass_(c);
           return '<button type="button" class="em-cell ' + cls + '" title="' + emEsc_(t + ' ' + emFloorLabel_(f) + ' · ' + emPretty_(c.checkedBy)) + '" onclick="emOpenCheck_(\'' + emEsc_(c.id) + '\')">' + emEsc_(f) + '</button>';
         }).join('');
         h += '<div class="em-tower-row"><div class="em-tower-name"><strong>' + t + '</strong><span>' + done + '/' + floors.length + '</span></div><div class="em-cells">' + cells + '</div></div>';
@@ -579,7 +672,7 @@ function emRenderToday_() {
           if (c) {
             done++;
             if (!fri) due++;
-            return '<button type="button" class="em-cell ' + (c.problem ? 'em-c-bad' : 'em-c-ok') + '" title="' + emEsc_(t + ' · ' + d + ' · ' + emPretty_(c.checkedBy) + ' ' + emTime_(c.updatedAt)) + '" onclick="emOpenCheck_(\'' + emEsc_(c.id) + '\')">' + n + '</button>';
+            return '<button type="button" class="em-cell ' + emCheckClass_(c) + '" title="' + emEsc_(t + ' · ' + d + ' · ' + emPretty_(c.checkedBy) + ' ' + emTime_(c.updatedAt)) + '" onclick="emOpenCheck_(\'' + emEsc_(c.id) + '\')">' + n + '</button>';
           }
           if (d > today) return '<span class="em-cell em-c-none em-c-future" title="' + emEsc_(d) + '">' + n + '</span>';
           if (fri) return '<span class="em-cell em-c-none em-c-fri" title="' + emEsc_(d + ' · Friday') + '">' + n + '</span>';
@@ -749,7 +842,9 @@ function emLoadProblems_(showLoading) {
   if (showLoading && !_emProblems.length) host.innerHTML = empireLoadingHtml();
   return emApi_('getE3mProblems').then(function (d) {
     _emProblems = d.problems || [];
+    _emProblemsLoaded = true;
     emRenderProblems_();
+    if (_emMode === 'desk' && _emTodayDay) emRenderToday_();
   }).catch(function (err) { if (showLoading) host.innerHTML = empireErrorHtml(err.message); });
 }
 
@@ -879,7 +974,7 @@ function emExportTasks_() {
         hours = Math.round((new Date(t.doneAt) - new Date(t.createdAt)) / 360000) / 10;
       }
       aoa.push(['T-' + t.num, emWhen_(t.createdAt), emPretty_(t.createdBy), emSection_(t.section).label, t.tower,
-        t.floor ? emFloorLabel_(t.floor) : '', t.location, t.description, emT('pr_' + t.priority),
+        emFloorsLabel_(t.floor), t.location, t.description, emT('pr_' + t.priority),
         status[t.status] || t.status, t.status === 'done' ? emWhen_(t.doneAt) : '', t.status === 'done' ? emPretty_(t.doneBy) : '',
         hours, t.doneNote || '', (t.photos || []).join('\n'), (t.donePhotos || []).join('\n'),
         p ? 'P-' + p.num : (t.problemId ? 'Yes' : ''), t.voice || '', t.doneVoice || '']);
@@ -976,7 +1071,9 @@ function emOpenTaskForm_(problemId) {
     '<div class="form-row">' +
     '<div class="form-group"><label for="emTfSection">Section</label><select id="emTfSection" onchange="emTfSectionChanged_()">' + emOptions_(emSectionOpts_(), true, 'Choose…') + '</select></div>' +
     '<div class="form-group"><label for="emTfTower">Tower</label><select id="emTfTower">' + emOptions_(emTowerOpts_(), true, 'Choose…') + '</select></div>' +
-    '<div class="form-group"><label for="emTfFloor">Floor</label><select id="emTfFloor">' + emOptions_(emFloorOpts_(), true, '— No floor —') + '</select></div>' +
+    '<div class="form-group em-tf-floors"><label>Floors <span class="dt-sub" id="emTfFloorsSum">none</span></label><div class="em-floor-pick" id="emTfFloors">' +
+    _emSetup.floors.map(function (f) { return '<button type="button" class="em-fp" data-f="' + f + '" onclick="emTfFloorToggle_(this)">' + f + '</button>'; }).join('') +
+    '</div><div class="em-fp-acts"><button type="button" onclick="emTfFloorsAll_(true)">All floors</button><button type="button" onclick="emTfFloorsAll_(false)">Clear</button></div></div>' +
     '</div>' +
     '<div class="form-row">' +
     '<div class="form-group"><label for="emTfLocation">Place (optional)</label><input type="text" id="emTfLocation" maxlength="200" placeholder="e.g. WC-1, service stairs, pump room"></div>' +
@@ -992,10 +1089,34 @@ function emOpenTaskForm_(problemId) {
     document.getElementById('emTfSection').value = p.section;
     emTfSectionChanged_();
     document.getElementById('emTfTower').value = p.tower;
-    document.getElementById('emTfFloor').value = p.floor;
+    emTfFloorsSet_(p.floor ? [p.floor] : []);
     document.getElementById('emTfLocation').value = p.itemLabel;
     document.getElementById('emTfDesc').value = p.note;
   }
+}
+
+/** Task form floors: tap to pick as many as needed (none = the whole tower / no floor). */
+function emTfFloorToggle_(btn) {
+  btn.classList.toggle('on');
+  emTfFloorsSum_();
+}
+function emTfFloorsAll_(on) {
+  Array.prototype.forEach.call(document.querySelectorAll('#emTfFloors .em-fp'), function (b) { b.classList.toggle('on', on); });
+  emTfFloorsSum_();
+}
+function emTfFloorsSet_(list) {
+  Array.prototype.forEach.call(document.querySelectorAll('#emTfFloors .em-fp'), function (b) {
+    b.classList.toggle('on', list.indexOf(b.getAttribute('data-f')) !== -1);
+  });
+  emTfFloorsSum_();
+}
+function emTfFloorsGet_() {
+  return Array.prototype.filter.call(document.querySelectorAll('#emTfFloors .em-fp'), function (b) { return b.classList.contains('on'); })
+    .map(function (b) { return b.getAttribute('data-f'); });
+}
+function emTfFloorsSum_() {
+  var list = emTfFloorsGet_();
+  document.getElementById('emTfFloorsSum').textContent = !list.length ? 'none' : (list.length === _emSetup.floors.length ? 'all ' + list.length : list.length + ' picked');
 }
 
 /** Task form: mechanical can be sent to a shared room (T3-T4 / T2-T5) as well as a tower. */
@@ -1011,7 +1132,7 @@ function emSendTask_(problemId) {
   var body = {
     section: document.getElementById('emTfSection').value,
     tower: document.getElementById('emTfTower').value,
-    floor: document.getElementById('emTfFloor').value,
+    floors: emTfFloorsGet_(),
     location: document.getElementById('emTfLocation').value.trim(),
     priority: document.getElementById('emTfPriority').value,
     description: document.getElementById('emTfDesc').value.trim(),
@@ -1108,6 +1229,11 @@ function emPhToggleLang_() {
   var i = EM_LANGS.indexOf(_emLang);
   _emLang = EM_LANGS[(i + 1) % EM_LANGS.length];
   try { localStorage.setItem(EM_LANG_KEY, _emLang); } catch (e) {}
+  // Task alerts on this phone switch to the new language too.
+  if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && emPushSupported_()) {
+    _emPushSaved = false;
+    emPushSave_(true);
+  }
   emPhApplyLang_();
   emPhRenderAll_();
   if (document.getElementById('emPhItemsWrap').style.display !== 'none') {
@@ -1485,7 +1611,12 @@ function emPhRenderTasks_() {
   var rank = { urgent: 0, high: 1, normal: 2, low: 3 };
   open.sort(function (a, b2) { return (rank[a.priority] - rank[b2.priority]) || (a.num - b2.num); });
   // Done (and cancelled) jobs sit in their own box below, newest first.
-  var closed = _emTasks.filter(function (t) { return t.status !== 'open'; }).sort(function (a, b2) {
+  var monthStart = emMonthOf_(_emSetup.today).start;
+  var closed = _emTasks.filter(function (t) {
+    if (t.status === 'open') return false;
+    var when = emWhen_(t.doneAt || t.updatedAt || t.createdAt).slice(0, 10);
+    return !when || when >= monthStart;
+  }).sort(function (a, b2) {
     return String(b2.doneAt || b2.updatedAt || b2.createdAt).localeCompare(String(a.doneAt || a.updatedAt || a.createdAt));
   });
   if (!open.length && !closed.length) { host.innerHTML = empireEmptyHtml(emT('noTasks'), emT('noTasksHint')); return; }
@@ -1867,7 +1998,7 @@ function emPushSave_(silent) {
     if (!sub) throw new Error('No subscription');
     var raw = JSON.stringify(sub.toJSON());
     // E3's own list keeps every phone of an account (and admins); the older list keeps one phone per account.
-    return fetchJSONRetry({ action: 'saveE3mPushToken', token: empireGetToken(), subscription: raw }, 1, 30000).then(function (d) {
+    return fetchJSONRetry({ action: 'saveE3mPushToken', token: empireGetToken(), subscription: raw, lang: _emLang }, 1, 30000).then(function (d) {
       if (!d || d.ok === false) throw new Error('Not saved');
       return fetchJSONRetry({
         action: 'saveWorkerPushToken', token: empireGetToken(), username: user,

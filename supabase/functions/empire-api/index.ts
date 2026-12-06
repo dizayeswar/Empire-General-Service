@@ -71,7 +71,7 @@ function json(obj: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-02-e3-codes-offlist"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-06-e3m-bin-floors-lang"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 
@@ -234,6 +234,9 @@ Deno.serve(async (req) => {
       saveE3mPushToken: e3m.handleSaveE3mPushToken,
       deleteE3mCheck: e3m.handleDeleteE3mCheck,
       deleteE3mProblem: e3m.handleDeleteE3mProblem,
+      getE3mBin: e3m.handleGetE3mBin,
+      restoreE3mItem: e3m.handleRestoreE3mItem,
+      purgeE3mItem: e3m.handlePurgeE3mItem,
     };
     if (e3mHandlers[action]) {
       let e3mAuth = await verifyTokenSession(String(body.token || ""));

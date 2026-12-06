@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="assets/empire.css?v=2026-09-22-search-pill">
 <link rel="stylesheet" href="assets/empire-civil-worker.css?v=2026-09-22-search-pill">
 <link rel="stylesheet" href="assets/car-park.css?v=2026-11-16-offline">
-<link rel="stylesheet" href="assets/e3-maintenance.css?v=2026-12-01-e3m-voice">
+<link rel="stylesheet" href="assets/e3-maintenance.css?v=2026-12-06-e3m-bin-floors">
 </head>
 <body class="auth-login-visible">
 <div class="login-page show" id="loginPage">
@@ -55,6 +55,7 @@
     <button type="button" class="tab-btn" id="emTabReport" onclick="emDeskTab_('report')">Report</button>
     <button type="button" class="tab-btn" id="emTabProblems" onclick="emDeskTab_('problems')">Problems <span id="emProblemCount" class="side-nav-badge" style="display:none"></span></button>
     <button type="button" class="tab-btn" id="emTabTasks" onclick="emDeskTab_('tasks')">Tasks <span id="emTaskCount" class="side-nav-badge" style="display:none"></span></button>
+    <button type="button" class="tab-btn" id="emTabBin" onclick="emDeskTab_('bin')" style="display:none">🗑 Recycle bin</button>
   </div>
 
   <div id="emPaneToday" class="tab-content active">
@@ -66,7 +67,7 @@
         </div>
         <div class="form-group"><label>&nbsp;</label><button type="button" onclick="emLoadToday_(true)">Refresh</button></div>
       </div>
-      <p class="dt-hint">Painter, carpenter, electrical and plumber check each floor once a month: each square is one floor (G, 1–22). Mechanical is daily (not Friday): each square is one day. <span class="em-legend em-c-ok"></span> checked, all good or fixed · <span class="em-legend em-c-bad"></span> checked, has a problem · <span class="em-legend em-c-none"></span> not checked. Tap a square to see the checklist.</p>
+      <p class="dt-hint">Painter, carpenter, electrical and plumber check each floor once a month: each square is one floor (G, 1–22). Mechanical is daily (not Friday): each square is one day. <span class="em-legend em-c-ok"></span> all good · <span class="em-legend em-c-fixed"></span> technician fixed something · <span class="em-legend em-c-bad"></span> problem still open · <span class="em-legend em-c-solved"></span> had a problem, now fixed · <span class="em-legend em-c-none"></span> not checked. Tap a square to see the checklist.</p>
       <div id="emToday"><p>Loading…</p></div>
     </div>
   </div>
@@ -117,6 +118,14 @@
       </div>
       <p class="dt-hint">A technician marks an item <strong>Problem</strong> when it cannot be fixed now. It stays open until the item is checked Good or Fixed again, its task is done, or you press <strong>Mark fixed</strong>.</p>
       <div id="emPrList"><p>Loading…</p></div>
+    </div>
+  </div>
+
+  <div id="emPaneBin" class="tab-content">
+    <div class="form-section">
+      <div class="dt-actions"><button type="button" onclick="emLoadBin_()">Refresh</button></div>
+      <p class="dt-hint">Admins only. Everything deleted in E3 Maintenance waits here. <strong>Restore</strong> puts it back; <strong>Delete forever</strong> removes it for good.</p>
+      <div id="emBinList"><p>Loading…</p></div>
     </div>
   </div>
 
@@ -224,7 +233,7 @@
 <script src="assets/empire-api.js?v=2026-09-15-sec-acc"></script>
 <script src="assets/empire-auth.js?v=2026-11-30-e3-maintenance"></script>
 <script src="assets/empire-core.js?v=2026-09-15-sec-acc"></script>
-<script src="assets/e3-maintenance-i18n.js?v=2026-12-01-e3m-voice"></script>
-<script src="assets/e3-maintenance-app.js?v=2026-12-02-e3m-task-delete-admin"></script>
+<script src="assets/e3-maintenance-i18n.js?v=2026-12-06-e3m-bin-floors"></script>
+<script src="assets/e3-maintenance-app.js?v=2026-12-06-e3m-bin-floors"></script>
 </body>
 </html>

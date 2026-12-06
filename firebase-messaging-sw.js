@@ -42,7 +42,10 @@ if (typeof FIREBASE_SW_CONFIG !== 'undefined' && FIREBASE_SW_CONFIG && FIREBASE_
   firebase.initializeApp(FIREBASE_SW_CONFIG);
   firebase.messaging().onBackgroundMessage(function (payload) {
     var data = payload && payload.data;
-    var title = (data && data.title) || 'New job assigned';
+    // A web-push alert (E3 Maintenance, HR, Send Task) is already shown by the 'push' listener above.
+    // Firebase sees it too but without its details: showing it again gave a second, empty "New job assigned".
+    if (!data || !data.title) return;
+    var title = data.title;
     var body = (data && data.body) || '';
     var issueId = (data && (data.issueId || data.jobId)) || '';
     var url = notifyUrlForData_(data || {});

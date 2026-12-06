@@ -1,6 +1,7 @@
 import { AuthOk } from "./auth.ts";
 import { nextCounter, sb, selectAllRows } from "./db.ts";
 import { notifyUsers_, sendWebPush_ } from "./fcm.ts";
+import { type AlertLang, e3mItemName, E3M_WORDS } from "./e3m_i18n.ts";
 import {
   type AccessLevel,
   isAdminAccount,
@@ -39,7 +40,8 @@ const TOWERS = ["T2", "T3", "T4", "T5"];
 const MECH_ROOMS = ["T3-T4", "T2-T5"];
 const FLOORS = ["G", ...Array.from({ length: 22 }, (_, i) => String(i + 1))];
 const STATUSES = ["good", "fixed", "problem"];
-const PRIORITIES = ["urgent", "high", "normal", "low"];
+// "low" is no longer offered for new tasks (2026-12-06); old low tasks keep it.
+const PRIORITIES = ["urgent", "high", "normal"];
 const MAX_PHOTOS = 10;
 
 type Item = { key: string; label: string };
@@ -84,6 +86,25 @@ function towersFor(section: Section): string[] {
 }
 function hasFloors(section: Section) {
   return section !== "mechanical";
+}
+
+/**
+ * A task can be for several floors: saved as "3,4,7" (in building order). Accepts a list or "3,4,7".
+ * Unknown floors are dropped.
+ */
+function parseFloors(v: unknown): string {
+  const raw = Array.isArray(v) ? v : String(v ?? "").split(/[\s,;]+/);
+  const want = new Set(raw.map((x) => String(x || "").trim().toUpperCase()).filter(Boolean));
+  return FLOORS.filter((f) => want.has(f)).join(",");
+}
+function floorsText(floor: string, lang: AlertLang): string {
+  const list = String(floor || "").split(",").filter(Boolean);
+  const w = E3M_WORDS[lang];
+  if (!list.length) return "";
+  if (list.length === FLOORS.length) return w.allFloors;
+  const one = (f: string) => f === "G" ? w.ground : f;
+  if (list.length === 1) return list[0] === "G" ? w.ground : w.floor + " " + list[0];
+  return w.floors + " " + list.map(one).join(w.sep);
 }
 
 function fail(message: string, error = "not_allowed") {
@@ -433,7 +454,7 @@ export async function handleDeleteE3mProblem(body: Body, auth: AuthOk) {
   return { ok: true, success: true };
 }
 
-/** Portal: every task (open first). Phone: tasks of my sections — open, and done in the last 14 days. */
+/** Portal: every task (open first). Phone: tasks of my sections — open, and done this month (26th–25th). */
 export async function handleGetE3mTasks(body: Body, auth: AuthOk) {
   const portal = portalLevel(auth);
   const secs = mySections(auth);
@@ -442,7 +463,7 @@ export async function handleGetE3mTasks(body: Body, auth: AuthOk) {
   let rows: Row[];
   if (phone) {
     if (!secs.length) return { ok: true, success: true, tasks: [] };
-    const since = new Date(Date.now() - 14 * 86400000).toISOString();
+    const since = new Date(monthOf(todayBaghdad()).start + "T00:00:00+03:00").toISOString();
     rows = await selectAllRows("e3m_tasks", {
       filter: (q) => q.is("deleted_at", null).in("section", secs).or(`status.eq.open,done_at.gte."${since}"`)
         .order("num", { ascending: false }),
@@ -464,8 +485,7 @@ export async function handleCreateE3mTask(body: Body, auth: AuthOk) {
   // Mechanical tasks may name a shared room (T3-T4 / T2-T5) or one tower.
   const places = section === "mechanical" ? [...MECH_ROOMS, ...TOWERS] : TOWERS;
   if (!places.includes(tower)) return fail("Choose the tower.", "bad_input");
-  const floor = str(body.floor, 3).toUpperCase();
-  if (floor && !FLOORS.includes(floor)) return fail("Unknown floor.", "bad_input");
+  const floor = parseFloors(body.floors ?? body.floor);
   const description = str(body.description, 2000);
   const voice = voiceUrl(body.voice);
   if (!description && !voice) return fail("Write or record what needs to be done.", "bad_input");
@@ -522,47 +542,74 @@ export async function handleSaveE3mPushToken(body: Body, auth: AuthOk) {
     endpoint = "";
   }
   if (!/^https:\/\//i.test(endpoint)) return fail("This phone did not give a push address.", "bad_input");
-  const { error } = await sb().from("e3m_push_tokens").upsert({
+  const lang = ["en", "ckb", "ar"].includes(str(body.lang, 5)) ? str(body.lang, 5) : "en";
+  const row: Row = {
     endpoint,
     username: normalizeWorkerId(auth.username),
     subscription: raw,
+    lang,
     updated_at: new Date().toISOString(),
-  }, { onConflict: "endpoint" });
+  };
+  let { error } = await sb().from("e3m_push_tokens").upsert(row, { onConflict: "endpoint" });
+  if (error && String(error.message || "").includes("lang")) {
+    // Language column not added yet (SQL not run): keep the phone without it.
+    delete row.lang;
+    ({ error } = await sb().from("e3m_push_tokens").upsert(row, { onConflict: "endpoint" }));
+  }
   if (error) throw error;
   return { ok: true, success: true };
 }
 
+/** Title and text of a task alert in one language. The typed description is sent as typed. */
+function alertText(t: Row, lang: AlertLang): { title: string; body: string } {
+  const w = E3M_WORDS[lang];
+  const where = [
+    String(t.tower || ""),
+    floorsText(String(t.floor || ""), lang),
+    t.location ? e3mItemName(String(t.location), lang) : "",
+  ].map((x) => x.trim()).filter(Boolean).join(" · ");
+  const desc = String(t.description || "").replace(/\s+/g, " ").trim() || (t.voice ? w.voice : "");
+  const sec = w[String(t.section)] || String(t.section || "");
+  const pr = t.priority === "urgent" || t.priority === "high" ? " · " + w[String(t.priority)] : "";
+  return {
+    title: (t.priority === "urgent" ? "⚠️ " : "") + "🛠️ T-" + t.num + " · " + w.newTask + " · " + sec + pr,
+    body: where + (desc ? " — " + (desc.length > 120 ? desc.slice(0, 117) + "…" : desc) : ""),
+  };
+}
+
 /**
- * Lock-screen alert to every phone of the section's people that allowed alerts on the E3 page.
- * Technicians with no phone on that list yet still get it on their older (HR list) phone.
- * The server does not know each phone's language, so the title says "New task" in English, Kurdish and Arabic.
+ * Lock-screen alert to every phone of the section's people that allowed alerts on the E3 page,
+ * each in the language that phone's E3 page is set to. Technicians with no phone on that list yet
+ * still get it on their older (HR list) phone, with the title in all three languages.
  * Returns how many phones got it.
  */
 async function alertSection(section: Section, t: Row): Promise<number> {
   try {
-    const floor = String(t.floor || "");
-    const where = [t.tower, floor ? (floor === "G" ? "Ground" : "Floor " + floor) : "", t.location]
-      .map((x) => String(x || "").trim()).filter(Boolean).join(" · ");
-    const desc = String(t.description || "").replace(/\s+/g, " ").trim() || (t.voice ? "🎤 Voice note" : "");
-    const urgent = t.priority === "urgent" ? "⚠️ " : "";
-    const title = urgent + "🛠️ T-" + t.num + " · New task · ئەرکی نوێ · مهمة جديدة";
-    const text = where + " — " + (desc.length > 120 ? desc.slice(0, 117) + "…" : desc);
     const data = { type: "e3m_task", deptPage: "e3-maintenance.html", issueId: String(t.id) };
-
     const people = await sectionPeople(section);
     if (!people.length) return 0;
     const names = people.map((p) => p.username);
-    const phones = await selectAllRows<Row>("e3m_push_tokens", {
-      columns: "endpoint,username,subscription",
-      filter: (q) => q.in("username", names),
-    });
-    const payload = JSON.stringify({ ...data, title, body: text });
+    let phones: Row[];
+    try {
+      phones = await selectAllRows<Row>("e3m_push_tokens", {
+        columns: "endpoint,username,subscription,lang",
+        filter: (q) => q.in("username", names),
+      });
+    } catch (_e) {
+      // Language column not added yet: everyone gets English.
+      phones = await selectAllRows<Row>("e3m_push_tokens", {
+        columns: "endpoint,username,subscription",
+        filter: (q) => q.in("username", names),
+      });
+    }
     let sent = 0;
     const withPhone = new Set<string>();
     for (const ph of phones) {
       withPhone.add(String(ph.username));
+      const lang = (["en", "ckb", "ar"].includes(String(ph.lang)) ? String(ph.lang) : "en") as AlertLang;
+      const msg = alertText(t, lang);
       try {
-        if (await sendWebPush_(String(ph.subscription), payload)) sent++;
+        if (await sendWebPush_(String(ph.subscription), JSON.stringify({ ...data, title: msg.title, body: msg.body }))) sent++;
       } catch (e) {
         // 404 / 410: the phone's address is gone (uninstalled, browser data cleared): forget it.
         const code = Number((e as { statusCode?: number })?.statusCode) || 0;
@@ -573,7 +620,11 @@ async function alertSection(section: Section, t: Row): Promise<number> {
     }
     // Technicians who allowed alerts before this list existed: their phone is on the older list.
     const older = people.filter((p) => !p.admin && !withPhone.has(p.username)).map((p) => p.username);
-    if (older.length) sent += await notifyUsers_(older, title, text, data);
+    if (older.length) {
+      const en = alertText(t, "en");
+      const title = en.title.replace(" · " + E3M_WORDS.en.newTask, " · New task · ئەرکی نوێ · مهمة جديدة");
+      sent += await notifyUsers_(older, title, en.body, data);
+    }
     return sent;
   } catch (_e) {
     return 0; // a missed alert must not undo the task
@@ -634,4 +685,63 @@ export async function handleSetE3mTaskStatus(body: Body, auth: AuthOk) {
       .eq("status", "open");
   }
   return { ok: true, success: true, task: taskToApi(data as Row) };
+}
+
+/* ---------------------------------------------------------------------------------------------------------
+ * Admin: recycle bin. Deleted checklists, problems and tasks (deleted_at set) can be restored or removed for good.
+ * ------------------------------------------------------------------------------------------------------- */
+const BIN_TABLES: Record<string, string> = { check: "e3m_checks", problem: "e3m_problems", task: "e3m_tasks" };
+
+export async function handleGetE3mBin(_body: Body, auth: AuthOk) {
+  if (!isAdmin(auth)) return fail("Only an admin can open the recycle bin.");
+  const deleted = (q: any) => q.not("deleted_at", "is", null).order("deleted_at", { ascending: false });
+  const [checks, problems, tasks] = await Promise.all([
+    selectAllRows<Row>("e3m_checks", { filter: deleted }),
+    selectAllRows<Row>("e3m_problems", { filter: deleted }),
+    selectAllRows<Row>("e3m_tasks", { filter: deleted }),
+  ]);
+  const when = (r: Row) => ({ deletedAt: iso(r.deleted_at), deletedBy: String(r.deleted_by || "") });
+  return {
+    ok: true,
+    success: true,
+    checks: checks.map((r) => ({ ...checkToApi(r), ...when(r) })),
+    problems: problems.map((r) => ({ ...problemToApi(r), ...when(r) })),
+    tasks: tasks.map((r) => ({ ...taskToApi(r), ...when(r) })),
+  };
+}
+
+/** body.kind = check | problem | task, body.id. */
+export async function handleRestoreE3mItem(body: Body, auth: AuthOk) {
+  if (!isAdmin(auth)) return fail("Only an admin can restore.");
+  const table = BIN_TABLES[str(body.kind, 10)];
+  if (!table) return fail("Unknown item.", "bad_input");
+  const { data, error } = await sb().from(table).update({ deleted_at: null, deleted_by: "" })
+    .eq("id", str(body.id, 80)).not("deleted_at", "is", null).select("id").maybeSingle();
+  if (error) {
+    if (String(error.code || "") === "23505") {
+      return fail("That floor (or mechanical day) was filled again after this checklist was deleted. Delete the newer one first if this one should come back.", "conflict");
+    }
+    throw error;
+  }
+  if (!data) return fail("Not found in the recycle bin.", "not_found");
+  return { ok: true, success: true };
+}
+
+export async function handlePurgeE3mItem(body: Body, auth: AuthOk) {
+  if (!isAdmin(auth)) return fail("Only an admin can delete for good.");
+  const kind = str(body.kind, 10);
+  const table = BIN_TABLES[kind];
+  if (!table) return fail("Unknown item.", "bad_input");
+  const id = str(body.id, 80);
+  if (kind === "problem") {
+    // Tasks sent from this problem stay; they just lose the link.
+    await sb().from("e3m_tasks").update({ problem_id: null }).eq("problem_id", id);
+  }
+  if (kind === "task") {
+    await sb().from("e3m_problems").update({ task_id: null }).eq("task_id", id);
+  }
+  const { data, error } = await sb().from(table).delete().eq("id", id).not("deleted_at", "is", null).select("id");
+  if (error) throw error;
+  if (!data || !data.length) return fail("Not found in the recycle bin.", "not_found");
+  return { ok: true, success: true };
 }
