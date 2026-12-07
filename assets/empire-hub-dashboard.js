@@ -321,6 +321,35 @@ function hdLoadCarPark(card) {
   });
 }
 
+/* ---------- 9. UPS: monthly inspections done and units that need attention ---------- */
+/* Same rules as the UPS page (empire-ups-app.js): calendar month, not the 26th billing month. */
+
+function hdUpsNeedsAttention(r) {
+  var u = String(r.upsStatus || '').toLowerCase();
+  var b = String(r.batteryStatus || '').toLowerCase();
+  var a = String(r.acStatus || '').toLowerCase();
+  var c = String(r.roomClean || '').toLowerCase();
+  return u === 'faulty' || b === 'faulty' || a === 'faulty' || a === 'poor' || c === 'no' || !!String(r.alarmFault || '').trim();
+}
+
+function hdLoadUps(card) {
+  var month = hdToday().slice(0, 7);
+  return hdCall({ action: 'getUpsChecks', month: month }).then(function (d) {
+    var rows = hdRows(d, 'rows');
+    var done = 0, attention = 0, faulty = 0;
+    rows.forEach(function (r) {
+      if (r.inspectedThisMonth || r.lastInspectedMonth === month) done++;
+      if (hdUpsNeedsAttention(r)) attention++;
+      var u = String(r.upsStatus || '').toLowerCase(), b = String(r.batteryStatus || '').toLowerCase();
+      if (u === 'faulty' || b === 'faulty') faulty++;
+    });
+    hdSetBody(card, '<div class="hd-stats">' +
+      hdStat(hdFmt(done) + '/' + hdFmt(rows.length), 'Inspected · ' + hdMonthName(month), hdFmt(rows.length - done) + ' left') +
+      hdStat(hdFmt(attention), 'Need attention', hdFmt(faulty) + ' faulty UPS / battery') +
+      '</div>');
+  });
+}
+
 /* ---------- which cards, in which order ---------- */
 
 var HD_CARDS = [
@@ -333,7 +362,7 @@ var HD_CARDS = [
   { key: 'hr', dept: 'hr', load: hdLoadHr },
   { key: 'carpark', dept: 'car park', load: hdLoadCarPark, adminOnly: true },
   { key: 'hse', dept: 'hse', empty: true },
-  { key: 'ups', dept: 'ups', empty: true },
+  { key: 'ups', dept: 'ups', load: hdLoadUps },
   { key: 'asaas', dept: 'asaas', empty: true }
 ];
 
