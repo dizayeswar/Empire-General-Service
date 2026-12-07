@@ -18,6 +18,13 @@ function currentMonth() {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
 }
 
+// Turn a Supabase error into a clear reply so the page shows it instead of acting as if it saved.
+function dbFail(step: string, error: { message?: string } | null | undefined) {
+  const msg = String(error?.message || "unknown database error");
+  console.error("ups " + step + " failed", msg);
+  return { ok: false, success: false, error: "db_error", message: "Database error while " + step + ": " + msg };
+}
+
 function slugPart(s: string) {
   return String(s || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
@@ -215,7 +222,8 @@ export async function handleGetUpsHistory(body: Record<string, unknown>) {
 export async function handleUpdateUpsCheck(body: Record<string, unknown>, auth: AuthOk) {
   const id = String(body.id || "").trim();
   if (!id) return { ok: false, error: "missing_id" };
-  const { data: row } = await sb().from("ups_checks").select("*").eq("id", id).maybeSingle();
+  const { data: row, error: rowErr } = await sb().from("ups_checks").select("*").eq("id", id).maybeSingle();
+  if (rowErr) return dbFail("reading the UPS unit", rowErr);
   if (!row) return { ok: false, error: "not_found" };
   const patch: Record<string, unknown> = {
     updated_at: isoNow(),
@@ -255,7 +263,8 @@ export async function handleUpdateUpsCheck(body: Record<string, unknown>, auth: 
     await logHistory(id, "alarmFault", String(row.alarm_fault || ""), next, auth, "");
     patch.alarm_fault = next;
   }
-  await sb().from("ups_checks").update(patch).eq("id", id);
+  const { error: updErr } = await sb().from("ups_checks").update(patch).eq("id", id);
+  if (updErr) return dbFail("saving the UPS unit", updErr);
   return handleGetUpsCheckDetail({ id });
 }
 
@@ -263,7 +272,8 @@ export async function handleSaveUpsInspection(body: Record<string, unknown>, aut
   const id = String(body.id || body.unitId || "").trim();
   const month = monthKey(body.month) || currentMonth();
   if (!id) return { ok: false, error: "missing_id" };
-  const { data: row } = await sb().from("ups_checks").select("*").eq("id", id).maybeSingle();
+  const { data: row, error: rowErr } = await sb().from("ups_checks").select("*").eq("id", id).maybeSingle();
+  if (rowErr) return dbFail("reading the UPS unit", rowErr);
   if (!row) return { ok: false, error: "not_found" };
 
   const snapshot = {
@@ -275,7 +285,8 @@ export async function handleSaveUpsInspection(body: Record<string, unknown>, aut
     notes: String(body.notes ?? row.notes ?? "").trim(),
   };
   const now = isoNow();
-  const { data: existing } = await sb().from("ups_inspections").select("id").eq("unit_id", id).eq("month", month).maybeSingle();
+  const { data: existing, error: exErr } = await sb().from("ups_inspections").select("id").eq("unit_id", id).eq("month", month).maybeSingle();
+  if (exErr) return dbFail("reading this month's inspection", exErr);
   const inspectionRow = {
     id: existing?.id || crypto.randomUUID(),
     unit_id: id,
@@ -285,7 +296,7 @@ export async function handleSaveUpsInspection(body: Record<string, unknown>, aut
     inspected_by: auth.username,
   };
   const { error: inspError } = await sb().from("ups_inspections").upsert(inspectionRow);
-  if (inspError) console.error("ups inspection save failed", inspError.message);
+  if (inspError) return dbFail("saving the monthly inspection", inspError);
 
   await logHistory(id, "upsStatus", String(row.ups_status || ""), snapshot.ups_status, auth, month);
   await logHistory(id, "batteryStatus", String(row.battery_status || ""), snapshot.battery_status, auth, month);
@@ -316,7 +327,8 @@ export async function handleSaveUpsInspection(body: Record<string, unknown>, aut
     await logHistory(id, apiKey, String(row[col] || ""), next, auth, month);
     patch[col] = next;
   }
-  await sb().from("ups_checks").update(patch).eq("id", id);
+  const { error: updErr } = await sb().from("ups_checks").update(patch).eq("id", id);
+  if (updErr) return dbFail("saving the UPS unit", updErr);
   return handleGetUpsCheckDetail({ id });
 }
 
@@ -336,7 +348,8 @@ export async function handleAddUpsCheck(body: Record<string, unknown>, auth: Aut
   });
   const nextNo = Number(body.no || 0) || (Math.max(0, ...siblings.map((r) => Number(r.no || 0) || 0)) + 1);
   const row = upsRowFromBody({ ...body, id, group, kks, no: nextNo, apartment }, auth);
-  await sb().from("ups_checks").insert(row);
+  const { error: insErr } = await sb().from("ups_checks").insert(row);
+  if (insErr) return dbFail("adding the UPS unit", insErr);
   return handleGetUpsCheckDetail({ id });
 }
 
@@ -344,9 +357,12 @@ export async function handleDeleteUpsCheck(body: Record<string, unknown>, auth: 
   if (!isAdmin(auth)) return { ok: false, success: false, error: "not_allowed" };
   const id = String(body.id || "").trim();
   if (!id) return { ok: false, error: "missing_id" };
-  await sb().from("ups_check_history").delete().eq("check_id", id);
-  await sb().from("ups_inspections").delete().eq("unit_id", id);
-  await sb().from("ups_checks").delete().eq("id", id);
+  const h = await sb().from("ups_check_history").delete().eq("check_id", id);
+  if (h.error) return dbFail("deleting the unit's history", h.error);
+  const i = await sb().from("ups_inspections").delete().eq("unit_id", id);
+  if (i.error) return dbFail("deleting the unit's inspections", i.error);
+  const u = await sb().from("ups_checks").delete().eq("id", id);
+  if (u.error) return dbFail("deleting the UPS unit", u.error);
   return { ok: true, success: true, id };
 }
 
@@ -363,12 +379,14 @@ export async function handleImportUpsChecks(body: Record<string, unknown>, auth:
       skipped++;
       continue;
     }
-    const { data: ex } = await sb().from("ups_checks").select("id").eq("id", row.id).maybeSingle();
+    const { data: ex, error: exErr } = await sb().from("ups_checks").select("id").eq("id", row.id).maybeSingle();
+    if (exErr) return dbFail("checking " + row.id, exErr);
     if (ex && merge) {
       skipped++;
       continue;
     }
-    await sb().from("ups_checks").upsert(row);
+    const { error: upErr } = await sb().from("ups_checks").upsert(row);
+    if (upErr) return { ...dbFail("importing " + row.id, upErr), inserted, updated, skipped };
     if (ex) updated++;
     else inserted++;
   }
@@ -377,9 +395,12 @@ export async function handleImportUpsChecks(body: Record<string, unknown>, auth:
 
 export async function handleClearUpsChecks(body: Record<string, unknown>, auth: AuthOk) {
   if (!isAdmin(auth)) return { ok: false, success: false, error: "not_allowed" };
-  await sb().from("ups_check_history").delete().gte("id", "");
-  await sb().from("ups_inspections").delete().gte("id", "");
+  const h = await sb().from("ups_check_history").delete().gte("id", "");
+  if (h.error) return dbFail("clearing UPS history", h.error);
+  const i = await sb().from("ups_inspections").delete().gte("id", "");
+  if (i.error) return dbFail("clearing monthly inspections", i.error);
   const { count } = await sb().from("ups_checks").select("*", { count: "exact", head: true });
-  await sb().from("ups_checks").delete().gte("id", "");
+  const u = await sb().from("ups_checks").delete().gte("id", "");
+  if (u.error) return dbFail("clearing the UPS register", u.error);
   return { ok: true, success: true, deleted: count || 0 };
 }
