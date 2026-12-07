@@ -1,12 +1,22 @@
 /* Fingerprint tab (HR department) — 2026-11-30, calendar version.
  * Looks like the Leave calendar: one person, one month, one box per day.
  * The box shows the first punch. Green = in by 08:15. Red = after 08:15 (late).
+ * 2026-12-07: some line managers' teams start earlier (HR_FP_LATE_BY_MANAGER). Marwan Deyab Saeed (100195):
+ *   his direct team = in by 08:00, 08:01 is late. Marwan himself and everyone else stay at 08:15.
  * Amber = the machine has one punch only that day. Grey = no fingerprint.
  * Who sees whom is decided by empire-api getHrFingerprint:
  *   HR / admin = everyone (also IDs not on the Employees list), line manager = self + own staff, employee = self.
  * This file builds the whole tab itself, so the locked hr-leave.html only holds the empty section. */
 
 var HR_FP_LATE_AFTER = 8 * 60 + 15; // 08:15 — later than this is late
+/* Line manager code -> late time (minutes after midnight) for that manager's direct team.
+ * Who is in the team comes from the HR Employees list (line manager field), sent by getHrFingerprint. */
+var HR_FP_LATE_BY_MANAGER = { '100195': 8 * 60 }; // Marwan Deyab Saeed — team in by 08:00
+function hrFpLateAfter_(p) {
+  var m = p && p.managerCode ? String(p.managerCode) : '';
+  return Object.prototype.hasOwnProperty.call(HR_FP_LATE_BY_MANAGER, m) ? HR_FP_LATE_BY_MANAGER[m] : HR_FP_LATE_AFTER;
+}
+function hrFpClock_(min) { return hrFpPad_(Math.floor(min / 60)) + ':' + hrFpPad_(min % 60); }
 var HR_FP_COLORS = { ok: '#1f9e5a', late: '#d9534f', one: '#f0ad4e', none: '#f4f6fb', leave: '#2a7de1' };
 var HR_FP_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 var HR_FP_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -37,12 +47,12 @@ function hrFpNiceDate_(iso) {
 }
 
 /* d = [date, weekday, firstPunch, lastPunch, minutes] */
-function hrFpKind_(d) {
+function hrFpKind_(d, lateAfter) {
   if (!d) return 'none';
   if (d[2] && d[2] === d[3]) return 'one';
   var first = hrFpMin_(d[2]);
   if (first == null) return 'none';
-  return first > HR_FP_LATE_AFTER ? 'late' : 'ok';
+  return first > (lateAfter == null ? HR_FP_LATE_AFTER : lateAfter) ? 'late' : 'ok';
 }
 
 /* ---------- leave days (blue) ---------- */
@@ -273,6 +283,7 @@ function hrRenderFingerprint_() {
   (p.days || []).forEach(function (d) { byDate[d[0]] = d; });
   if (p.onList !== false) hrFpLoadLeave_(p.code);
   var leaveMap = hrFpLeaveMap_(p.code);
+  var lateAfter = hrFpLateAfter_(p), lateClock = hrFpClock_(lateAfter);
   var leaveDays = 0;
   var ym = /^(\d{4})-(\d{2})$/.exec(_hrFp.month);
   var year = Number(ym[1]), month = Number(ym[2]) - 1;
@@ -287,10 +298,10 @@ function hrRenderFingerprint_() {
   for (var day = 1; day <= count; day++) {
     var iso = year + '-' + hrFpPad_(month + 1) + '-' + hrFpPad_(day);
     var rec = byDate[iso];
-    var kind = hrFpKind_(rec);
+    var kind = hrFpKind_(rec, lateAfter);
     if (kind !== 'none') n[kind]++;
     if (rec && kind !== 'one') minutes += Number(rec[4]) || 0;
-    if (kind === 'late') lateMin += hrFpMin_(rec[2]) - HR_FP_LATE_AFTER;
+    if (kind === 'late') lateMin += hrFpMin_(rec[2]) - lateAfter;
     var bg = HR_FP_COLORS[kind];
     var fg = kind === 'none' ? '#232a3d' : '#fff';
     var lv = leaveMap[iso];
@@ -316,8 +327,8 @@ function hrRenderFingerprint_() {
     return '<span style="width:12px;height:12px;border-radius:3px;background:' + c + ';border:1px solid ' + (bd || c) + ';display:inline-block;"></span>';
   };
   h += '<div style="display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 2px;font-size:12px;color:#5b6478;">' +
-    '<span style="display:inline-flex;align-items:center;gap:5px;">' + sq(HR_FP_COLORS.ok) + 'In by 08:15</span>' +
-    '<span style="display:inline-flex;align-items:center;gap:5px;">' + sq(HR_FP_COLORS.late) + 'Late (after 08:15)</span>' +
+    '<span style="display:inline-flex;align-items:center;gap:5px;">' + sq(HR_FP_COLORS.ok) + 'In by ' + lateClock + '</span>' +
+    '<span style="display:inline-flex;align-items:center;gap:5px;">' + sq(HR_FP_COLORS.late) + 'Late (after ' + lateClock + ')</span>' +
     '<span style="display:inline-flex;align-items:center;gap:5px;">' + sq(HR_FP_COLORS.one) + 'One punch only</span>' +
     '<span style="display:inline-flex;align-items:center;gap:5px;">' + sq(HR_FP_COLORS.leave) + 'On leave</span>' +
     '<span style="display:inline-flex;align-items:center;gap:5px;">' + sq('linear-gradient(135deg,' + HR_FP_COLORS.leave + ' 50%,' + HR_FP_COLORS.ok + ' 50%)', HR_FP_COLORS.leave) + 'Leave + fingerprint</span>' +
@@ -326,7 +337,7 @@ function hrRenderFingerprint_() {
   // chosen day
   if (_hrFp.day) {
     var r = byDate[_hrFp.day];
-    var k = hrFpKind_(r);
+    var k = hrFpKind_(r, lateAfter);
     h += '<div style="border:1px solid #ead7e3;background:#f3e8ef;border-radius:14px;padding:10px 12px;margin-top:12px;">' +
       '<strong>' + hrFpEsc_(hrFpNiceDate_(_hrFp.day)) + '</strong>';
     var lvd = leaveMap[_hrFp.day];
@@ -340,7 +351,7 @@ function hrRenderFingerprint_() {
     } else {
       h += '<div style="display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px;">' +
         '<span>In: <strong style="color:' + (k === 'late' ? HR_FP_COLORS.late : k === 'ok' ? HR_FP_COLORS.ok : '#232a3d') + ';">' + hrFpEsc_(r[2] || '—') + '</strong>' +
-        (k === 'late' ? ' <span style="color:' + HR_FP_COLORS.late + ';">(' + (hrFpMin_(r[2]) - HR_FP_LATE_AFTER) + ' min late)</span>' : '') + '</span>' +
+        (k === 'late' ? ' <span style="color:' + HR_FP_COLORS.late + ';">(' + (hrFpMin_(r[2]) - lateAfter) + ' min late)</span>' : '') + '</span>' +
         '<span>Out: <strong>' + (k === 'one' ? '—' : hrFpEsc_(r[3] || '—')) + '</strong></span>' +
         '<span>Hours: <strong>' + (k === 'one' ? '—' : hrFpHours_(r[4])) + '</strong></span></div>' +
         (k === 'one' ? '<div style="color:#b26a00;margin-top:4px;">One punch only (' + hrFpEsc_(r[2]) + ') — the other punch is missing.</div>' : '');
