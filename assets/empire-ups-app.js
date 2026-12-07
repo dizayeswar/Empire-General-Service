@@ -1,7 +1,6 @@
 /* UPS — register, monthly checklist, history */
 
 var UPS_DEPT = 'ups';
-var UPS_SEED_URL = 'assets/ups-seed.json?v=2026-08-28-ups-inspect';
 var UPS_GROUPS = [
   { id: '', label: 'All groups' },
   { id: 'wing1', label: 'Wing W1-W11' },
@@ -605,24 +604,15 @@ function upsAddUnit_() {
   });
 }
 
-function upsFetchSeed_() {
-  return fetch(UPS_SEED_URL).then(function (r) { return r.json(); }).then(function (items) {
-    if (!Array.isArray(items)) throw new Error('Seed file invalid');
-    return items;
-  });
-}
-
+// Reset register = empty everything (units, monthly checks, history). It does not load any
+// built-in list: new units are added one by one on the Add unit tab.
 function upsResetSeed_() {
   if (!upsIsAdmin_()) return;
-  if (!confirm('Replace the UPS register with the full building list? History and monthly snapshots will be cleared.')) return;
+  if (!confirm('Delete ALL UPS units, monthly checklists and history? The register will be empty. This cannot be undone.')) return;
   upsSetRefreshSpinning_(true);
-  upsFetchSeed_().then(function (items) {
-    return upsPost_({ action: 'clearUpsChecks', token: upsToken_() }).then(function (cleared) {
-      if (!cleared || cleared.ok === false) throw new Error((cleared && (cleared.message || cleared.error)) || 'Clear failed');
-      return upsPost_({ action: 'importUpsChecks', token: upsToken_(), items: items }, 120000);
-    });
-  }).then(function (d) {
-    if (!d || d.ok === false) throw new Error((d && (d.message || d.error)) || 'Import failed');
+  upsPost_({ action: 'clearUpsChecks', token: upsToken_() }).then(function (d) {
+    if (!d || d.ok === false) throw new Error((d && (d.message || d.error)) || 'Clear failed');
+    _upsHistory = [];
     return upsLoad_(true);
   }).catch(function (e) {
     alert('Reset failed. ' + ((e && e.message) || e));
