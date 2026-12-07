@@ -2675,7 +2675,7 @@ export async function handleGetHrFingerprint(body: Record<string, unknown>, auth
   const known: Record<string, HrPerson> = {};
   people.forEach((p) => { known[p.code] = p; });
   const hhmm = (t: string | null) => (t ? String(t).slice(0, 5) : "");
-  const byCode: Record<string, { code: string; name: string; job: string; department: string; section: string; onList: boolean; mine: boolean; days: [string, string, string, string, number][] }> = {};
+  const byCode: Record<string, { code: string; name: string; job: string; department: string; section: string; managerCode: string; onList: boolean; mine: boolean; days: [string, string, string, string, number][] }> = {};
   const myCode = staff ? "" : (scope[0] ? scope[0].code : "");
   const add = (code: string, fpName: string, fpDept: string) => {
     if (byCode[code]) return byCode[code];
@@ -2686,6 +2686,8 @@ export async function handleGetHrFingerprint(body: Record<string, unknown>, auth
       job: p ? p.job : "",
       department: p ? p.department : fpDept,
       section: p ? p.section : "",
+      // 2026-12-07: line manager code, so the calendar can use a team's own late time (Marwan 100195 = 08:00).
+      managerCode: p && p.route === "line" ? String(p.managerCode || "") : "",
       onList: !!(p && p.active),
       mine: code === myCode,
       days: [],
