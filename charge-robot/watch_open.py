@@ -484,7 +484,8 @@ def mark_paid_ru(ru: str) -> None:
     done = [str(x) for x in (state.get("paid_done") or []) if str(x).startswith("RU-")]
     if ru not in done:
         done.append(ru)
-        state["paid_done"] = done[-ALERTED_KEEP:]
+        # Never trim. Last-80 drop is why skipped RU-886845 / RU-453919 were Pay'd later.
+        state["paid_done"] = done
         save_state(state)
 
 
