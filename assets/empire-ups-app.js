@@ -39,6 +39,8 @@ var _upsSaving = false;
 var _upsActiveTab = 'list';
 
 function upsToken_() { return empireGetToken() || ''; }
+// Writes go through the shared API helper once (no retry, so a save is never sent twice).
+function upsPost_(body, timeoutMs) { return fetchJSONRetry(body, 1, timeoutMs || 60000); }
 function upsEsc_(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
@@ -539,7 +541,7 @@ function upsSaveDetail_() {
   var btn = document.getElementById('upsSaveBtn');
   _upsSaving = true;
   if (btn) btn.disabled = true;
-  fetchJSON(payload).then(function (d) {
+  upsPost_(payload).then(function (d) {
     if (!d || d.ok === false) throw new Error((d && (d.message || d.error)) || 'Save failed');
     var saved = upsNormalizeRow_(d);
     upsApplySaved_(saved);
@@ -558,7 +560,7 @@ function upsDeleteUnit_() {
   var row = upsFindRow_(_upsDetailId);
   if (!row) return;
   if (!confirm('Delete ' + (row.apartment || 'this UPS') + ' and all of its history?')) return;
-  fetchJSON({ action: 'deleteUpsCheck', token: upsToken_(), id: row.id }).then(function (d) {
+  upsPost_({ action: 'deleteUpsCheck', token: upsToken_(), id: row.id }).then(function (d) {
     if (!d || d.ok === false) throw new Error((d && (d.message || d.error)) || 'Delete failed');
     _upsRows = _upsRows.filter(function (r) { return r.id !== row.id; });
     upsCloseDetail_();
@@ -578,7 +580,7 @@ function upsAddUnit_() {
   }
   var btn = document.getElementById('upsAddBtn');
   if (btn) btn.disabled = true;
-  fetchJSON({
+  upsPost_({
     action: 'addUpsCheck',
     token: upsToken_(),
     group: group,
@@ -615,9 +617,9 @@ function upsResetSeed_() {
   if (!confirm('Replace the UPS register with the full building list? History and monthly snapshots will be cleared.')) return;
   upsSetRefreshSpinning_(true);
   upsFetchSeed_().then(function (items) {
-    return fetchJSON({ action: 'clearUpsChecks', token: upsToken_() }).then(function (cleared) {
+    return upsPost_({ action: 'clearUpsChecks', token: upsToken_() }).then(function (cleared) {
       if (!cleared || cleared.ok === false) throw new Error((cleared && (cleared.message || cleared.error)) || 'Clear failed');
-      return fetchJSON({ action: 'importUpsChecks', token: upsToken_(), items: items });
+      return upsPost_({ action: 'importUpsChecks', token: upsToken_(), items: items }, 120000);
     });
   }).then(function (d) {
     if (!d || d.ok === false) throw new Error((d && (d.message || d.error)) || 'Import failed');
