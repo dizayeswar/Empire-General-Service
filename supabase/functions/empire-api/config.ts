@@ -233,6 +233,7 @@ export const DEPT_BY_ACTION: Record<string, string> = {
   addHrBonus: "hr",
   decideHrBonus: "hr",
   cancelHrBonus: "hr",
+  deleteHrBonus: "hr",
   saveHrEmployee: "hr",
   getHrEmployeeSignature: "hr",
   removeHrEmployee: "hr",

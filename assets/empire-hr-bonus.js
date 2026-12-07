@@ -57,6 +57,9 @@
   var STR = {
     en: {
       bonus: 'Bonus',
+      delete: 'Delete',
+      cfDelete: 'Delete bonus request {no} for {name}? This cannot be undone.',
+      deletedMsg: 'Bonus request deleted.',
       keyWait: 'Waiting for director',
       keyOk: 'Approved',
       keyChanged: 'Approved, amount changed',
@@ -130,6 +133,9 @@
     },
     ckb: {
       bonus: 'پاداشت',
+      delete: 'سڕینەوە',
+      cfDelete: 'داواکاری پاداشتی {no} بۆ {name} بسڕدرێتەوە؟ ناگەڕێتەوە.',
+      deletedMsg: 'داواکاری پاداشت سڕایەوە.',
       keyWait: 'چاوەڕوانی بەڕێوەبەر',
       keyOk: 'پەسەندکرا',
       keyChanged: 'پەسەندکرا، بڕ گۆڕدرا',
@@ -209,6 +215,9 @@
     },
     ar: {
       bonus: 'المكافأة',
+      delete: 'حذف',
+      cfDelete: 'حذف طلب المكافأة {no} لـ {name}؟ لا يمكن التراجع عن ذلك.',
+      deletedMsg: 'تم حذف طلب المكافأة.',
       keyWait: 'بانتظار المدير',
       keyOk: 'تمت الموافقة',
       keyChanged: 'تمت الموافقة، تغيّر المبلغ',
@@ -359,6 +368,8 @@
       '#bonus .hb-btn.ok{background:#16794a;border-color:#16794a;color:#fff}' +
       '#bonus .hb-btn.no{background:#fff;border-color:#c0392b;color:#c0392b}' +
       '#bonus .hb-btn.grow{flex:1}' +
+      '#bonus .hb-del-row{justify-content:flex-end;margin-top:10px;padding-top:10px;border-top:1px dashed #eee}' +
+      '#bonus .hb-btn.hb-del{padding:6px 12px;font-size:13px}' +
       '#bonus .hb-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 12px}' +
       '#bonus .hb-tabs button{all:unset;cursor:pointer;padding:7px 12px;border-radius:999px;border:1px solid #e6cddc;background:#faf6f8;color:#8d015d;font-size:14px}' +
       '#bonus .hb-tabs button.on{background:#8d015d;color:#fff;border-color:#8d015d}' +
@@ -634,6 +645,10 @@
         h += '<div class="hb-acts" style="margin-top:10px"><button type="button" class="hb-btn no" data-hb="cancel" data-id="' + esc(r.id) + '"' + (_b.busy ? ' disabled' : '') + '>' + esc(T('takeBack')) + '</button></div>';
       }
     }
+    if (d.canDelete) {
+      h += '<div class="hb-acts hb-del-row"><button type="button" class="hb-btn no hb-del" data-hb="delete" data-id="' + esc(r.id) + '"' +
+        (_b.busy ? ' disabled' : '') + '>' + esc(T('delete')) + '</button></div>';
+    }
     return h + '</div>';
   }
 
@@ -726,6 +741,28 @@
       if (!confirm(T('cfSend', { amount: money(amount, f.currency), name: person ? person.name : T('thisEmployee') }))) return;
       run({ action: 'addHrBonus', empCode: t.getAttribute('data-code'), amount: amount, currency: f.currency, reason: f.reason || '' },
         T('sent'), function () { _b.open = ''; _b.form = null; _b.filter = 'pending_director'; });
+      return;
+    }
+    if (what === 'delete') {
+      var rd = rowById(id);
+      if (!rd || !confirm(T('cfDelete', { name: rd.empName, no: rd.no }))) return;
+      if (_b.busy) return;
+      _b.busy = true;
+      _b.msg = '';
+      render();
+      api({ action: 'deleteHrBonus', bonusId: id }).then(function () {
+        _b.data.rows = (_b.data.rows || []).filter(function (x) { return x.id !== id; });
+        if (_b.act && _b.act.id === id) _b.act = '';
+        _b.msg = T('deletedMsg');
+        _b.msgOk = true;
+      }).catch(function (err) {
+        _b.msg = err.message || T('wrong');
+        _b.msgOk = false;
+      }).then(function () {
+        _b.busy = false;
+        render();
+        badge();
+      });
       return;
     }
     if (what === 'cancel') {

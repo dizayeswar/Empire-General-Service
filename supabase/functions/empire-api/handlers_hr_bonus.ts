@@ -6,7 +6,7 @@
  * Runs inside the company like every HR action (index.ts HR_ACTIONS). No leave-paper code is touched. */
 
 import { AuthOk } from "./auth.ts";
-import { isoNow, sb, selectAllRows } from "./db.ts";
+import { isoNow, sb, selectAllRows, trashRows } from "./db.ts";
 import { notifyUsers_ } from "./fcm.ts";
 import { companiesForUser, currentCompany } from "./company.ts";
 import { isAdminAccount, moduleLevel, normalizeRole, normalizeWorkerId, parseModuleAccess } from "./helpers.ts";
@@ -179,6 +179,7 @@ export async function handleListHrBonus(_body: Record<string, unknown>, auth: Au
     canRequest: staff || line,
     canDecide: director,
     isStaff: staff,
+    canDelete: isAdminAccount(auth.role, auth.moduleAccess),
     message,
     currencies: CURRENCIES,
     people: canAsk
@@ -312,4 +313,17 @@ export async function handleCancelHrBonus(body: Record<string, unknown>, auth: A
   const saved = (data || [])[0] as BonusRow | undefined;
   if (!saved) return { ok: false, success: false, error: "bad_status", message: "The director already decided this request." };
   return { ok: true, success: true, row: rowToApi(saved, me) };
+}
+
+/** Admin only (2026-12-07): remove a bonus request in any status. A copy goes to the shared trash table
+ *  (source "HrBonusRequests") first, so it can be put back if it was deleted by mistake. */
+export async function handleDeleteHrBonus(body: Record<string, unknown>, auth: AuthOk) {
+  if (!isAdminAccount(auth.role, auth.moduleAccess)) return denied("Only an admin can delete a bonus request.");
+  const id = cleanText(body.bonusId, 80);
+  const ex = await getRow(id);
+  if (!ex) return { ok: false, success: false, error: "not_found", message: "This bonus request was not found." };
+  await trashRows("HrBonusRequests", [ex], "delete", normalizeWorkerId(auth.username));
+  const { error } = await sb().from(TABLE).delete().eq("id", ex.id).eq("company", currentCompany());
+  if (error) throw error;
+  return { ok: true, success: true, id: ex.id };
 }
