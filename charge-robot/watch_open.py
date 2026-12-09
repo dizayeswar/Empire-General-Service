@@ -162,6 +162,9 @@ def is_overseas(unit: str) -> bool:
 
 
 def overseas_live() -> bool:
+    """False while skip_overseas is set (user: skip overseas until I say so)."""
+    if load_state().get("skip_overseas") is True:
+        return False
     return OVERSEAS_LIVE.exists()
 
 
