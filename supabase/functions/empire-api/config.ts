@@ -18,6 +18,7 @@ export const CIVIL_WORKER_TEAM: Record<string, string> = {
   mohammed_qasim: "tiles",
   rayan_hazhar: "tiles",
   farman_ahmed: "tiles",
+  samer_nassouh: "plumber",
   sear_samad: "plumber",
   aram_majid: "plumber",
   dlawar_kamal: "plumber",
