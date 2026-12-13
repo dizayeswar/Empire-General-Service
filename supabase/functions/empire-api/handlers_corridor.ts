@@ -1,6 +1,7 @@
 import { AuthOk } from "./auth.ts";
 import { nextCounter, sb, selectAllRows } from "./db.ts";
-import { type AccessLevel, isAdminAccount, moduleLevel } from "./helpers.ts";
+import { sendWebPush_ } from "./fcm.ts";
+import { type AccessLevel, isAdminAccount, moduleLevel, normalizeProjectsField, normalizeWorkerId, parseModuleAccess } from "./helpers.ts";
 
 type Body = Record<string, unknown>;
 type Row = Record<string, unknown>;
@@ -14,7 +15,13 @@ type Row = Record<string, unknown>;
 
 const BUCKET = "corridor-private";
 const PROJECTS: Record<string, string> = { ra: "Royal Apartment", ww: "West Wing", wd: "West Diamond", es: "Empire Square" };
-const PROBLEMS = ["trash", "items", "dirty"];
+const PROBLEMS: Record<string, string> = { trash: "Trash at the door", items: "Things in the corridor", dirty: "Dirty" };
+// A supervisor reports only in the cleaning projects set on their account (Admin → Users). Same split as the
+// cleaning pages: West Wing is buildings 1–11, (New) West Wing is 12–15. Empire Complex and E3 have no apartment list.
+const AREAS = ["ra", "ww", "ww2", "wd", "es"];
+function areaOf(project: string, building: string): string {
+  return project === "ww" && Number(building) >= 12 ? "ww2" : project;
+}
 const MAX_PHOTOS = 4;
 const MAX_BYTES = 50 * 1024 * 1024;
 const LINK_SECONDS = 2 * 3600;
@@ -151,12 +158,28 @@ function canOpen(r: Row, w: Who): boolean {
   return w.invoice !== "none" && (r.status === "confirmed" || r.status === "closed");
 }
 
-/** Every apartment code, so the page can offer project → building → floor → apartment. */
+/** The cleaning projects this account may report in. Admins: all. No project on the account: none. */
+async function reportAreas(auth: AuthOk, w: Who): Promise<string[]> {
+  if (w.admin) return AREAS;
+  if (w.report === "none") return [];
+  const { data, error } = await sb().from("users").select("projects").eq("username", normalizeWorkerId(auth.username)).maybeSingle();
+  if (error) throw error;
+  const mine = normalizeProjectsField((data as Row | null)?.projects, "cleaning");
+  return AREAS.filter((a) => mine.includes(a));
+}
+
+/** Apartment codes for project → building → floor → apartment. Supervisors get only their own projects. */
 export async function handleGetCorridorPlaces(_body: Body, auth: AuthOk) {
   const w = who(auth);
   if (w.report === "none" && w.cctv === "none" && w.invoice === "none") return fail("No access to Corridor Penalties.");
   const rows = await selectAllRows<Row>("carpark_apartments", { columns: "code", filter: (q) => q.order("code") });
-  return { ok: true, success: true, codes: rows.map((r) => String(r.code)).filter((c) => splitCode(c)) };
+  const areas = await reportAreas(auth, w);
+  const desk = w.cctv !== "none" || w.invoice !== "none";
+  const codes = rows.map((r) => String(r.code)).filter((code) => {
+    const c = splitCode(code);
+    return !!c && (desk || areas.includes(areaOf(c.project, c.building)));
+  });
+  return { ok: true, success: true, codes, reportAreas: areas };
 }
 
 /**
@@ -220,6 +243,7 @@ export async function handleAddCorridorCase(body: Body, auth: AuthOk) {
   if (!PROJECTS[project]) return fail("Pick the project.", "bad_input");
   if (!/^[A-Z0-9]+$/.test(building)) return fail("Pick the building.", "bad_input");
   if (!/^[A-Z0-9]+$/.test(floor)) return fail("Pick the floor.", "bad_input");
+  if (!(await reportAreas(auth, w)).includes(areaOf(project, building))) return fail("You can report only in your own project.");
   if (!(await floorExists(project, building, floor))) return fail("That building and floor were not found.", "bad_input");
   const apartment = str(body.apartment, 40).toUpperCase();
   if (apartment) {
@@ -229,7 +253,7 @@ export async function handleAddCorridorCase(body: Body, auth: AuthOk) {
     }
   }
   const problem = str(body.problem);
-  if (!PROBLEMS.includes(problem)) return fail("Pick what the problem is.", "bad_input");
+  if (!PROBLEMS[problem]) return fail("Pick what the problem is.", "bad_input");
 
   const photos = [...new Set((Array.isArray(body.photos) ? body.photos : []).map((p) => str(p, 300)).filter(Boolean))];
   if (!photos.length) return fail("Take a photo first.", "bad_input");
@@ -348,7 +372,7 @@ export async function handleConfirmCorridorCase(body: Body, auth: AuthOk) {
   const video = str(body.videoPath, 300);
   if (!video || !(await uploaded(video, `video/${r.id}`))) return fail("Attach the CCTV video first.", "bad_input");
   const now = new Date().toISOString();
-  return await moveCase(r.id, ["new", "seen"], {
+  const done = await moveCase(r.id, ["new", "seen"], {
     status: "confirmed",
     apartment_code: code,
     video_path: video,
@@ -357,6 +381,64 @@ export async function handleConfirmCorridorCase(body: Body, auth: AuthOk) {
     cctv_at: now,
     ...(r.seen_at ? {} : { seen_by: auth.username, seen_at: now }),
   }, w);
+  if (!done.ok) return done;
+  return { ...done, alerted: await alertInvoiceUsers({ ...r, apartment_code: code }) };
+}
+
+/** This device of an invoice user tapped "Allow alerts". A device that signs in with another account moves to it. */
+export async function handleSaveCorridorPushToken(body: Body, auth: AuthOk) {
+  if (who(auth).invoice !== "write") return fail("Only invoice accounts get these alerts.");
+  const raw = str(body.subscription, 4000);
+  let endpoint = "";
+  try {
+    endpoint = String((JSON.parse(raw) as { endpoint?: string }).endpoint || "");
+  } catch {
+    endpoint = "";
+  }
+  if (!/^https:\/\//i.test(endpoint)) return fail("This device did not give a push address.", "bad_input");
+  const { error } = await sb().from("corridor_push_tokens").upsert({
+    endpoint,
+    username: normalizeWorkerId(auth.username),
+    subscription: raw,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "endpoint" });
+  if (error) throw error;
+  return { ok: true, success: true };
+}
+
+/**
+ * Tell the invoice accounts that a case is ready for its penalty invoice. The account's access is read now, so
+ * someone who lost the access stops getting alerts. Returns how many devices got it.
+ */
+async function alertInvoiceUsers(r: Row): Promise<number> {
+  try {
+    const users = await selectAllRows<Row>("users", { columns: "username,module_access" });
+    const names = users.filter((u) => parseModuleAccess(u.module_access).corridor_invoice === "write")
+      .map((u) => normalizeWorkerId(u.username)).filter(Boolean);
+    if (!names.length) return 0;
+    const devices = await selectAllRows<Row>("corridor_push_tokens", { filter: (q) => q.in("username", names) });
+    const payload = JSON.stringify({
+      type: "corridor_case",
+      deptPage: "corridor.html",
+      issueId: String(r.id),
+      title: `🚪 New penalty case #${r.num} · ${r.apartment_code}`,
+      body: `${PROBLEMS[String(r.problem)] || ""} — CCTV confirmed. Waiting for the invoice.`,
+    });
+    const sent = await Promise.all(devices.map(async (d) => {
+      try {
+        return await sendWebPush_(String(d.subscription), payload);
+      } catch (e) {
+        // 404 / 410: the device's address is gone (uninstalled, browser data cleared): forget it.
+        const code = Number((e as { statusCode?: number })?.statusCode) || 0;
+        if (code === 404 || code === 410) await sb().from("corridor_push_tokens").delete().eq("endpoint", String(d.endpoint));
+        return false;
+      }
+    }));
+    return sent.filter(Boolean).length;
+  } catch (e) {
+    console.error("corridor alert", e);
+    return 0; // a missed alert must not undo the confirmed case
+  }
 }
 
 export async function handleNoProofCorridorCase(body: Body, auth: AuthOk) {
