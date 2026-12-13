@@ -1,12 +1,12 @@
 /* Corridor Penalties — dashboard and monthly report (loads after corridor-app.js).
    Seen by CCTV accounts and admins. Everything about money is for admins only.
-   It counts the cases the desk already loads (_crCases), so it needs no extra server call. */
-var CR_DONE_LIMIT = 300;             /* getCorridorCases sends all open cases but only the newest 300 finished ones */
+   It counts every case (getCorridorStats); the case list itself keeps only the newest finished ones. */
 var CR_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 var _crView = 'cases';
 var _crDashMonth = null;             /* '2026-12', or '' for all months; null until the dashboard is opened */
 var _crXlsx = null;
+var _crStats = null;                 /* every case, without files; null until loaded */
 
 function crCanDash_() { return crLevel_('corridor_cctv') !== 'none'; }
 function crMonthOf_(v) { return crWhen_(v).slice(0, 7); }
@@ -31,7 +31,21 @@ function crSetView_(v) {
     crEl_('crView_' + k).classList.toggle('on', k === _crView);
     crEl_('crView_' + k).setAttribute('aria-pressed', String(k === _crView));
   });
-  if (_crView === 'dash') crDash_();
+  if (_crView === 'dash') crDashLoad_();
+}
+
+/** Get the numbers again and draw. Only while the dashboard is open. */
+function crDashLoad_() {
+  if (_crView !== 'dash') return Promise.resolve();
+  if (!_crStats) crEl_('crDashBody').innerHTML = empireLoadingHtml();
+  return crApi_('getCorridorStats').then(function (d) {
+    _crStats = d.cases || [];
+    crMsg_('crDashMsg', '');
+    crDash_();
+  }).catch(function (err) {
+    if (_crStats) crMsg_('crDashMsg', 'Could not refresh: ' + err.message, true);
+    else crEl_('crDashBody').innerHTML = empireErrorHtml(err.message);
+  });
 }
 
 /** Count rows by a key, biggest first. money: add the penalty amounts instead of counting. */
@@ -58,7 +72,7 @@ function crSteps_(rows) {
 function crDashData_() {
   var m = _crDashMonth;
   var project = crEl_('crDashProject').value;
-  var all = _crCases.filter(function (r) { return !project || r.project === project; });
+  var all = _crStats.filter(function (r) { return !project || r.project === project; });
   var sentIn = function (k) { return all.filter(function (r) { return crMonthOf_(r.createdAt) === k; }); };
   var paidIn = function (k) { return all.filter(function (r) { return r.status === 'closed' && (!k || crMonthOf_(r.closedAt) === k); }); };
   var proven = function (rows) { return rows.filter(function (r) { return r.apartmentCode && (r.status === 'confirmed' || r.status === 'closed'); }); };
@@ -115,10 +129,10 @@ var CR_STEP_HEAD = '<th>Sent</th><th>To check</th><th>Waiting for invoice</th><t
 function crBox_(title, html, cls) { return '<section class="form-section cr-box ' + (cls || '') + '"><h2>' + title + '</h2>' + html + '</section>'; }
 
 function crDash_() {
-  if (_crView !== 'dash') return;
+  if (_crView !== 'dash' || !_crStats) return;
   var now = crMonthOf_(new Date());
   if (_crDashMonth === null) _crDashMonth = now;
-  var first = _crCases.reduce(function (a, r) { var k = crMonthOf_(r.createdAt); return k && k < a ? k : a; }, now);
+  var first = _crStats.reduce(function (a, r) { var k = crMonthOf_(r.createdAt); return k && k < a ? k : a; }, now);
   if (_crDashMonth && _crDashMonth < first) first = _crDashMonth;
   var opts = '<option value="">All months</option>';
   for (var k = now; k >= first; k = crMonthMove_(k, -1)) opts += '<option value="' + k + '">' + crMonthName_(k) + '</option>';
@@ -129,9 +143,6 @@ function crDash_() {
   var s = d.steps;
   var h = '<div class="cr-print-head"><h1>Corridor Penalties — ' + crMonthName_(d.month) + '</h1><p>' +
     (d.project ? crEsc_(d.project.toUpperCase()) : 'All projects') + ' · printed ' + crWhen_(new Date()) + '</p></div>';
-  if (_crCases.filter(function (r) { return r.status === 'closed' || r.status === 'no_proof'; }).length >= CR_DONE_LIMIT) {
-    h += '<div class="cp-error-box">There are more than ' + CR_DONE_LIMIT + ' finished cases. The oldest ones are not counted here, so older months can be too low.</div>';
-  }
   var diff = s.sent - d.before;
   h += '<div class="cr-tiles">' +
     crTile_('Reports sent', s.sent, d.month ? (diff ? Math.abs(diff) + (diff > 0 ? ' more' : ' fewer') + ' than ' : 'Same as ') + crMonthName_(crMonthMove_(d.month, -1)) : '') +
@@ -194,7 +205,7 @@ function crDash_() {
 
 /** Every confirmed case of one apartment, newest first. */
 function crAptCases_(code) {
-  var rows = _crCases.filter(function (r) { return r.apartmentCode === code && (r.status === 'confirmed' || r.status === 'closed'); });
+  var rows = _crStats.filter(function (r) { return r.apartmentCode === code && (r.status === 'confirmed' || r.status === 'closed'); });
   crEl_('crModalBody').innerHTML = '<h2>' + crEsc_(code) + '</h2><p class="dt-hint">' + rows.length + (rows.length === 1 ? ' case' : ' cases') + ' in total</p>' +
     '<div class="dt-table-wrap"><table><thead><tr><th>#</th><th>Sent</th><th>Problem</th><th>Status</th><th></th></tr></thead><tbody>' + rows.map(function (r) {
       return '<tr><td>' + r.num + '</td><td>' + crWhen_(r.createdAt) + '</td><td>' + crEsc_(crProblem_(r.problem)) + '</td><td>' + crBadge_(r.status) + '</td>' +
@@ -249,6 +260,7 @@ function crReportSheets_() {
 }
 
 function crDashExcel_(btn) {
+  if (!_crStats) return;
   btn.disabled = true;
   crMsg_('crDashMsg', '');
   crLoadXlsx_().then(function (XLSX) {

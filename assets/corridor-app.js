@@ -443,7 +443,7 @@ function crLoadDesk_(first) {
     _crCases = crKeepUrls_(res[0].cases || []);
     if (res[1]) _crBin = crKeepUrls_(res[1].cases || []);
     crRenderList_();
-    crDash_();
+    crDashLoad_();
   }).catch(function (err) {
     if (first) crEl_('crList').innerHTML = empireErrorHtml(err.message);
     else crMsg_('crDeskMsg', 'Could not refresh: ' + err.message, true);
