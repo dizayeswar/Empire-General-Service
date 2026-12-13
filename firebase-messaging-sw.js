@@ -140,7 +140,11 @@ var PRECACHE = [
   './assets/empire-hse-app.js',
   './assets/empire-warehouse.css',
   './assets/empire-warehouse-sp.js',
-  './assets/empire-storage.js'
+  './assets/empire-storage.js',
+  './corridor.html',
+  './assets/corridor.css',
+  './assets/corridor-i18n.js',
+  './assets/corridor-app.js'
 ];
 
 self.addEventListener('notificationclick', function (event) {
@@ -312,6 +316,7 @@ function offlineNavigateFallback_(request) {
     if (path.indexOf('charging-electricity') !== -1) return matchPageOrRetry_('./charging-electricity.html', path);
     if (path.indexOf('application') !== -1) return matchPageOrRetry_('./application.html', path);
     if (path.indexOf('car-park') !== -1) return matchPageOrRetry_('./car-park.html', path);
+    if (path.indexOf('corridor') !== -1) return matchPageOrRetry_('./corridor.html', path);
     if (path.indexOf('e3-maintenance') !== -1) return matchPageOrRetry_('./e3-maintenance.html', path);
     if (path.indexOf('fire-issue') !== -1) return matchPageOrRetry_('./fire-issue.html', path);
     if (path.indexOf('hse-department') !== -1) return matchPageOrRetry_('./hse-department.html', path);

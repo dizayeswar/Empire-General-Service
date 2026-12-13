@@ -255,6 +255,9 @@ export const MODULE_ACCESS_KEYS = [
   "e3_maint_electrical",
   "e3_maint_plumber",
   "e3_maint_mechanical",
+  "corridor_report",
+  "corridor_cctv",
+  "corridor_invoice",
 ] as const;
 
 export type ModuleAccessKey = (typeof MODULE_ACCESS_KEYS)[number];
@@ -376,6 +379,9 @@ const MODULE_DEPTS: Record<ModuleAccessKey, string[]> = {
   e3_maint_electrical: ["e3 maintenance"],
   e3_maint_plumber: ["e3 maintenance"],
   e3_maint_mechanical: ["e3 maintenance"],
+  corridor_report: ["corridor"],
+  corridor_cctv: ["corridor"],
+  corridor_invoice: ["corridor"],
 };
 
 export function emptyModuleAccess(): ModuleAccessMap {

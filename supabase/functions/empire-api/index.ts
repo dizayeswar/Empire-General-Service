@@ -24,6 +24,7 @@ import * as users from "./handlers_users.ts";
 import * as carpark from "./handlers_carpark.ts";
 import * as hse from "./handlers_hse.ts";
 import * as e3m from "./handlers_e3m.ts";
+import * as corridor from "./handlers_corridor.ts";
 import { pickCompany, runWithCompany } from "./company.ts";
 
 const CORS = {
@@ -69,7 +70,7 @@ function json(obj: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-06-e3m-bin-floors-lang"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-13-corridor-penalties"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 
@@ -215,6 +216,27 @@ Deno.serve(async (req) => {
       if (!e3mAuth.ok) return json(e3mAuth);
       e3mAuth = await enrichAuthRole(e3mAuth as AuthOk);
       return json(await e3mHandlers[action](body, e3mAuth as AuthOk));
+    }
+
+    // Corridor Penalties: report → CCTV → invoice. Access is checked in handlers_corridor.ts.
+    const corridorHandlers: Record<string, (b: Record<string, unknown>, a: AuthOk) => Promise<unknown>> = {
+      getCorridorPlaces: corridor.handleGetCorridorPlaces,
+      getCorridorUpload: corridor.handleGetCorridorUpload,
+      addCorridorCase: corridor.handleAddCorridorCase,
+      getMyCorridorCases: corridor.handleGetMyCorridorCases,
+      getCorridorCases: corridor.handleGetCorridorCases,
+      openCorridorCase: corridor.handleOpenCorridorCase,
+      confirmCorridorCase: corridor.handleConfirmCorridorCase,
+      noProofCorridorCase: corridor.handleNoProofCorridorCase,
+      closeCorridorCase: corridor.handleCloseCorridorCase,
+      deleteCorridorCase: corridor.handleDeleteCorridorCase,
+      restoreCorridorCase: corridor.handleRestoreCorridorCase,
+    };
+    if (corridorHandlers[action]) {
+      let crAuth = await verifyTokenSession(String(body.token || ""));
+      if (!crAuth.ok) return json(crAuth);
+      crAuth = await enrichAuthRole(crAuth as AuthOk);
+      return json(await corridorHandlers[action](body, crAuth as AuthOk));
     }
 
     const requiredDept = TRASH_ACTIONS[action] ? String(body.dept || "") : DEPT_BY_ACTION[action];

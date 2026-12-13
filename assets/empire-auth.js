@@ -490,7 +490,8 @@ function empireCanAccessDept(requiredDept) {
     'car park': ['car_park', 'car_park_security'],
     'e3 maintenance': [
       'e3_maint', 'e3_maint_painter', 'e3_maint_carpenter', 'e3_maint_electrical', 'e3_maint_plumber', 'e3_maint_mechanical'
-    ]
+    ],
+    corridor: ['corridor_report', 'corridor_cctv', 'corridor_invoice']
   };
   function moduleAllowsDeptToken(token) {
     var keys = moduleKeysByDept[token];
@@ -581,7 +582,8 @@ var EMPIRE_DEPT_HOME = {
   charging: 'charging-electricity.html',
   hr: 'hr-department.html',
   'car park': 'car-park.html',
-  'e3 maintenance': 'e3-maintenance.html'
+  'e3 maintenance': 'e3-maintenance.html',
+  corridor: 'corridor.html'
 };
 
 var EMPIRE_LOGIN_PAGE = 'index.html';

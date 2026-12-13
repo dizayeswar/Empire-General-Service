@@ -19,6 +19,7 @@ Web dashboards for Empire World departments: cleaning, civil, electrical, HSE, a
 | **Charge robot** | `charge-robot/` — local NovaSys electricity charge tool (laptop only, not the live site). See `charge-robot/CHARGE-ROBOT.md` |
 | **HSE** | `hse-inspection.html` — observation register + action plan, incidents & alarms, safety performance, monthly report (Excel / PDF) |
 | **Car Park** | `car-park.html` — security reports wrong parking (photo + plate); apartment gets an automatic WhatsApp warning; portal keeps apartment phones, car plates and a 1st / 2nd / 3rd warning dashboard |
+| **Corridor Penalties** | `corridor.html` — cleaning supervisor reports trash / items / dirt in a corridor (photos), CCTV finds the apartment and attaches the clip, the penalty invoice closes the case. Files are in the private bucket `corridor-private`; supervisors see only the status |
 
 ---
 

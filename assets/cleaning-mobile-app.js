@@ -1881,12 +1881,27 @@
     return !!(d && (d.ok || d.success) && d.token);
   }
 
+  /* Corridor Penalties button: only for accounts with "Report problems" ticked. Access is read again from the
+     server, so it shows without a new login after the admin ticks it. */
+  function setupCorridorBtn() {
+    var btn = document.getElementById('cmCorridorBtn');
+    if (!btn) return;
+    function draw() { btn.style.display = empireModuleLevel('corridor_report') === 'write' ? 'block' : 'none'; }
+    draw();
+    fetchJSONRetry({ action: 'getPerms', token: empireGetToken() }, 1, 20000, { skipAuthLogout: true }).then(function (d) {
+      if (!d || !d.ok || !d.moduleAccess) return;
+      empireAuthSet('moduleAccess', JSON.stringify(d.moduleAccess));
+      draw();
+    }).catch(function () {});
+  }
+
   function enterApp() {
     document.body.classList.add('cleaning-supervisor-mode');
     showView('app');
     if (typeof cleaningSetLang === 'function') cleaningSetLang(cleaningGetLang());
     applyLangUi();
     setupPush();
+    setupCorridorBtn();
     scheduleDailyLocalReminder();
     var cached = readLocalPhotos();
     state.photos = dedupePhotoList(mergeStickyIntoPhotos(cached));
