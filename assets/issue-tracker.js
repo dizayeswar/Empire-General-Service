@@ -282,7 +282,9 @@ function assignWorkersPickerHtml(selectedIds, className, issueId, locked) {
   locked = !!locked;
   var h = '';
   tradeGroups().forEach(function (g) {
-    var members = civilWorkersForTeam(g.id);
+    var members = civilWorkersForTeam(g.id).filter(function (w) {
+      return !w.left || selectedIds.indexOf(String(w.id).toLowerCase()) !== -1;
+    });
     if (!members.length) return;
     h += '<div class="assign-team-group"><div class="assign-team-label">' + g.label + '</div><div class="assign-worker-grid">';
     members.forEach(function (w) {

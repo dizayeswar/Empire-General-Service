@@ -60,7 +60,7 @@ var ISSUE_CONFIGS = {
         { id: 'farman_ahmed', name: 'Farman Ahmed' }
       ],
       plumber: [
-        { id: 'sear_samad', name: 'Sear Samad' },
+        { id: 'sear_samad', name: 'Sear Samad', left: true }, /* left the company: kept so old issues show the name, not offered for new work */
         { id: 'aram_majid', name: 'Aram Majid' },
         { id: 'dlawar_kamal', name: 'Dlawar Kamal' },
         { id: 'shwan_ali', name: 'Shwan Ali' },
