@@ -516,6 +516,7 @@ function crCloseModal_() {
   crEl_('crModal').classList.remove('show');
   crEl_('crModalBody').innerHTML = '';
   _crOpen = null;
+  crDropClear_();
 }
 
 function crKv_(label, html) { return html ? '<div><span>' + label + '</span><span>' + html + '</span></div>' : ''; }
@@ -545,7 +546,7 @@ function crRenderCase_() {
 
   if ((r.status === 'new' || r.status === 'seen') && _crMeta.canCctv) {
     h += '<div class="cr-step"><h3>Check the camera</h3><div class="form-row" id="crAptPick"></div>' +
-      '<div class="form-group"><label for="crFile">CCTV video (up to 50 MB)</label><input type="file" id="crFile" accept="video/*,.mkv,.avi"></div>' +
+      '<div class="form-group"><label for="crFile">CCTV video (up to 50 MB)</label><div class="cr-drop" id="crDrop"></div></div>' +
       '<div class="form-group"><label for="crNote">Note (needed only when there is no proof)</label><textarea id="crNote" rows="2" maxlength="1000"></textarea></div>' +
       '<div class="cr-bar" id="crBar"><i></i></div><p id="crStepMsg" class="dt-msg" aria-live="polite"></p>' +
       '<div class="dt-actions"><button type="button" class="dt-primary" onclick="crConfirm_()">Confirm and send for invoice</button>' +
@@ -554,12 +555,13 @@ function crRenderCase_() {
   if (r.status === 'confirmed' && _crMeta.canInvoice) {
     h += '<div class="cr-step"><h3>Penalty invoice</h3>' +
       '<div class="form-group"><label for="crAmount">Amount (IQD)</label><input type="text" inputmode="numeric" id="crAmount" autocomplete="off" placeholder="e.g. 50,000" oninput="crAmountType_(this)"></div>' +
-      '<div class="form-group"><label for="crFile">Invoice paper (photo or PDF)</label><input type="file" id="crFile" accept="image/*,application/pdf"></div>' +
+      '<div class="form-group"><label for="crFile">Invoice paper (photo or PDF)</label><div class="cr-drop" id="crDrop"></div></div>' +
       '<div class="cr-bar" id="crBar"><i></i></div><p id="crStepMsg" class="dt-msg" aria-live="polite"></p>' +
       '<div class="dt-actions"><button type="button" class="dt-primary" onclick="crCloseCase_()">Attach invoice and close case</button></div></div>';
   }
   if (_crMeta.admin) h += '<div class="dt-actions"><button type="button" class="dt-danger" onclick="crDelete_(this)">Delete case</button></div>';
   crEl_('crModalBody').innerHTML = h;
+  crDropClear_();
   if (crEl_('crAptPick')) {
     // Start from the reported place; CCTV may find that it came from another floor or building.
     var apt = r.reportedApartment ? r.reportedApartment.split('-')[3] : '';
@@ -606,15 +608,80 @@ function crRunStep_(text, job, done) {
   });
 }
 
-function crPickedFile_(allowed, what) {
-  var f = crEl_('crFile').files[0];
-  if (!f) { crMsg_('crStepMsg', 'Attach the ' + what + ' first.', true); return null; }
-  if (allowed.indexOf(crExt_(f)) === -1) { crMsg_('crStepMsg', 'This file type is not allowed. Use: ' + allowed.join(', '), true); return null; }
-  if (f.size > CR_MAX_BYTES) {
-    crMsg_('crStepMsg', 'This file is ' + Math.ceil(f.size / 1048576) + ' MB. The limit is 50 MB' + (what === 'CCTV video' ? ' — export a shorter clip.' : '.'), true);
-    return null;
+// The attach box: click it, drag a file onto the case window, or paste with Ctrl+V.
+var _crFile = null;      /* the checked file that will be uploaded */
+var _crFileUrl = '';     /* its local preview */
+
+function crIsVideoStep_() { return !!crEl_('crAptPick'); }
+
+/** Says why a file cannot be used, or ''. */
+function crFileProblem_(f) {
+  var video = crIsVideoStep_();
+  var allowed = video ? CR_VIDEO_EXT : CR_INVOICE_EXT;
+  if (allowed.indexOf(crExt_(f)) === -1) return 'This file type is not allowed. Use: ' + allowed.join(', ');
+  if (f.size > CR_MAX_BYTES) return 'This file is ' + Math.ceil(f.size / 1048576) + ' MB. The limit is 50 MB' + (video ? ' — export a shorter clip.' : '.');
+  return f.size ? '' : 'This file is empty.';
+}
+
+function crTakeFiles_(files) {
+  if (_crUploading || !crEl_('crDrop') || !files || !files.length) return;
+  var bad = files.length > 1 ? 'Attach one file only.' : crFileProblem_(files[0]);
+  if (bad) { crMsg_('crStepMsg', bad, true); crEl_('crFile').value = ''; return; }
+  crDropClear_();
+  _crFile = files[0];
+  _crFileUrl = URL.createObjectURL(_crFile);
+  crMsg_('crStepMsg', '');
+  crDropDraw_();
+}
+
+function crDropClear_() {
+  if (_crFileUrl) URL.revokeObjectURL(_crFileUrl);
+  _crFile = null;
+  _crFileUrl = '';
+  crDropDraw_();
+}
+
+function crDropDraw_() {
+  var box = crEl_('crDrop');
+  if (!box) return;
+  var video = crIsVideoStep_();
+  var input = '<input type="file" id="crFile" class="cr-drop-input" accept="' + (video ? 'video/*,.mkv,.avi' : 'image/*,application/pdf') + '" onchange="crTakeFiles_(this.files)">';
+  box.classList.toggle('has-file', !!_crFile);
+  if (!_crFile) {
+    box.innerHTML = input + '<label for="crFile" class="cr-drop-empty"><b>' + (video ? '🎥 Click to choose the video' : '📄 Click to choose the invoice') + '</b>' +
+      '<span>or drag it here, or copy the file and press Ctrl+V</span></label>';
+    return;
   }
-  return f;
+  // A preview that this browser cannot show (some .avi / .mkv clips) is hidden; the file still uploads.
+  var preview = video ? '<video controls preload="metadata" src="' + _crFileUrl + '" onerror="this.remove()"></video>'
+    : crExt_(_crFile) === 'pdf' ? '' : '<img src="' + _crFileUrl + '" alt="Invoice preview" onerror="this.remove()">';
+  box.innerHTML = input + preview + '<div class="cr-drop-file"><span><b>✓ ' + crEsc_(_crFile.name) + '</b> ' +
+    (_crFile.size < 1048576 ? Math.ceil(_crFile.size / 1024) + ' KB' : (_crFile.size / 1048576).toFixed(1) + ' MB') + '</span>' +
+    '<button type="button" onclick="crEl_(\'crFile\').click()">Change</button><button type="button" onclick="crDropClear_()">Remove</button></div>';
+}
+
+document.addEventListener('paste', function (e) {
+  var d = e.clipboardData;
+  if (!crEl_('crDrop') || !d || !d.files.length) return;
+  // Text copied from Word or Excel also carries a picture: typing fields still get the text.
+  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) && d.getData('text/plain')) return;
+  e.preventDefault();
+  crTakeFiles_(d.files);
+});
+['dragover', 'dragleave', 'drop'].forEach(function (type) {
+  document.addEventListener(type, function (e) {
+    var box = crEl_('crDrop');
+    if (!box || !e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types, 'Files') === -1) return;
+    // Anywhere in the window counts, so a missed drop does not open the video in place of the page.
+    e.preventDefault();
+    box.classList.toggle('over', type === 'dragover');
+    if (type === 'drop') crTakeFiles_(e.dataTransfer.files);
+  });
+});
+
+function crPickedFile_(what) {
+  if (!_crFile) crMsg_('crStepMsg', 'Attach the ' + what + ' first.', true);
+  return _crFile;
 }
 
 function crProgress_(p) {
@@ -626,7 +693,7 @@ function crProgress_(p) {
 function crConfirm_() {
   var v = crAptValues_();
   if (!v.every(Boolean)) { crMsg_('crStepMsg', 'Pick the apartment you saw on the camera.', true); return; }
-  var f = crPickedFile_(CR_VIDEO_EXT, 'CCTV video');
+  var f = crPickedFile_('CCTV video');
   if (!f) return;
   var id = _crOpen.id;
   var note = crEl_('crNote').value.trim();
@@ -648,7 +715,7 @@ function crNoProof_() {
 function crCloseCase_() {
   var amount = Number(crEl_('crAmount').value.replace(/\D/g, ''));
   if (!amount) { crMsg_('crStepMsg', 'Write the penalty amount in IQD.', true); crEl_('crAmount').focus(); return; }
-  var f = crPickedFile_(CR_INVOICE_EXT, 'invoice paper');
+  var f = crPickedFile_('invoice paper');
   if (!f) return;
   var id = _crOpen.id;
   crRunStep_('Uploading…', function () {
