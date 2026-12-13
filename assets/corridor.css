@@ -44,6 +44,19 @@ html[data-theme="dark"] .cr-st-closed { color:#4fd1a5; }
 .cr-step label, .cr-field label { display:block; font-size:13px; font-weight:700; margin-bottom:5px; }
 .cr-step select, .cr-step input, .cr-step textarea, .cr-field select, .cr-field textarea { width:100%; }
 .cr-step .form-group { margin-bottom:12px; }
+.cr-drop { position:relative; border:2px dashed var(--accent2); border-radius:14px; background:var(--panel); }
+.cr-drop.has-file { border-style:solid; padding:12px; }
+.cr-drop.over { background:rgba(41,98,180,0.14); }
+.cr-step .cr-drop-input { position:absolute; width:1px; height:1px; padding:0; border:0; opacity:0; overflow:hidden; clip-path:inset(50%); }
+.cr-drop-input:focus-visible + label { outline:3px solid var(--accent2); outline-offset:3px; border-radius:12px; }
+.cr-step .cr-drop-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; min-height:120px; padding:18px; margin:0; text-align:center; cursor:pointer; }
+.cr-drop-empty b { font-size:17px; }
+.cr-drop-empty span { font-size:14px; font-weight:500; opacity:.8; }
+.cr-drop video, .cr-drop img { display:block; width:100%; max-height:260px; object-fit:contain; border-radius:10px; background:#000; margin-bottom:10px; }
+.cr-drop img { background:none; }
+.cr-drop-file { display:flex; align-items:center; flex-wrap:wrap; gap:8px; font-size:14px; }
+.cr-drop-file span { flex:1; min-width:160px; overflow-wrap:anywhere; }
+.cr-drop-file button { padding:8px 14px; }
 .cr-bar { height:8px; border-radius:99px; background:var(--card-border); overflow:hidden; margin:8px 0; display:none; }
 .cr-bar.show { display:block; }
 .cr-bar i { display:block; height:100%; width:0; background:var(--accent2); transition:width .2s; }
