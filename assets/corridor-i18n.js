@@ -3,6 +3,7 @@ var CR_LANG_KEY = 'empire_cleaning_lang';
 var CR_STRINGS = {
   en: {
     langToggle: 'کوردی', title: 'Corridor problems', back: '← Cleaning', hub: 'Hub', desk: 'Desk',
+    noProject: 'No project is set for your account. Ask the admin to set it.',
     sProject: 'Project', sPlace: 'Building and floor', building: 'Building', floor: 'Floor',
     apartment: 'Apartment (only if you are sure)', pick: 'Choose…', notSure: 'I am not sure',
     sPhoto: 'Photos', takePhoto: '📷 Take photo', morePhoto: '📷 Add another photo', remove: 'Remove',
@@ -15,6 +16,7 @@ var CR_STRINGS = {
   },
   ckb: {
     langToggle: 'English', title: 'کێشەکانی کۆریدۆر', back: '← پاککردنەوە', hub: 'سەرەکی', desk: 'ئۆفیس',
+    noProject: 'هیچ پرۆژەیەک بۆ هەژمارەکەت دیاری نەکراوە. داوا لە ئەدمین بکە دیاری بکات.',
     sProject: 'پرۆژە', sPlace: 'باڵەخانە و نهۆم', building: 'باڵەخانە', floor: 'نهۆم',
     apartment: 'ئەپارتمێنت (تەنها ئەگەر دڵنیایت)', pick: 'هەڵبژێرە…', notSure: 'دڵنیا نیم',
     sPhoto: 'وێنەکان', takePhoto: '📷 وێنە بگرە', morePhoto: '📷 وێنەیەکی تر زیاد بکە', remove: 'لابردن',

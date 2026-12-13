@@ -1,6 +1,23 @@
 /* Corridor Penalties (loads after car-park.css, which holds the shared desk / phone look) */
 #crDeskApp { display:none; }
 #crDeskApp.show { display:block; }
+.cr-push { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 16px; margin-bottom:16px; border-radius:12px; background:rgba(214,137,16,0.12); border:2px solid #d68910; font-size:14px; font-weight:600; }
+.cr-push[hidden], .cr-push button[hidden] { display:none; }
+.cr-push span { flex:1; min-width:200px; line-height:1.4; }
+#crList td strong { white-space:nowrap; }
+.cp-opt.cr-fixed { cursor:default; grid-column:1 / -1; }
+/* The invoice user opens alerts on a phone: each case becomes a card instead of a wide table row. */
+@media (max-width:640px) {
+  #crList thead { display:none; }
+  #crList table, #crList tbody { display:block; }
+  #crList tr { display:grid; grid-template-columns:64px 1fr auto; gap:4px 12px; padding:14px 2px; border-bottom:2px solid var(--card-border); }
+  #crList td { display:block; padding:0; border:0; grid-column:2 / -1; }
+  #crList td:nth-child(1) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  #crList td:nth-child(2) { grid-column:1; grid-row:1 / span 3; }
+  #crList td:nth-child(3) { grid-column:2; }
+  #crList td:nth-child(6) { grid-column:3; grid-row:1; }
+  #crList td:last-child button { width:100%; margin-top:8px; }
+}
 .cr-chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
 .cr-chip { padding:9px 14px; border-radius:999px; border:2px solid var(--card-border); background:var(--panel); color:var(--text); box-shadow:none; font-weight:700; font-size:13px; }
 .cr-chip.on { background:var(--accent2); border-color:var(--accent2); color:#fff; }

@@ -5,6 +5,14 @@ var CR_PROJECTS = [
   { key: 'wd', short: 'WD', name: 'West Diamond' },
   { key: 'es', short: 'ES', name: 'Empire Square' }
 ];
+/* Where a supervisor reports: the cleaning projects set on the account. West Wing = 1–11, (New) West Wing = 12–15. */
+var CR_AREAS = [
+  { key: 'ra', project: 'ra', short: 'RA', name: 'Royal Apartment' },
+  { key: 'ww', project: 'ww', short: 'WW', name: 'West Wing' },
+  { key: 'ww2', project: 'ww', short: 'WW', name: '(New) West Wing' },
+  { key: 'wd', project: 'wd', short: 'WD', name: 'West Diamond' },
+  { key: 'es', project: 'es', short: 'ES', name: 'Empire Square' }
+];
 var CR_PROBLEMS = [{ key: 'trash', icon: '🗑️' }, { key: 'items', icon: '📦' }, { key: 'dirty', icon: '🧽' }];
 var CR_STATUS = {
   new: 'New', seen: 'Seen by CCTV', confirmed: 'Waiting for invoice', no_proof: 'No proof', closed: 'Closed'
@@ -18,6 +26,7 @@ var CR_INVOICE_EXT = ['pdf', 'jpg', 'jpeg', 'png', 'webp'];
 
 var _crMode = '';
 var _crCodes = [];
+var _crAreas = null;                 /* CR_AREAS this account may report in; null until the server answers */
 var _crPlacesPromise = null;
 var _crCases = [];
 var _crBin = [];
@@ -91,7 +100,10 @@ function crKeepUrls_(rows) {
 
 function crPlaces_() {
   if (_crPlacesPromise) return _crPlacesPromise;
-  _crPlacesPromise = crApi_('getCorridorPlaces').then(function (d) { _crCodes = d.codes || []; return _crCodes; });
+  _crPlacesPromise = crApi_('getCorridorPlaces').then(function (d) { 
+    _crCodes = d.codes || [];
+    _crAreas = CR_AREAS.filter(function (a) { return (d.reportAreas || []).indexOf(a.key) !== -1; });
+  });
   _crPlacesPromise.catch(function () { _crPlacesPromise = null; });
   return _crPlacesPromise;
 }
@@ -181,6 +193,13 @@ function crSwitchMode_(mode) {
       return '<option value="' + p.key + '">' + p.short + ' — ' + crEsc_(p.name) + '</option>';
     }).join('');
     crLoadDesk_(true);
+    crPushSync_();
+    // Tapping an alert opens corridor.html?job=<case id>: show that case once.
+    var job = new URLSearchParams(location.search).get('job');
+    if (job) {
+      history.replaceState(null, '', location.pathname);
+      crOpenCase_(job);
+    }
   } else {
     crPhoneInit_();
   }
@@ -196,15 +215,29 @@ function crReload_() {
 // ---------------------------------------------------------------------------
 
 function crPhoneBlank_() {
-  var project = '';
-  try { project = localStorage.getItem('cr_project_' + crMe_()) || ''; } catch (e) {}
-  _crPh = { id: crUuid_(), project: project, building: '', floor: '', apartment: '', problem: '', photos: [], reading: false, busy: false };
+  _crPh = { id: crUuid_(), area: '', building: '', floor: '', apartment: '', problem: '', photos: [], reading: false, busy: false };
+  crPhoneArea_();
+}
+
+function crArea_() { return (_crAreas || []).filter(function (a) { return a.key === _crPh.area; })[0] || null; }
+
+/** One project on the account: it is set and cannot be changed. Several: start on the last one used. */
+function crPhoneArea_() {
+  if (!_crAreas || crArea_()) return;
+  var last = '';
+  try { last = localStorage.getItem('cr_project_' + crMe_()) || ''; } catch (e) {}
+  _crPh.area = _crAreas.length === 1 ? _crAreas[0].key : last;
+  if (!crArea_()) _crPh.area = '';
 }
 
 function crPhoneInit_() {
   if (!_crPh) crPhoneBlank_();
   crPhoneText_();
-  crPlaces_().then(crPhoneSync_).catch(function (err) { crPhResult_(err.message, 'bad'); });
+  crPlaces_().then(function () {
+    crPhoneArea_();
+    crPhoneText_();
+    if (!_crAreas.length) crPhResult_(crT_('noProject'), 'bad');
+  }).catch(function (err) { crPhResult_(err.message, 'bad'); });
   crLoadMine_(true);
 }
 
@@ -220,8 +253,10 @@ function crPhoneText_() {
   crEl_('crPhoneApp').classList.toggle('cr-rtl', _crLang === 'ckb');
   Array.prototype.forEach.call(document.querySelectorAll('[data-cr]'), function (el) { el.textContent = crT_(el.getAttribute('data-cr')); });
   crEl_('crPhoneBack').textContent = crT_(crCanDesk_() ? 'desk' : (empireIsCleaningSupervisor() ? 'back' : 'hub'));
-  crEl_('crPhProjects').innerHTML = CR_PROJECTS.map(function (p) {
-    return '<button type="button" class="cp-opt" data-v="' + p.key + '" onclick="crPhPick_(\'project\',\'' + p.key + '\')"><strong>' + p.short + '</strong><span>' + crEsc_(p.name) + '</span></button>';
+  crEl_('crPhProjects').innerHTML = (_crAreas || []).map(function (p) {
+    var inner = '<strong>' + p.short + '</strong><span>' + crEsc_(p.name) + '</span>';
+    if (_crAreas.length === 1) return '<div class="cp-opt cr-fixed" data-v="' + p.key + '">' + inner + '</div>';
+    return '<button type="button" class="cp-opt" data-v="' + p.key + '" onclick="crPhPick_(\'area\',\'' + p.key + '\')">' + inner + '</button>';
   }).join('');
   crEl_('crPhProblems').innerHTML = CR_PROBLEMS.map(function (p) {
     return '<button type="button" class="cp-opt" data-v="' + p.key + '" onclick="crPhPick_(\'problem\',\'' + p.key + '\')"><strong>' + p.icon + '</strong><span>' + crEsc_(crT_(p.key)) + '</span></button>';
@@ -232,7 +267,7 @@ function crPhoneText_() {
 function crPhPick_(k, v) {
   if (_crPh.busy) return;
   _crPh[k] = v;
-  if (k === 'project') {
+  if (k === 'area') {
     _crPh.building = _crPh.floor = _crPh.apartment = '';
     try { localStorage.setItem('cr_project_' + crMe_(), v); } catch (e) {}
   }
@@ -243,17 +278,21 @@ function crPhPick_(k, v) {
 
 function crPhoneSync_() {
   var s = _crPh;
-  [['crPhProjects', s.project], ['crPhProblems', s.problem]].forEach(function (x) {
+  [['crPhProjects', s.area], ['crPhProblems', s.problem]].forEach(function (x) {
     Array.prototype.forEach.call(crEl_(x[0]).children, function (b) {
       var on = b.getAttribute('data-v') === x[1];
       b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (b.tagName === 'BUTTON') b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   });
-  var p1 = s.project ? s.project.toUpperCase() + '-' : '';
+  var area = crArea_();
+  var p1 = area ? area.short + '-' : '';
+  var buildings = p1 ? crNext_(p1, 1).filter(function (b) {
+    return area.project !== 'ww' || (Number(b) >= 12) === (area.key === 'ww2');
+  }) : [];
   var p2 = p1 && s.building ? p1 + s.building + '-' : '';
   var p3 = p2 && s.floor ? p2 + s.floor + '-' : '';
-  crEl_('crPhBuilding').innerHTML = crOptions_(p1 ? crNext_(p1, 1) : [], s.building, crT_('pick'));
+  crEl_('crPhBuilding').innerHTML = crOptions_(buildings, s.building, crT_('pick'));
   crEl_('crPhFloor').innerHTML = crOptions_(p2 ? crNext_(p2, 2) : [], s.floor, crT_('pick'));
   crEl_('crPhApt').innerHTML = crOptions_(p3 ? crNext_(p3, 3) : [], s.apartment, crT_('notSure'));
   crEl_('crPhBuilding').disabled = !p1;
@@ -267,7 +306,7 @@ function crPhoneSync_() {
   pb.style.display = s.photos.length >= CR_MAX_PHOTOS ? 'none' : '';
   var send = crEl_('crPhSend');
   send.textContent = crT_(s.busy ? 'sending' : 'send');
-  send.disabled = !(s.project && s.building && s.floor && s.problem && s.photos.length) || s.reading || s.busy;
+  send.disabled = !(area && s.building && s.floor && s.problem && s.photos.length) || s.reading || s.busy;
 }
 
 function crPickPhoto_() {
@@ -324,7 +363,8 @@ function crPhResult_(text, kind) {
 
 function crSend_() {
   var s = _crPh;
-  if (s.busy) return;
+  var area = crArea_();
+  if (s.busy || !area) return;
   s.busy = true;
   crPhResult_('', 'ok');
   crMsg_('crPhPhotoMsg', crT_('uploading'));
@@ -337,8 +377,8 @@ function crSend_() {
     });
   }, Promise.resolve()).then(function () {
     return crApi_('addCorridorCase', {
-      id: s.id, project: s.project, building: s.building, floor: s.floor,
-      apartment: s.apartment ? [s.project.toUpperCase(), s.building, s.floor, s.apartment].join('-') : '',
+      id: s.id, project: area.project, building: s.building, floor: s.floor,
+      apartment: s.apartment ? [area.short, s.building, s.floor, s.apartment].join('-') : '',
       problem: s.problem, note: crEl_('crPhNote').value.trim(), photos: s.photos.map(function (p) { return p.path; })
     });
   }).then(function (d) {
@@ -635,6 +675,52 @@ function crRestore_(id, btn) {
     crMsg_('crDeskMsg', 'Case restored.');
     return crLoadDesk_(false);
   }).catch(function (err) { btn.disabled = false; crMsg_('crDeskMsg', err.message, true); });
+}
+
+// ---------------------------------------------------------------------------
+// Alerts for the invoice user (web push, same keys as the HR leave alerts)
+// ---------------------------------------------------------------------------
+
+function crPushShow_(text, canAsk) {
+  crEl_('crPushBar').hidden = !text;
+  crEl_('crPushText').textContent = text || '';
+  crEl_('crPushBtn').hidden = !canAsk;
+  crEl_('crPushBtn').disabled = false;
+}
+
+/** Only invoice accounts. Already allowed: register this device quietly. Otherwise show how to turn alerts on. */
+function crPushSync_() {
+  if (empireModuleLevel('corridor_invoice') !== 'write' || crAdmin_()) { crPushShow_(''); return; }
+  var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+  if (ios && !installed) { crPushShow_('To get alerts on this iPhone: tap Share, then Add to Home Screen, and open the app from there.'); return; }
+  if (typeof Notification === 'undefined' || !('PushManager' in window) || !('serviceWorker' in navigator)) {
+    crPushShow_('This browser cannot show alerts. Open this page in Chrome.');
+    return;
+  }
+  if (Notification.permission === 'granted') crPushSave_();
+  else if (Notification.permission === 'denied') crPushShow_('Alerts are blocked. Allow notifications for this site in the browser settings.');
+  else crPushShow_('Get an alert on this device when a new case is waiting for an invoice.', true);
+}
+
+function crPushSave_() {
+  return navigator.serviceWorker.ready.then(function (reg) {
+    return reg.pushManager.getSubscription().then(function (old) {
+      if (old) return old;
+      var b64 = (HR_PUSH_VAPID_KEY + '='.repeat((4 - HR_PUSH_VAPID_KEY.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+      var key = Uint8Array.from(atob(b64), function (c) { return c.charCodeAt(0); });
+      return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+    });
+  }).then(function (sub) {
+    return crApi_('saveCorridorPushToken', { subscription: JSON.stringify(sub.toJSON()) });
+  }).then(function () { crPushShow_(''); }).catch(function (err) {
+    crPushShow_('Alerts could not be turned on: ' + err.message, true);
+  });
+}
+
+function crPushEnable_() {
+  crEl_('crPushBtn').disabled = true;
+  Notification.requestPermission().then(crPushSync_);
 }
 
 function crBig_(src) { crEl_('crImgBig').src = src; crEl_('crImgModal').classList.add('show'); }

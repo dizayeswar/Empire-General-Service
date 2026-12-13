@@ -231,6 +231,7 @@ Deno.serve(async (req) => {
       closeCorridorCase: corridor.handleCloseCorridorCase,
       deleteCorridorCase: corridor.handleDeleteCorridorCase,
       restoreCorridorCase: corridor.handleRestoreCorridorCase,
+      saveCorridorPushToken: corridor.handleSaveCorridorPushToken,
     };
     if (corridorHandlers[action]) {
       let crAuth = await verifyTokenSession(String(body.token || ""));
