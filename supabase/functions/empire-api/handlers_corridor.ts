@@ -326,6 +326,36 @@ export async function handleGetCorridorCases(body: Body, auth: AuthOk) {
   };
 }
 
+/** Dashboard: every case, without files. Only CCTV accounts and admins; penalty amounts only for admins. */
+export async function handleGetCorridorStats(_body: Body, auth: AuthOk) {
+  const w = who(auth);
+  if (w.cctv === "none") return fail("No access to the Corridor Penalties dashboard.");
+  const rows = await selectAllRows<Row>("corridor_cases", {
+    columns: "id,num,project,building,floor,problem,status,reported_by,created_at,apartment_code,closed_at" +
+      (w.admin ? ",closed_by,amount_iqd" : ""),
+    // id as well, so a page of rows never repeats or skips a case made in the same second
+    filter: (q) => q.is("deleted_at", null).order("created_at", { ascending: false }).order("id"),
+  });
+  return {
+    ok: true,
+    success: true,
+    cases: rows.map((r) => ({
+      id: r.id,
+      num: Number(r.num) || 0,
+      project: r.project || "",
+      building: r.building || "",
+      floor: r.floor || "",
+      problem: r.problem || "",
+      status: r.status || "new",
+      reportedBy: r.reported_by || "",
+      createdAt: iso(r.created_at),
+      apartmentCode: r.apartment_code || "",
+      closedAt: iso(r.closed_at),
+      ...(w.admin ? { closedBy: r.closed_by || "", amountIqd: Number(r.amount_iqd) || 0 } : {}),
+    })),
+  };
+}
+
 /** Open one case with its files. The first CCTV opening marks it as seen; the supervisor sees that status. */
 export async function handleOpenCorridorCase(body: Body, auth: AuthOk) {
   const w = who(auth);
