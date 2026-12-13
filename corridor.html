@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="assets/empire.css?v=2026-09-22-search-pill">
 <link rel="stylesheet" href="assets/empire-civil-worker.css?v=2026-09-22-search-pill">
 <link rel="stylesheet" href="assets/car-park.css?v=2026-11-16-offline">
-<link rel="stylesheet" href="assets/corridor.css?v=2026-12-13-corridor3">
+<link rel="stylesheet" href="assets/corridor.css?v=2026-12-13-corridor4">
 </head>
 <body class="auth-login-visible">
 <div class="login-page show" id="loginPage">
@@ -51,7 +51,11 @@
     </div>
   </header>
   <div id="crPushBar" class="cr-push" hidden><span id="crPushText"></span><button type="button" id="crPushBtn" class="dt-primary" onclick="crPushEnable_()">Allow alerts</button></div>
-  <div class="form-section">
+  <div class="cr-chips cr-views" id="crViews" hidden>
+    <button type="button" class="cr-chip" id="crView_cases" onclick="crSetView_('cases')">📋 Cases</button>
+    <button type="button" class="cr-chip" id="crView_dash" onclick="crSetView_('dash')">📊 Dashboard</button>
+  </div>
+  <div class="form-section" id="crCasesView">
     <div class="cr-chips" id="crChips"></div>
     <div class="form-row">
       <div class="form-group">
@@ -66,6 +70,17 @@
     </div>
     <p id="crDeskMsg" class="dt-msg" aria-live="polite"></p>
     <div id="crList"></div>
+  </div>
+  <div id="crDashView" hidden>
+    <div class="form-section cr-dash-bar">
+      <div class="form-row">
+        <div class="form-group"><label for="crDashMonth">Month</label><select id="crDashMonth" onchange="_crDashMonth=this.value;crDash_()"></select></div>
+        <div class="form-group"><label for="crDashProject">Project</label><select id="crDashProject" onchange="crDash_()"></select></div>
+        <div class="form-group"><label>Monthly report</label><div class="cr-report-btns"><button type="button" onclick="window.print()">Print or PDF</button><button type="button" onclick="crDashExcel_(this)">Excel</button></div></div>
+      </div>
+      <p id="crDashMsg" class="dt-msg" aria-live="polite"></p>
+    </div>
+    <div id="crDashBody"></div>
   </div>
 </div>
 
@@ -125,6 +140,7 @@
 <script src="assets/empire-auth.js?v=2026-12-13-corridor"></script>
 <script src="assets/empire-core.js?v=2026-09-15-sec-acc"></script>
 <script src="assets/corridor-i18n.js?v=2026-12-13-corridor3"></script>
-<script src="assets/corridor-app.js?v=2026-12-13-corridor3"></script>
+<script src="assets/corridor-app.js?v=2026-12-13-corridor4"></script>
+<script src="assets/corridor-dash.js?v=2026-12-13-corridor4"></script>
 </body>
 </html>
