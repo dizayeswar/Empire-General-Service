@@ -29,6 +29,7 @@ var HM_SHORT = {
   'send task': 'Send Task',
   'car park': 'Car Park',
   'e3 maintenance': 'E3 Maintenance',
+  'corridor': 'Corridor',
   '__admin__': 'Admin'
 };
 

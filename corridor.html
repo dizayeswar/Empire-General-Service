@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest?v=2026-09-15-sec-acc">
+<meta name="theme-color" content="#8d015d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Corridor">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="icon" href="logo-light.png" type="image/png">
+<title>Corridor Penalties — Empire World</title>
+<style id="empire-auth-boot">body.auth-login-visible #crDeskApp,body.auth-login-visible #crPhoneApp,body.auth-login-visible .cp-modal{display:none!important}</style>
+<link rel="stylesheet" href="assets/empire.css?v=2026-09-22-search-pill">
+<link rel="stylesheet" href="assets/empire-civil-worker.css?v=2026-09-22-search-pill">
+<link rel="stylesheet" href="assets/car-park.css?v=2026-11-16-offline">
+<link rel="stylesheet" href="assets/corridor.css?v=2026-12-13-corridor">
+</head>
+<body class="auth-login-visible">
+<div class="login-page show" id="loginPage">
+  <div class="login-box">
+    <button class="theme-btn login-theme" onclick="toggleTheme()" aria-label="Toggle dark or light mode"><span class="nav-icon theme-icon"></span></button>
+    <img src="logo-light.png" alt="Empire World" style="height:44px;width:auto;display:block;margin:0 auto 16px;">
+    <a class="back" href="index.html">← Back to hub</a>
+    <h1>🚪 Corridor Penalties</h1>
+    <p style="text-align:center;color:var(--text-soft);font-size:14px;margin:-8px 0 16px;">RA · WW · WD · ES</p>
+    <div class="login-message" id="loginMessage"></div>
+    <form class="login-form" onsubmit="crHandleLogin_(event)">
+      <input type="text" id="loginUsername" placeholder="Username" aria-label="Username" required autocomplete="username">
+      <input type="password" id="loginPassword" placeholder="Password" aria-label="Password" required autocomplete="current-password">
+      <button type="submit">Login</button>
+    </form>
+  </div>
+</div>
+
+<!-- Desk: CCTV, invoice user, admin -->
+<div id="crDeskApp" class="container">
+  <header class="dt-desk-head">
+    <div class="header-content">
+      <div class="header-title">
+        <h1>🚪 Corridor Penalties</h1>
+        <p id="crDeskWho"></p>
+      </div>
+      <div class="header-controls">
+        <button type="button" id="crToPhoneBtn" style="display:none" onclick="crSwitchMode_('phone')">Report a problem</button>
+        <button type="button" class="theme-btn" onclick="toggleTheme()" aria-label="Toggle dark or light mode"><span class="nav-icon theme-icon"></span></button>
+        <button type="button" onclick="location.href='index.html'">Hub</button>
+        <button type="button" class="dt-logout-btn" onclick="crLogout_()">Logout</button>
+      </div>
+    </div>
+  </header>
+  <div class="form-section">
+    <div class="cr-chips" id="crChips"></div>
+    <div class="form-row">
+      <div class="form-group">
+        <label for="crProject">Project</label>
+        <select id="crProject" onchange="crRenderList_()"></select>
+      </div>
+      <div class="form-group">
+        <label for="crSearch">Search</label>
+        <input type="search" id="crSearch" placeholder="Case number, apartment, person…" autocomplete="off" oninput="crRenderList_()">
+      </div>
+      <div class="form-group"><label>&nbsp;</label><button type="button" onclick="crLoadDesk_(true)">Refresh</button></div>
+    </div>
+    <p id="crDeskMsg" class="dt-msg" aria-live="polite"></p>
+    <div id="crList"></div>
+  </div>
+</div>
+
+<!-- Phone: cleaning supervisor -->
+<div id="crPhoneApp" class="worker-app">
+  <header class="worker-head">
+    <img src="logo-light.png" alt="Empire World" class="worker-logo">
+    <div class="worker-head-text"><h1 data-cr="title"></h1></div>
+    <div class="worker-head-actions">
+      <button type="button" class="worker-lang-btn" data-cr="langToggle" onclick="crToggleLang_()"></button>
+      <button type="button" id="crPhoneBack" class="worker-lang-btn" onclick="crPhoneBack_()"></button>
+    </div>
+  </header>
+  <div class="cp-phone">
+    <div id="crPhResult" class="cp-result" style="display:none" aria-live="polite"></div>
+    <h2 class="cp-step">1 · <span data-cr="sProject"></span></h2>
+    <div class="cp-choice" id="crPhProjects"></div>
+
+    <h2 class="cp-step">2 · <span data-cr="sPlace"></span></h2>
+    <div class="cr-two">
+      <div class="cr-field"><label for="crPhBuilding" data-cr="building"></label><select id="crPhBuilding" onchange="crPhPick_('building', this.value)"></select></div>
+      <div class="cr-field"><label for="crPhFloor" data-cr="floor"></label><select id="crPhFloor" onchange="crPhPick_('floor', this.value)"></select></div>
+    </div>
+    <div class="cr-field"><label for="crPhApt" data-cr="apartment"></label><select id="crPhApt" onchange="crPhPick_('apartment', this.value)"></select></div>
+
+    <h2 class="cp-step">3 · <span data-cr="sPhoto"></span></h2>
+    <div class="cr-photos" id="crPhPhotos"></div>
+    <button type="button" class="cp-photo-btn" id="crPhPhotoBtn" onclick="crPickPhoto_()"></button>
+    <p id="crPhPhotoMsg" class="dt-msg" aria-live="polite"></p>
+
+    <h2 class="cp-step">4 · <span data-cr="sProblem"></span></h2>
+    <div class="cp-choice cr-choice-3" id="crPhProblems"></div>
+
+    <div class="cr-field"><label for="crPhNote" data-cr="sNote"></label><textarea id="crPhNote" rows="2" maxlength="1000"></textarea></div>
+
+    <button type="button" id="crPhSend" class="dt-primary dt-wide cp-send" onclick="crSend_()" disabled></button>
+
+    <h2 class="cp-step" data-cr="mine"></h2>
+    <div id="crPhList" class="dt-phone-list cp-ph-list"></div>
+  </div>
+</div>
+
+<div id="crModal" class="cp-modal" role="dialog" aria-modal="true" aria-label="Case" onclick="if(event.target===this)crCloseModal_()">
+  <div class="cp-modal-box">
+    <button type="button" class="cp-modal-x" onclick="crCloseModal_()" aria-label="Close">×</button>
+    <div id="crModalBody"></div>
+  </div>
+</div>
+
+<input type="file" id="crPhotoCamera" class="worker-sr-file-input" accept="image/*" capture="environment" aria-label="Photo" tabindex="-1" onchange="crPhotoFile_(event)">
+<input type="file" id="crPhotoGallery" class="worker-sr-file-input" accept="image/*" aria-label="Photo" tabindex="-1" onchange="crPhotoFile_(event)">
+<div id="crImgModal" class="dt-img-modal" onclick="this.classList.remove('show')"><img id="crImgBig" alt=""></div>
+
+<script src="assets/empire-sw-update.js?v=2026-09-15-sec-acc"></script>
+<script src="config.js?v=2026-09-15-sec-acc"></script>
+<script src="assets/empire-api.js?v=2026-11-09-e2-e3"></script>
+<script src="assets/empire-auth.js?v=2026-12-13-corridor"></script>
+<script src="assets/empire-core.js?v=2026-09-15-sec-acc"></script>
+<script src="assets/corridor-i18n.js?v=2026-12-13-corridor"></script>
+<script src="assets/corridor-app.js?v=2026-12-13-corridor"></script>
+</body>
+</html>

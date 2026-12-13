@@ -1,0 +1,37 @@
+/* Corridor Penalties (loads after car-park.css, which holds the shared desk / phone look) */
+#crDeskApp { display:none; }
+#crDeskApp.show { display:block; }
+.cr-chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+.cr-chip { padding:9px 14px; border-radius:999px; border:2px solid var(--card-border); background:var(--panel); color:var(--text); box-shadow:none; font-weight:700; font-size:13px; }
+.cr-chip.on { background:var(--accent2); border-color:var(--accent2); color:#fff; }
+.cr-chip b { margin-inline-start:6px; }
+.cr-st { display:inline-block; font-size:12px; font-weight:800; padding:4px 10px; border-radius:999px; white-space:nowrap; background:#e8ebef; color:#4d5560; }
+.cr-st-new { background:rgba(214,137,16,0.16); color:#8f5a05; }
+.cr-st-seen { background:rgba(41,98,180,0.14); color:#2962b4; }
+.cr-st-confirmed { background:rgba(222,88,33,0.16); color:#b53c09; }
+.cr-st-closed { background:rgba(29,158,117,0.15); color:#117a58; }
+html[data-theme="dark"] .cr-st-new { color:#f0b34a; }
+html[data-theme="dark"] .cr-st-seen { color:#8db8f5; }
+html[data-theme="dark"] .cr-st-confirmed { color:#fb8c5a; }
+html[data-theme="dark"] .cr-st-closed { color:#4fd1a5; }
+.cr-photos { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 14px; }
+.cr-photos:empty { margin:0; }
+.cr-photos img { width:150px; height:150px; object-fit:cover; border-radius:12px; cursor:zoom-in; display:block; }
+.cr-ph-photo { position:relative; }
+.cr-ph-photo img { width:104px; height:104px; }
+.cr-ph-photo button { position:absolute; top:-8px; inset-inline-end:-8px; width:32px; height:32px; padding:0; border-radius:50%; background:#C5504F; color:#fff; border:2px solid var(--panel); font-size:17px; line-height:1; box-shadow:none; }
+.cr-video { width:100%; max-height:420px; background:#000; border-radius:12px; display:block; margin-bottom:6px; }
+.cr-step { border:2px solid var(--card-border); border-radius:14px; padding:16px; margin-top:16px; }
+.cr-step h3 { margin:0 0 12px; font-size:16px; }
+.cr-step .form-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; }
+.cr-step label, .cr-field label { display:block; font-size:13px; font-weight:700; margin-bottom:5px; }
+.cr-step select, .cr-step input, .cr-step textarea, .cr-field select, .cr-field textarea { width:100%; }
+.cr-step .form-group { margin-bottom:12px; }
+.cr-bar { height:8px; border-radius:99px; background:var(--card-border); overflow:hidden; margin:8px 0; display:none; }
+.cr-bar.show { display:block; }
+.cr-bar i { display:block; height:100%; width:0; background:var(--accent2); transition:width .2s; }
+.cr-two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.cr-field { margin-top:10px; }
+.cr-choice-3 { grid-template-columns:repeat(3,1fr); }
+#crPhoneApp.cr-rtl .cp-phone { direction:rtl; text-align:right; }
+#crPhoneApp.cr-rtl .dt-card { text-align:right; }

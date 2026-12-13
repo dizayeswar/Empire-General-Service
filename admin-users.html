@@ -247,7 +247,7 @@
 
   <script src="config.js?v=2026-09-27-gailan-sig"></script>
   <script src="assets/empire-api.js?v=2026-11-09-e2-e3"></script>
-  <script src="assets/empire-auth.js?v=2026-11-30-e3-maintenance"></script>
+  <script src="assets/empire-auth.js?v=2026-12-13-corridor"></script>
   <script src="assets/empire-core.js?v=2026-09-27-gailan-sig"></script>
   <script src="assets/empire-sw-update.js?v=2026-09-27-gailan-sig"></script>
   <script src="assets/empire-sig-clean.js?v=2026-11-09-sig-fullsize"></script>
@@ -384,7 +384,11 @@
       { key: 'e3_maint_carpenter', label: 'Carpenter: checklist + tasks (phone)', child: true, parent: 'e3_maint_mod' },
       { key: 'e3_maint_electrical', label: 'Electrical: checklist + tasks (phone)', child: true, parent: 'e3_maint_mod' },
       { key: 'e3_maint_plumber', label: 'Plumber: checklist + tasks (phone)', child: true, parent: 'e3_maint_mod' },
-      { key: 'e3_maint_mechanical', label: 'Mechanical room: checklist + tasks (phone)', child: true, parent: 'e3_maint_mod' }
+      { key: 'e3_maint_mechanical', label: 'Mechanical room: checklist + tasks (phone)', child: true, parent: 'e3_maint_mod' },
+      { key: 'corridor_mod', label: 'Corridor Penalties', n: 18, group: true },
+      { key: 'corridor_report', label: 'Report problems (cleaning supervisor, phone)', child: true, parent: 'corridor_mod' },
+      { key: 'corridor_cctv', label: 'CCTV: check camera, attach video', child: true, parent: 'corridor_mod' },
+      { key: 'corridor_invoice', label: 'Invoice: attach penalty invoice, close', child: true, parent: 'corridor_mod' }
     ];
 
     function resetExpandedGroups(access) {
