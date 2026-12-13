@@ -192,6 +192,8 @@ function crSwitchMode_(mode) {
     crEl_('crProject').innerHTML = '<option value="">All projects</option>' + CR_PROJECTS.map(function (p) {
       return '<option value="' + p.key + '">' + p.short + ' — ' + crEsc_(p.name) + '</option>';
     }).join('');
+    crEl_('crDashProject').innerHTML = crEl_('crProject').innerHTML;
+    crSetView_(_crView);
     crLoadDesk_(true);
     crPushSync_();
     // Tapping an alert opens corridor.html?job=<case id>: show that case once.
@@ -441,6 +443,7 @@ function crLoadDesk_(first) {
     _crCases = crKeepUrls_(res[0].cases || []);
     if (res[1]) _crBin = crKeepUrls_(res[1].cases || []);
     crRenderList_();
+    crDash_();
   }).catch(function (err) {
     if (first) crEl_('crList').innerHTML = empireErrorHtml(err.message);
     else crMsg_('crDeskMsg', 'Could not refresh: ' + err.message, true);

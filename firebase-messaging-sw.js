@@ -144,7 +144,8 @@ var PRECACHE = [
   './corridor.html',
   './assets/corridor.css',
   './assets/corridor-i18n.js',
-  './assets/corridor-app.js'
+  './assets/corridor-app.js',
+  './assets/corridor-dash.js'
 ];
 
 self.addEventListener('notificationclick', function (event) {
