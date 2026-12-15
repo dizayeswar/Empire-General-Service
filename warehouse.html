@@ -23,6 +23,15 @@
 .wh-team-chip-none b,.wh-team-none{color:#c0392b;}
 .wh-team-names{border:1px solid var(--border,#e3dbe8);border-radius:12px;padding:12px;margin:0 0 14px;}
 .wh-team-names select{min-width:200px;}
+.wh-fixreq-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh;z-index:9999;}
+.wh-fixreq-overlay[hidden]{display:none;}
+.wh-fixreq-box{background:var(--card-bg,#fff);color:inherit;border-radius:14px;padding:18px 20px;width:min(380px,92vw);box-shadow:0 10px 30px rgba(0,0,0,.25);}
+.wh-fixreq-box h3{margin:0 0 6px;}
+.wh-fixreq-info{margin:0 0 10px;font-size:13px;opacity:.85;}
+.wh-fixreq-box input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ccc;border-radius:8px;font:inherit;}
+.wh-fixreq-list{max-height:260px;overflow:auto;margin-top:6px;border:1px solid #e3e3e3;border-radius:8px;}
+.wh-fixreq-list button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:7px 10px;cursor:pointer;font:inherit;color:inherit;}
+.wh-fixreq-list button:hover,.wh-fixreq-list button.is-selected{background:rgba(120,60,160,.12);font-weight:600;}
 .wh-team-reqs{max-width:360px;font-size:12.5px;color:var(--text-soft,#555);}
 tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
 </style>
@@ -1157,7 +1166,6 @@ function whTeamRenderNames_(){
   });
   h+='</tbody></table></div>'
     +'<div class="wh-toolbar no-print" style="margin-top:10px;"><button type="button" id="whTeamNamesSave" onclick="whTeamSaveNames()">Save names</button> '
-    +'<button type="button" id="whTeamSheetBtn" onclick="whTeamDownloadSheet()" title="Every Requester spelling in one Excel sheet. Write the right name in the Correct name column and send it back.">⬇ Download sheet</button> '
     +'<button type="button" onclick="whTeamToggleNames()">Close</button></div></div>';
   box.innerHTML=h;
   if(!box._whBound){
@@ -1173,40 +1181,93 @@ function whTeamRenderNames_(){
     });
   }
 }
-// One row per exact Requester spelling, so the right name can be written next to each one.
-function whTeamDownloadSheet(){
-  var groups={};
-  (_whSavedCache||[]).forEach(function(it){
-    if(!it || whIsSapItem_(it)) return;
-    var raw=String(it.requester||'').trim();
-    if(!raw) return;
-    if(!groups[raw]) groups[raw]={ label:raw, count:0, reqs:[] };
-    groups[raw].count++;
-    var rq=String(it.requestNo||'').trim();
-    if(rq && groups[raw].reqs.indexOf(rq)===-1) groups[raw].reqs.push(rq);
+// ---------- Fix the Requester name on one note (Done tab) ----------
+var _whFixReqId='';
+function whFixRequesterOpen(id){
+  var it=(_whSavedCache||[]).filter(function(x){ return x && String(x.id)===String(id); })[0];
+  if(!it) return;
+  _whFixReqId=String(id);
+  var ov=document.getElementById('whFixReq');
+  if(!ov){
+    ov=document.createElement('div');
+    ov.id='whFixReq';
+    ov.className='wh-fixreq-overlay no-print';
+    ov.innerHTML='<div class="wh-fixreq-box" role="dialog" aria-modal="true" aria-labelledby="whFixReqTitle">'
+      +'<h3 id="whFixReqTitle">Change Requester</h3>'
+      +'<p class="wh-fixreq-info" id="whFixReqInfo"></p>'
+      +'<input type="text" id="whFixReqInput" placeholder="Type a name…" autocomplete="off">'
+      +'<div class="wh-fixreq-list" id="whFixReqList"></div>'
+      +'<div class="wh-toolbar" style="margin-top:12px;"><button type="button" id="whFixReqSave" onclick="whFixRequesterSave()">Save</button> '
+      +'<button type="button" onclick="whFixRequesterClose()">Cancel</button></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function(e){
+      if(e.target===ov){ whFixRequesterClose(); return; }
+      var b=e.target && e.target.closest ? e.target.closest('[data-wh-fixname]') : null;
+      if(b){ document.getElementById('whFixReqInput').value=b.getAttribute('data-wh-fixname')||''; whFixRequesterFilter_(); }
+    });
+    var inp=ov.querySelector('#whFixReqInput');
+    inp.addEventListener('input', whFixRequesterFilter_);
+    inp.addEventListener('keydown', function(e){
+      if(e.key==='Escape'){ whFixRequesterClose(); return; }
+      if(e.key==='Enter'){
+        e.preventDefault();
+        var first=document.querySelector('#whFixReqList [data-wh-fixname]');
+        var v=inp.value.trim();
+        if(first && WH_REQUESTERS.indexOf(v)===-1) inp.value=first.getAttribute('data-wh-fixname');
+        else whFixRequesterSave();
+        whFixRequesterFilter_();
+      }
+    });
+  }
+  document.getElementById('whFixReqInfo').innerHTML='Request No. <strong>'+whEsc(it.requestNo||'—')+'</strong> · now: <strong>'+whEsc(it.requester||'—')+'</strong>';
+  var inp2=document.getElementById('whFixReqInput');
+  inp2.value='';
+  ov.hidden=false;
+  whFixRequesterFilter_();
+  setTimeout(function(){ inp2.focus(); }, 0);
+}
+function whFixRequesterFilter_(){
+  var inp=document.getElementById('whFixReqInput');
+  var list=document.getElementById('whFixReqList');
+  if(!inp || !list) return;
+  var raw=inp.value.trim();
+  var q=raw.toLowerCase().replace(/\s+/g,' ');
+  var hits=WH_REQUESTERS.slice();
+  if(q && WH_REQUESTERS.indexOf(raw)===-1){
+    hits=hits.filter(function(n){ return whInvFromRank_(n, q)<9; });
+    hits.sort(function(a,b){ return whInvFromRank_(a,q)-whInvFromRank_(b,q); });
+  }
+  list.innerHTML=hits.length ? hits.map(function(n){
+    return '<button type="button" data-wh-fixname="'+whEsc(n)+'"'+(n===raw?' class="is-selected"':'')+'>'+whEsc(n)+'</button>';
+  }).join('') : '<p class="wh-tab-help" style="margin:6px 0;">No name matches.</p>';
+}
+function whFixRequesterClose(){
+  var ov=document.getElementById('whFixReq');
+  if(ov) ov.hidden=true;
+  _whFixReqId='';
+}
+function whFixRequesterSave(){
+  var id=_whFixReqId;
+  var name=String((document.getElementById('whFixReqInput')||{}).value||'').trim();
+  if(!id) return;
+  if(WH_REQUESTERS.indexOf(name)===-1){ alert('Pick a name from the list.'); return; }
+  var btn=document.getElementById('whFixReqSave');
+  if(btn){ btn.disabled=true; btn.textContent='Saving…'; }
+  var token=typeof empireGetToken==='function' ? empireGetToken() : '';
+  fetchJSONRetry({ action:'setWarehouseGinRequester', token:token, id:id, requester:name }, 1, 30000).then(function(d){
+    if(!d || !(d.ok||d.success)) throw new Error((d && (d.message||d.error)) || 'Save failed');
+    (_whSavedCache||[]).forEach(function(x){
+      if(!x) return;
+      if(String(x.id)===id || String(x.id)==='whsap-'+id){ x.requester=name; if(x.payload) x.payload.requester=name; }
+    });
+    whFixRequesterClose();
+    whRenderSavedList();
+  }).catch(function(err){
+    alert('Could not change the Requester: '+(err && err.message || err));
+  }).then(function(){
+    var b=document.getElementById('whFixReqSave');
+    if(b){ b.disabled=false; b.textContent='Save'; }
   });
-  var good={};
-  WH_REQUESTERS.forEach(function(n){ good[whTeamNorm_(n)]=n; });
-  var names=(_whTeamInfo && _whTeamInfo.names) || {};
-  var list=Object.keys(groups).map(function(k){ return groups[k]; });
-  list.forEach(function(g){ g.correct=good[whTeamNorm_(g.label)]||''; });
-  list.sort(function(a,b){
-    if(!!a.correct!==!!b.correct) return a.correct?1:-1;
-    return a.label.localeCompare(b.label);
-  });
-  var rows=[['Requester as typed','Request No.','Notes','Correct name','Manager now']];
-  list.forEach(function(g){
-    var reqs=g.reqs.slice().sort(function(a,b){ return String(a).localeCompare(String(b), undefined, { numeric:true }); });
-    var mid=names[whTeamNorm_(g.label)]||'';
-    rows.push([g.label, reqs.join(', '), g.count, g.correct, mid ? String(whTeamManagerName_(mid)||mid) : '']);
-  });
-  var nameRows=[['Correct names (copy from here)']];
-  WH_REQUESTERS.forEach(function(n){ nameRows.push([n]); });
-  var stamp=new Date().toISOString().slice(0,10);
-  whInvWriteExcel_('Empire-Warehouse-Requester-Names-'+stamp+'.xlsx', [
-    { name:'Requester names', rows:rows, cols:[{wch:28},{wch:40},{wch:8},{wch:24},{wch:22}] },
-    { name:'Correct names', rows:nameRows, cols:[{wch:30}] }
-  ], document.getElementById('whTeamSheetBtn'));
 }
 function whTeamSaveNames(){
   var keys=Object.keys(_whTeamNameEdits);
@@ -2791,6 +2852,7 @@ function whSavedSectionHtml_(title, items, mode){
     } else if(isClosed || (isAssign && !_whReceiverMode && whIsItemClosed(it))){
       acts='<button type="button" data-wh-act="view" data-wh-id="'+id+'">View</button> '
         +'<button type="button" data-wh-act="print" data-wh-id="'+id+'">Print</button> ';
+      if(!_whReceiverMode && !_whViewOnly) acts+='<button type="button" data-wh-act="requester" data-wh-id="'+id+'" title="Change the Requester name on this note">✏️ Requester</button> ';
     } else if(isAssign){
       acts='<button type="button" data-wh-act="view" data-wh-id="'+id+'">View</button> ';
       if(_whReceiverMode){
@@ -2805,6 +2867,7 @@ function whSavedSectionHtml_(title, items, mode){
       acts+='<button type="button" data-wh-act="print" data-wh-id="'+id+'">Print</button> ';
       if(!_whReceiverMode && !_whViewOnly){
         acts+='<button type="button" data-wh-act="reopen" data-wh-id="'+id+'">Saved Notes</button> ';
+        acts+='<button type="button" data-wh-act="requester" data-wh-id="'+id+'" title="Change the Requester name on this note">✏️ Requester</button> ';
       }
     } else {
       acts='<button type="button" data-wh-act="open" data-wh-id="'+id+'">Open</button> ';
@@ -2853,6 +2916,7 @@ function whBindListClicks_(boxId){
     else if(act==='print') whPrintSaved(id);
     else if(act==='reopen') whReturnToSaved(id);
     else if(act==='delete') whDeleteSaved(id);
+    else if(act==='requester') whFixRequesterOpen(id);
   });
   box.addEventListener('change', function(e){
     var t=e.target;

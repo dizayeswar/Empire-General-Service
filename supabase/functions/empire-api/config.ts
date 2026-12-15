@@ -211,6 +211,7 @@ export const DEPT_BY_ACTION: Record<string, string> = {
   saveWarehouseGinReceivedSig: "warehouse",
   getWarehouseTeam: "warehouse",
   saveWarehouseRequesterNames: "warehouse",
+  setWarehouseGinRequester: "warehouse",
   getWarehouseLayout: "warehouse",
   saveWarehouseLayout: "warehouse",
   getWarehouseSignatures: "warehouse",
