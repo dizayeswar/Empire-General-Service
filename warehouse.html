@@ -1157,6 +1157,7 @@ function whTeamRenderNames_(){
   });
   h+='</tbody></table></div>'
     +'<div class="wh-toolbar no-print" style="margin-top:10px;"><button type="button" id="whTeamNamesSave" onclick="whTeamSaveNames()">Save names</button> '
+    +'<button type="button" id="whTeamSheetBtn" onclick="whTeamDownloadSheet()" title="Every Requester spelling in one Excel sheet. Write the right name in the Correct name column and send it back.">⬇ Download sheet</button> '
     +'<button type="button" onclick="whTeamToggleNames()">Close</button></div></div>';
   box.innerHTML=h;
   if(!box._whBound){
@@ -1171,6 +1172,41 @@ function whTeamRenderNames_(){
       if(tr) tr.classList.toggle('wh-team-unmatched', !t.value);
     });
   }
+}
+// One row per exact Requester spelling, so the right name can be written next to each one.
+function whTeamDownloadSheet(){
+  var groups={};
+  (_whSavedCache||[]).forEach(function(it){
+    if(!it || whIsSapItem_(it)) return;
+    var raw=String(it.requester||'').trim();
+    if(!raw) return;
+    if(!groups[raw]) groups[raw]={ label:raw, count:0, reqs:[] };
+    groups[raw].count++;
+    var rq=String(it.requestNo||'').trim();
+    if(rq && groups[raw].reqs.indexOf(rq)===-1) groups[raw].reqs.push(rq);
+  });
+  var good={};
+  WH_REQUESTERS.forEach(function(n){ good[whTeamNorm_(n)]=n; });
+  var names=(_whTeamInfo && _whTeamInfo.names) || {};
+  var list=Object.keys(groups).map(function(k){ return groups[k]; });
+  list.forEach(function(g){ g.correct=good[whTeamNorm_(g.label)]||''; });
+  list.sort(function(a,b){
+    if(!!a.correct!==!!b.correct) return a.correct?1:-1;
+    return a.label.localeCompare(b.label);
+  });
+  var rows=[['Requester as typed','Request No.','Notes','Correct name','Manager now']];
+  list.forEach(function(g){
+    var reqs=g.reqs.slice().sort(function(a,b){ return String(a).localeCompare(String(b), undefined, { numeric:true }); });
+    var mid=names[whTeamNorm_(g.label)]||'';
+    rows.push([g.label, reqs.join(', '), g.count, g.correct, mid ? String(whTeamManagerName_(mid)||mid) : '']);
+  });
+  var nameRows=[['Correct names (copy from here)']];
+  WH_REQUESTERS.forEach(function(n){ nameRows.push([n]); });
+  var stamp=new Date().toISOString().slice(0,10);
+  whInvWriteExcel_('Empire-Warehouse-Requester-Names-'+stamp+'.xlsx', [
+    { name:'Requester names', rows:rows, cols:[{wch:28},{wch:40},{wch:8},{wch:24},{wch:22}] },
+    { name:'Correct names', rows:nameRows, cols:[{wch:30}] }
+  ], document.getElementById('whTeamSheetBtn'));
 }
 function whTeamSaveNames(){
   var keys=Object.keys(_whTeamNameEdits);
