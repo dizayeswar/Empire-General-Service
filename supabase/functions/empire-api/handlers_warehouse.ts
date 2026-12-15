@@ -327,6 +327,33 @@ export async function handleSaveWarehouseRequesterNames(body: Record<string, unk
   return { ok: true, success: true, names: next, updatedAt: now };
 }
 
+/** Fix the Requester name on one note (also on a Done note) and on its SAP copy. Old spelling is kept in payload.requesterOriginal. */
+export async function handleSetWarehouseGinRequester(body: Record<string, unknown>, auth: AuthOk) {
+  if (!canEditReqMap_(auth)) return denyViewOnly_("Only admins and warehouse desk staff can change the Requester.");
+  const id = String(body.id || "").trim();
+  const requester = String(body.requester || "").trim().slice(0, 120);
+  if (!id) return { ok: false, success: false, error: "missing_id" };
+  if (!requester) return { ok: false, success: false, error: "empty", message: "Choose a Requester name." };
+  const now = isoNow();
+  const ids = id.indexOf("whsap-") === 0 ? [id] : [id, sapIdForSource_(id)];
+  let changed = 0;
+  for (const rid of ids) {
+    const { data: row } = await sb().from("warehouse_goods_issues").select("id,requester,payload").eq("id", rid).maybeSingle();
+    if (!row) continue;
+    const payload = (row.payload && typeof row.payload === "object") ? { ...(row.payload as GinPayload) } : {} as GinPayload;
+    const old = String(row.requester || "");
+    if (old !== requester && !payload.requesterOriginal) payload.requesterOriginal = old;
+    payload.requester = requester;
+    payload.requesterFixedBy = String(auth.username || "");
+    payload.requesterFixedAt = now;
+    const { error } = await sb().from("warehouse_goods_issues").update({ requester, payload }).eq("id", rid);
+    if (error) throw error;
+    changed++;
+  }
+  if (!changed) return { ok: false, success: false, error: "not_found", message: "Note not found." };
+  return { ok: true, success: true, id, requester, changed };
+}
+
 export async function handleGetWarehouseGins(_body: Record<string, unknown>, auth: AuthOk) {
   if (isTeamOnlyAuth(auth)) {
     const map = await loadReqMap_();
