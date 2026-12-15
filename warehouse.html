@@ -4989,8 +4989,22 @@ function whInvEmptyBook_(start, end, pageCount, saved){
     usd: 0,
     iqd: 0,
     rvs: {},
-    items: []
+    items: [],
+    dateFrom: '',
+    dateTo: ''
   };
+}
+function whInvItemIso_(it){
+  var p=(it && it.payload) || {};
+  var d=String(it.date||p.date||'').trim();
+  var m=d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(m) return m[1]+'-'+m[2]+'-'+m[3];
+  return whDmyToIso_(d);
+}
+function whInvBookDates_(b){
+  if(!b || !b.dateFrom) return '';
+  var a=whFmtDate(b.dateFrom), z=whFmtDate(b.dateTo);
+  return a===z ? a : (a+' – '+z);
 }
 function whInvAddToBook_(book, it, rv){
   var m=whInvInvoiceMoney_(it);
@@ -4998,6 +5012,11 @@ function whInvAddToBook_(book, it, rv){
   book.iqd += m.iqd;
   book.invoices += 1;
   book.items.push(it);
+  var iso=whInvItemIso_(it);
+  if(iso){
+    if(!book.dateFrom || iso<book.dateFrom) book.dateFrom=iso;
+    if(!book.dateTo || iso>book.dateTo) book.dateTo=iso;
+  }
   if(rv && !book.rvs[rv]){
     book.rvs[rv]=true;
     book.pages += 1;
@@ -5147,11 +5166,11 @@ function whInvRenderBooks_(){
   h+='<h3 class="wh-saved-section-title" style="margin-top:0;">Invoice books</h3>';
   h+='<p class="wh-inv-books-help">Each paper book is 48–50 invoices (R V numbers). Cash is the whole book, not only this month. Click a book to see its pages. When a book is finished, Handle it.</p>';
   h+='<div class="wh-saved-table-wrap"><table class="wh-saved-table wh-inv-books-table"><thead><tr>';
-  h+='<th>Book</th><th>R V from–to</th><th>Pages</th><th>Invoices</th><th>Amount USD</th><th>Amount IQD</th><th>Status</th><th></th>';
+  h+='<th>Book</th><th>R V from–to</th><th>Dates</th><th>Pages</th><th>Invoices</th><th>Amount USD</th><th>Amount IQD</th><th>Status</th><th></th>';
   h+='</tr></thead><tbody>';
   var shown=whInvFilterShownBooks_(books);
   if(!shown.length){
-    h+='<tr><td colspan="8">No matching books for this search.</td></tr>';
+    h+='<tr><td colspan="9">No matching books for this search.</td></tr>';
   }
   shown.forEach(function(b){
     var selected=_whInvListBookStart===b.startRv && _whInvListBookEnd===b.endRv;
@@ -5171,6 +5190,7 @@ function whInvRenderBooks_(){
     h+='<tr class="'+rowClass+'" data-wh-book-act="select" data-wh-book-start="'+b.startRv+'" data-wh-book-end="'+b.endRv+'">';
     h+='<td><strong>'+whEsc(String(b.bookNo))+'</strong></td>';
     h+='<td>'+whEsc(String(b.startRv)+' – '+String(b.endRv))+'</td>';
+    h+='<td style="white-space:nowrap;">'+(whInvBookDates_(b) ? whEsc(whInvBookDates_(b)) : '—')+'</td>';
     h+='<td>'+whEsc(String(b.pages)+' / '+String(b.pageCount))+'</td>';
     h+='<td>'+whEsc(String(b.invoices))+'</td>';
     h+='<td class="wh-inv-book-cash">'+whEsc(whInvFmtMoney_(b.usd))+'</td>';
@@ -5549,12 +5569,14 @@ function whInvExportExcel(){
   });
   flushColA_(invAoa.length-1);
   if(lines.length) invAoa.push(['','','','','','','Total','', usd, iqd, '','','','','']);
-  var bookAoa=[['Book','R V from','R V to','Pages used','Book pages','Invoices','Amount USD','Amount IQD','Status','Handled by','Handled at']];
+  var bookAoa=[['Book','R V from','R V to','First date','Last date','Pages used','Book pages','Invoices','Amount USD','Amount IQD','Status','Handled by','Handled at']];
   shownBooks.forEach(function(b){
     bookAoa.push([
       b.bookNo||'',
       b.startRv||'',
       b.endRv||'',
+      b.dateFrom ? whFmtDate(b.dateFrom) : '',
+      b.dateTo ? whFmtDate(b.dateTo) : '',
       Number(b.pages)||0,
       Number(b.pageCount)||0,
       Number(b.invoices)||0,
@@ -5578,7 +5600,7 @@ function whInvExportExcel(){
     sheets.push({ name:'Invoices', rows:invAoa, cols:[{wch:6},{wch:8},{wch:16},{wch:36},{wch:8},{wch:8},{wch:12},{wch:8},{wch:14},{wch:14},{wch:12},{wch:12},{wch:16},{wch:14},{wch:8}], merges:merges });
   }
   if(shownBooks.length){
-    sheets.push({ name:'Books', rows:bookAoa, cols:[{wch:8},{wch:12},{wch:12},{wch:12},{wch:12},{wch:10},{wch:14},{wch:14},{wch:16},{wch:16},{wch:14}] });
+    sheets.push({ name:'Books', rows:bookAoa, cols:[{wch:8},{wch:12},{wch:12},{wch:12},{wch:12},{wch:12},{wch:12},{wch:10},{wch:14},{wch:14},{wch:16},{wch:16},{wch:14}] });
   }
   whInvWriteExcel_(parts.join('-')+'.xlsx', sheets, document.getElementById('whInvExcelBtn'));
 }
