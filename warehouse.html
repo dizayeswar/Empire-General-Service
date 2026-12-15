@@ -34,6 +34,53 @@
 .wh-fixreq-list button:hover,.wh-fixreq-list button.is-selected{background:rgba(120,60,160,.12);font-weight:600;}
 .wh-team-reqs{max-width:360px;font-size:12.5px;color:var(--text-soft,#555);}
 tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
+/* Manager accounts (Warehouse → My team only): phone app look like HR — top card, content card, bottom bar */
+#whmHead,#whmDock,#whmSettings{display:none;}
+.whm-count{display:flex;flex-direction:column;gap:2px;border:1px solid var(--card-border,#efe8ed);border-radius:16px;padding:14px 18px;margin:0 0 14px;background:var(--card,#fff);}
+.whm-count b{font-size:26px;line-height:1.1;color:var(--text,#232a3d);}
+.whm-count span{font-size:14px;color:var(--text-soft,#5b6170);}
+.whm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;}
+.whm-card{border:1px solid var(--card-border,#efe8ed);border-radius:16px;padding:14px 16px;background:var(--card,#fff);display:flex;flex-direction:column;gap:6px;}
+.whm-card-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;}
+.whm-req{font-size:13px;color:var(--text-soft,#5b6170);}
+.whm-req b{font-size:17px;color:#8d015d;margin-left:4px;}
+.whm-date{font-size:13px;color:var(--text-soft,#5b6170);white-space:nowrap;}
+.whm-who{font-size:16px;font-weight:700;color:var(--text,#232a3d);}
+.whm-prop{font-size:13px;color:var(--text-soft,#5b6170);}
+.whm-acts{display:flex;gap:8px;margin-top:4px;}
+.whm-acts button{flex:1;}
+body.wh-team-app #whTeamRefreshBtn{display:none;}
+body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
+@media screen and (max-width:840px){
+  body.wh-team-app .sidebar,
+  body.wh-team-app .eh-head,
+  body.wh-team-app .eh-tabbar{display:none!important;}
+  body.wh-team-app{padding-bottom:calc(110px + env(safe-area-inset-bottom,0px))!important;}
+  body.wh-team-app #whmHead{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    margin:calc(10px + env(safe-area-inset-top,0px)) 0 14px;padding:16px 18px 14px;background:var(--card,#fff);
+    border-radius:24px;border-bottom:3px solid #8d015d;box-shadow:0 6px 18px rgba(0,0,0,.08);}
+  #whmHead .whm-brand{display:flex;flex-direction:column;gap:8px;min-width:0;}
+  #whmHead img{height:40px;width:auto;align-self:flex-start;}
+  #whmHead .whm-user{font-size:20px;font-weight:800;color:#1f5fa8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  #whmHead .whm-refresh{flex:none;width:56px;height:56px;border-radius:50%;border:1px solid #eed3e3;background:rgba(141,1,93,.06);
+    color:#8d015d;display:flex;align-items:center;justify-content:center;padding:0;}
+  #whmHead .whm-refresh svg{width:26px;height:26px;}
+  #whmHead .whm-refresh.spinning svg{animation:whmSpin .9s linear infinite;}
+  @keyframes whmSpin{to{transform:rotate(360deg);}}
+  body.wh-team-app .form-section{border-radius:22px;}
+  body.wh-team-app #whmDock{display:flex;position:fixed;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:900;
+    background:var(--header-bg,#f4f2f5);border:1px solid var(--card-border,#e8e1e6);border-radius:28px;padding:6px 4px;gap:2px;
+    box-shadow:0 10px 28px rgba(0,0,0,.22);}
+  #whmDock button{flex:1 1 0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;margin:0;
+    padding:8px 2px;border:0;border-radius:20px;background:transparent;color:#1f5fa8;font-size:12.5px;font-weight:700;box-shadow:none;transform:none;line-height:1.15;}
+  #whmDock button svg{width:24px;height:24px;}
+  #whmDock button[aria-current="page"]{background:#8d015d;color:#fff;}
+  body.wh-team-app #whmSettings:not([hidden]){display:flex;flex-direction:column;gap:8px;position:fixed;right:14px;
+    bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:901;background:var(--card,#fff);border:1px solid var(--card-border,#e8e1e6);
+    border-radius:18px;padding:10px;min-width:180px;box-shadow:0 10px 28px rgba(0,0,0,.22);}
+  #whmSettings button{text-align:left;}
+  .whm-cards{grid-template-columns:1fr;}
+}
 </style>
 </head>
 <body class="auth-login-visible wh-page">
@@ -334,8 +381,9 @@ tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
           <div class="form-section">
             <h2 id="whTeamTitle">My team</h2>
             <p class="wh-tab-help" id="whTeamHelp">Done Goods Issue Notes of your team, by Requester. View and print only.</p>
+            <div id="whTeamCount"></div>
             <div class="wh-toolbar no-print" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-              <button type="button" onclick="whTeamLoad(true)">Refresh</button>
+              <button type="button" id="whTeamRefreshBtn" onclick="whTeamLoad(true)">Refresh</button>
               <select id="whTeamManager" onchange="whTeamRender()" style="min-width:180px;"></select>
               <input id="whTeamSearch" type="search" placeholder="Search requester, request no., property" oninput="whTeamRender()" style="min-width:240px;">
               <button type="button" id="whTeamNamesBtn" onclick="whTeamToggleNames()" hidden>Requester names</button>
@@ -986,11 +1034,102 @@ function whMergeDoneNav_(){
     var th=document.getElementById('whTeamHelp');
     if(th && !teamOnly) th.innerHTML='Done Goods Issue Notes grouped by the Requester\'s manager. Use <strong>Requester names</strong> to match each spelling to the right manager; notes with an unmatched name show as <strong>Not matched</strong>.';
     if(teamOnly){
+      whTeamShell_();
       // Manager accounts land straight on their team list.
       var act=document.querySelector('.side-nav-dept .tab-btn.active');
       if(!act || act.style.display==='none') whSwitchTab(null,'team');
     }
   }
+}
+// ---------- Manager accounts: phone app look (top card + bottom bar), tabs Issue notes / SP usage ----------
+var WHM_ICONS={
+  notes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4H7"/><path d="m18 16 3 3-3 3"/><path d="M3 4v13a2 2 0 0 0 2 2h16"/><path d="M7 14h7"/><path d="M7 9h12"/></svg>',
+  sp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-7"/></svg>',
+  settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
+  refresh:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>'
+};
+function whTeamShell_(){
+  document.body.classList.add('wh-team-app');
+  var teamBtn=document.getElementById('tab-wh-team');
+  if(teamBtn){ var tl=teamBtn.querySelector('.lbl'); if(tl) tl.textContent='Issue notes'; }
+  var tt=document.getElementById('whTeamTitle');
+  if(tt) tt.textContent='Issue notes';
+  var th=document.getElementById('whTeamHelp');
+  if(th) th.innerHTML='Done Goods Issue Notes of your team. View and print only.';
+  var spBtn=document.getElementById('tab-wh-spusage');
+  if(spBtn){ spBtn.style.display=''; var sl=spBtn.querySelector('.lbl'); if(sl) sl.textContent='SP usage'; }
+  var spHelp=document.getElementById('whSpUsageHelp');
+  if(spHelp) spHelp.innerHTML='Spare parts used in your team\'s <strong>Done</strong> notes. Same item codes are summed.';
+  var sub=document.querySelector('.side-title p');
+  if(sub) sub.textContent='Your team\'s Goods Issue Notes';
+  if(!document.getElementById('whmHead')){
+    var shell=document.querySelector('.app-shell');
+    var head=document.createElement('div');
+    head.id='whmHead';
+    head.className='no-print';
+    head.innerHTML='<div class="whm-brand"><img src="logo-light.png" alt="Empire"><span class="whm-user">'
+      +whEsc(typeof empireGetUser==='function' ? (empireGetUser()||'') : '')+'</span></div>'
+      +'<button type="button" class="whm-refresh" id="whmRefresh" aria-label="Refresh" onclick="whmRefresh_()">'+WHM_ICONS.refresh+'</button>';
+    if(shell && shell.parentNode) shell.parentNode.insertBefore(head, shell);
+    var dock=document.createElement('nav');
+    dock.id='whmDock';
+    dock.className='no-print';
+    dock.setAttribute('aria-label','Warehouse');
+    dock.innerHTML='<button type="button" data-whm="team">'+WHM_ICONS.notes+'<span>Issue notes</span></button>'
+      +'<button type="button" data-whm="spusage">'+WHM_ICONS.sp+'<span>SP usage</span></button>'
+      +'<button type="button" data-whm="settings" aria-expanded="false">'+WHM_ICONS.settings+'<span>Settings</span></button>';
+    document.body.appendChild(dock);
+    var sheet=document.createElement('div');
+    sheet.id='whmSettings';
+    sheet.className='no-print';
+    sheet.hidden=true;
+    sheet.innerHTML='<button type="button" class="theme-btn" onclick="whmCloseSettings_();toggleTheme()"><span class="nav-icon theme-icon"></span> Theme</button>'
+      +'<button type="button" onclick="location.href=\'index.html\'">Portal</button>'
+      +'<button type="button" onclick="logout()" style="color:#fff;background:#C5504F;border-color:#C5504F;">Logout</button>';
+    document.body.appendChild(sheet);
+    dock.addEventListener('click', function(e){
+      var b=e.target.closest ? e.target.closest('[data-whm]') : null;
+      if(!b) return;
+      e.stopPropagation();
+      var t=b.getAttribute('data-whm');
+      if(t==='settings'){
+        var open=sheet.hidden;
+        sheet.hidden=!open;
+        b.setAttribute('aria-expanded', open?'true':'false');
+        return;
+      }
+      whmCloseSettings_();
+      whSwitchTab(null, t);
+      window.scrollTo(0,0);
+    });
+    document.addEventListener('click', function(e){
+      if(!sheet.hidden && !sheet.contains(e.target)) whmCloseSettings_();
+    });
+  }
+  var cur=document.querySelector('.dept-tab-content.active');
+  whmSyncDock_(cur ? cur.id.replace('wh-tab-','') : 'team');
+}
+function whmCloseSettings_(){
+  var sheet=document.getElementById('whmSettings');
+  if(sheet) sheet.hidden=true;
+  var b=document.querySelector('#whmDock [data-whm="settings"]');
+  if(b) b.setAttribute('aria-expanded','false');
+}
+function whmSyncDock_(tab){
+  var dock=document.getElementById('whmDock');
+  if(!dock) return;
+  dock.querySelectorAll('[data-whm]').forEach(function(b){
+    if(b.getAttribute('data-whm')===tab) b.setAttribute('aria-current','page');
+    else b.removeAttribute('aria-current');
+  });
+}
+function whmRefresh_(){
+  var b=document.getElementById('whmRefresh');
+  if(b) b.classList.add('spinning');
+  var cur=document.querySelector('.dept-tab-content.active');
+  if(cur && cur.id==='wh-tab-spusage') whSpUsageRefresh();
+  else whTeamLoad(true);
+  setTimeout(function(){ if(b) b.classList.remove('spinning'); }, 900);
 }
 // ---------- My team / By manager ----------
 var _whTeamInfo=null;
@@ -1082,12 +1221,33 @@ function whTeamRender(){
     if(!q) return true;
     return whTeamNorm_([it.requester,it.requestNo,it.propertyCode].join(' ')).indexOf(q)!==-1;
   });
+  var countBox=document.getElementById('whTeamCount');
+  if(countBox){
+    countBox.innerHTML = _whTeamInfo.teamOnly
+      ? '<div class="whm-count"><b>'+(shown.length===items.length ? items.length : (shown.length+' of '+items.length))+'</b><span>Issue notes</span></div>'
+      : '';
+  }
   if(!shown.length){
     list.innerHTML = typeof empireEmptyHtml==='function'
       ? empireEmptyHtml('No notes here', _whTeamInfo.teamOnly
         ? ((_whTeamInfo.myManagerIds||[]).length ? 'When your team\'s Goods Issue Notes are marked Done, they appear here.' : 'This account is not linked to a manager yet. Ask an admin to check your employee code.')
         : 'Nothing matches this filter.')
       : '<p>No notes here.</p>';
+    return;
+  }
+  if(_whTeamInfo.teamOnly){
+    var multi=(_whTeamInfo.managers||[]).length>1;
+    list.innerHTML='<div class="whm-cards">'+shown.map(function(it){
+      var cid=whEsc(String(it.id||''));
+      var mm=whTeamManagerOf_(it);
+      return '<div class="whm-card">'
+        +'<div class="whm-card-top"><span class="whm-req">Request No.<b>'+whEsc(it.requestNo||'—')+'</b></span>'
+        +'<span class="whm-date">'+whEsc(whFmtDate(it.requestDate)||it.requestDate||'—')+'</span></div>'
+        +'<div class="whm-who">'+whEsc(it.requester||'—')+'</div>'
+        +'<div class="whm-prop">Property: '+whEsc(it.propertyCode||'—')+(multi&&mm?' · '+whEsc(whTeamManagerName_(mm)):'')+'</div>'
+        +'<div class="whm-acts wh-saved-actions"><button type="button" data-wh-act="view" data-wh-id="'+cid+'">View</button>'
+        +'<button type="button" data-wh-act="print" data-wh-id="'+cid+'">Print</button></div></div>';
+    }).join('')+'</div>';
     return;
   }
   var h='<div class="wh-saved-table-wrap"><table class="wh-saved-table"><thead><tr>'
@@ -1312,6 +1472,7 @@ function whApplyTab_(e, tab){
   var btn=document.getElementById('tab-wh-'+tab);
   if(btn) btn.classList.add('active');
   if(e && e.currentTarget) e.currentTarget.classList.add('active');
+  whmSyncDock_(tab);
   if(tab!=='sigs' && _whEsigPickFor){
     _whEsigPickFor='';
     whEsigUpdatePickHelp_();
@@ -2790,6 +2951,17 @@ function whRenderSpUsage_(){
         ? 'When notes assigned to you are Done, item quantities appear here.'
         : 'Mark Goods Issue Notes as Done to see summed item quantities here.')
       : '<p class="wh-saved-empty">No SP usage yet from Done notes.</p>';
+    return;
+  }
+  if(document.body.classList.contains('wh-team-app')){
+    box.innerHTML='<div class="whm-cards">'+rows.map(function(r){
+      var q=Number(r.qty)||0;
+      var qt=Math.abs(q-Math.round(q))<1e-9 ? String(Math.round(q)) : String(Math.round(q*1000)/1000);
+      return '<div class="whm-card"><div class="whm-card-top"><span class="whm-who">'+whEsc(r.code)+'</span>'
+        +'<span class="whm-req">Qty<b>'+whEsc(qt)+'</b></span></div>'
+        +(r.desc?'<div class="whm-prop">'+whEsc(r.desc)+'</div>':'')
+        +'<div class="whm-prop">'+whEsc(String(r.notes||0))+' note'+(r.notes===1?'':'s')+'</div></div>';
+    }).join('')+'</div>';
     return;
   }
   var h='<div class="wh-saved-table-wrap"><table class="wh-saved-table wh-sp-usage-table"><thead><tr>'
