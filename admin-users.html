@@ -369,8 +369,9 @@
       { key: 'warehouse', label: 'Warehouse', n: 14, group: true },
       { key: 'warehouse_note', label: 'Goods Issue Note', child: true, parent: 'warehouse' },
       { key: 'warehouse_saved', label: 'Saved Notes', child: true, parent: 'warehouse' },
-      { key: 'warehouse_assigned', label: 'Assignment', child: true, parent: 'warehouse' },
-      { key: 'warehouse_done', label: 'Done', child: true, parent: 'warehouse' },
+      { key: 'warehouse_assigned', label: 'Done', child: true, parent: 'warehouse' },
+      { key: 'warehouse_done', label: 'Done (old signed)', child: true, parent: 'warehouse' },
+      { key: 'warehouse_team', label: 'My team (manager: own team\'s notes)', child: true, parent: 'warehouse' },
       { key: 'warehouse_sap', label: 'SAP', child: true, parent: 'warehouse' },
       { key: 'warehouse_spusage', label: 'SP Usage', child: true, parent: 'warehouse' },
       { key: 'warehouse_sigs', label: 'Create Signature', child: true, parent: 'warehouse' },
@@ -1252,7 +1253,7 @@
       var bits = [];
       var chargingKids = ['charging_dash', 'charging_summary', 'charging_waiting', 'charging_charged', 'charging_bin', 'charging_bot', 'charging_reset'];
       var hasChgChild = chargingKids.some(function (k) { return a[k] && a[k] !== 'none'; });
-      var whKids = ['warehouse_note', 'warehouse_saved', 'warehouse_assigned', 'warehouse_done', 'warehouse_sap', 'warehouse_spusage', 'warehouse_sigs', 'warehouse_invoice', 'warehouse_invoices', 'warehouse_invsp', 'warehouse_invamount'];
+      var whKids = ['warehouse_note', 'warehouse_saved', 'warehouse_assigned', 'warehouse_done', 'warehouse_sap', 'warehouse_spusage', 'warehouse_sigs', 'warehouse_invoice', 'warehouse_invoices', 'warehouse_invsp', 'warehouse_invamount', 'warehouse_team'];
       var hasWhChild = whKids.some(function (k) { return a[k] && a[k] !== 'none'; });
       Object.keys(a).forEach(function (k) {
         if (k === 'charging' && hasChgChild) return;

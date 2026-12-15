@@ -70,7 +70,7 @@ function json(obj: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-13-corridor-stats"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-15-wh-team"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 
@@ -362,6 +362,13 @@ Deno.serve(async (req) => {
     }
 
     const a = auth as AuthOk;
+    // Manager accounts with only "Warehouse → My team" may read their own team's Done notes, nothing else.
+    if (String(requiredDept).toLowerCase() === "warehouse" && warehouse.warehouseTeamOnlyBlocked(action, a)) {
+      return json({
+        ok: false, success: false, error: "forbidden",
+        message: "This account can only see its own team's Goods Issue Notes.",
+      });
+    }
     if (HR_ACTIONS[action]) {
       const company = pickCompany(body.company, a.companies);
       return await runWithCompany(company, async () => {
@@ -503,6 +510,8 @@ Deno.serve(async (req) => {
       case "clearUpsChecks": return json(await ups.handleClearUpsChecks(body, a));
 
       case "getWarehouseGins": return json(await warehouse.handleGetWarehouseGins(body, a));
+      case "getWarehouseTeam": return json(await warehouse.handleGetWarehouseTeam(body, a));
+      case "saveWarehouseRequesterNames": return json(await warehouse.handleSaveWarehouseRequesterNames(body, a));
       case "saveWarehouseGin": return json(await warehouse.handleSaveWarehouseGin(body, a));
       case "deleteWarehouseGin": return json(await warehouse.handleDeleteWarehouseGin(body, a));
       case "getWarehouseTrash": return json(await warehouse.handleGetWarehouseTrash(body, a));
