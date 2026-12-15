@@ -16,6 +16,15 @@
 <link rel="stylesheet" href="assets/empire-dept.css?v=2026-09-17-gin-dmy">
 <link rel="stylesheet" href="assets/empire-warehouse.css?v=2026-10-14-inv-dept">
 <link rel="stylesheet" href="assets/empire-app-header.css?v=2026-11-29-app-header">
+<style>
+.wh-team-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;}
+.wh-team-chip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:999px;background:var(--surface-2,#f1eef4);border:1px solid var(--border,#e3dbe8);font-size:12.5px;}
+.wh-team-chip b{color:var(--primary,#8a0b5c);}
+.wh-team-chip-none b,.wh-team-none{color:#c0392b;}
+.wh-team-names{border:1px solid var(--border,#e3dbe8);border-radius:12px;padding:12px;margin:0 0 14px;}
+.wh-team-names select{min-width:200px;}
+tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
+</style>
 </head>
 <body class="auth-login-visible wh-page">
 <div class="login-page show" id="loginPage">
@@ -66,6 +75,11 @@
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
           <span class="lbl">Done</span>
           <span class="side-nav-badge" id="whClosedBadge" style="display:none;"></span>
+        </button>
+        <button type="button" class="tab-btn dept-tab-btn" id="tab-wh-team" data-access-key="warehouse_team" onclick="whSwitchTab(event,'team')">
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+          <span class="lbl">My team</span>
+          <span class="side-nav-badge" id="whTeamBadge" style="display:none;"></span>
         </button>
         <button type="button" class="tab-btn dept-tab-btn" id="tab-wh-sap" data-access-key="warehouse_sap" onclick="whSwitchTab(event,'sap')">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg></span>
@@ -301,6 +315,24 @@
               <button type="button" id="whAssignSelectCancelBtn" onclick="whToggleAssignSelectMode_(false)" hidden>Cancel</button>
             </div>
             <div id="whDoneList">Loading…</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="wh-tab-team" class="tab-content dept-tab-content">
+        <div class="wh-app wh-saved-app">
+          <div class="form-section">
+            <h2 id="whTeamTitle">My team</h2>
+            <p class="wh-tab-help" id="whTeamHelp">Done Goods Issue Notes of your team, by Requester. View and print only.</p>
+            <div class="wh-toolbar no-print" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+              <button type="button" onclick="whTeamLoad(true)">Refresh</button>
+              <select id="whTeamManager" onchange="whTeamRender()" style="min-width:180px;"></select>
+              <input id="whTeamSearch" type="search" placeholder="Search requester, request no., property" oninput="whTeamRender()" style="min-width:240px;">
+              <button type="button" id="whTeamNamesBtn" onclick="whTeamToggleNames()" hidden>Requester names</button>
+            </div>
+            <div id="whTeamChips" class="wh-team-chips"></div>
+            <div id="whTeamNames" hidden></div>
+            <div id="whTeamList">Loading…</div>
           </div>
         </div>
       </div>
@@ -933,6 +965,226 @@ function whMergeDoneNav_(){
   if(isAdmin || lvl('warehouse_assigned')!=='none' || lvl('warehouse_done')!=='none') doneBtn.style.display='';
   closedBtn.style.display='none';
   closedBtn.classList.remove('active');
+  var teamBtn=document.getElementById('tab-wh-team');
+  if(teamBtn){
+    var teamOnly=whTeamOnly_();
+    if(isAdmin || whCanWriteDesk_() || lvl('warehouse_team')!=='none') teamBtn.style.display='';
+    var tl=teamBtn.querySelector('.lbl');
+    if(tl) tl.textContent = teamOnly ? 'My team' : 'By manager';
+    var tt=document.getElementById('whTeamTitle');
+    if(tt) tt.textContent = teamOnly ? 'My team' : 'Goods issues by manager';
+    var th=document.getElementById('whTeamHelp');
+    if(th && !teamOnly) th.innerHTML='Done Goods Issue Notes grouped by the Requester\'s manager. Use <strong>Requester names</strong> to match each spelling to the right manager; notes with an unmatched name show as <strong>Not matched</strong>.';
+    if(teamOnly){
+      // Manager accounts land straight on their team list.
+      var act=document.querySelector('.side-nav-dept .tab-btn.active');
+      if(!act || act.style.display==='none') whSwitchTab(null,'team');
+    }
+  }
+}
+// ---------- My team / By manager ----------
+var _whTeamInfo=null;
+function whTeamOnly_(){
+  if(_whReceiverMode) return false;
+  if(typeof empireIsAdminRole==='function' && empireIsAdminRole()) return false;
+  if(whCanWriteDesk_() || whCanWriteInvoices_()) return false;
+  var lvl=function(k){ return typeof empireModuleLevel==='function' ? empireModuleLevel(k) : 'none'; };
+  if(lvl('warehouse_team')==='none') return false;
+  var staff=['warehouse_desk','warehouse_note','warehouse_saved','warehouse_sap','warehouse_spusage','warehouse_sigs',
+    'warehouse_invoice','warehouse_invoices','warehouse_invsp','warehouse_invamount'];
+  for(var i=0;i<staff.length;i++){ if(lvl(staff[i])!=='none') return false; }
+  return true;
+}
+function whTeamNorm_(s){
+  return String(s||'').toLowerCase().replace(/[^a-z0-9\u0600-\u06ff ]+/g,' ').replace(/\s+/g,' ').trim();
+}
+function whTeamManagerOf_(it){
+  if(!_whTeamInfo) return '';
+  var n=whTeamNorm_(it && it.requester);
+  return (n && _whTeamInfo.names && _whTeamInfo.names[n]) || '';
+}
+function whTeamManagerName_(id){
+  var ms=(_whTeamInfo && _whTeamInfo.managers) || [];
+  for(var i=0;i<ms.length;i++){ if(ms[i].id===id) return ms[i].name+(ms[i].company==='E3'?' (E3)':''); }
+  return id ? id : 'Not matched';
+}
+function whTeamItems_(){
+  return (_whSavedCache||[]).filter(function(it){
+    return it && !whIsSapItem_(it) && whIsItemDone(it);
+  });
+}
+function whTeamLoad(force){
+  var list=document.getElementById('whTeamList');
+  if(list && (force || !_whTeamInfo)) list.innerHTML = typeof empireLoadingHtml==='function' ? empireLoadingHtml('Loading…') : 'Loading…';
+  whBindListClicks_('whTeamList');
+  var token=typeof empireGetToken==='function' ? empireGetToken() : '';
+  fetchJSONRetry({ action:'getWarehouseTeam', token:token }, 2, 30000).then(function(d){
+    if(typeof forceSessionLogout==='function' && forceSessionLogout(d)) return;
+    if(!d || !(d.ok||d.success)) throw new Error((d && (d.message||d.error)) || 'Could not load managers');
+    _whTeamInfo=d;
+    var nb=document.getElementById('whTeamNamesBtn');
+    if(nb) nb.hidden=!d.canEdit;
+    var sel=document.getElementById('whTeamManager');
+    if(sel){
+      var cur=sel.value;
+      var opts=[];
+      if(!d.teamOnly) opts.push('<option value="">All managers</option>');
+      (d.managers||[]).forEach(function(m){
+        opts.push('<option value="'+whEsc(m.id)+'">'+whEsc(whTeamManagerName_(m.id))+'</option>');
+      });
+      if(!d.teamOnly) opts.push('<option value="__none">Not matched</option>');
+      sel.innerHTML=opts.join('');
+      sel.hidden = d.teamOnly && (d.managers||[]).length<2;
+      if(cur) sel.value=cur;
+    }
+    if(force || !(_whSavedCache||[]).length) whLoadSavedList();
+    else whTeamRender();
+  }).catch(function(err){
+    if(list) list.innerHTML='<p class="wh-saved-empty">Could not load: '+whEsc(err && err.message || err)+'</p>';
+  });
+}
+function whTeamRender(){
+  var list=document.getElementById('whTeamList');
+  if(!list || !_whTeamInfo) return;
+  var pane=document.getElementById('wh-tab-team');
+  var items=whTeamItems_();
+  var counts={};
+  items.forEach(function(it){ var m=whTeamManagerOf_(it)||'__none'; counts[m]=(counts[m]||0)+1; });
+  var chips=document.getElementById('whTeamChips');
+  if(chips){
+    var ch='';
+    if(!_whTeamInfo.teamOnly || (_whTeamInfo.managers||[]).length>1){
+      (_whTeamInfo.managers||[]).forEach(function(m){
+        ch+='<span class="wh-team-chip">'+whEsc(whTeamManagerName_(m.id))+' <b>'+(counts[m.id]||0)+'</b></span>';
+      });
+      if(!_whTeamInfo.teamOnly) ch+='<span class="wh-team-chip wh-team-chip-none">Not matched <b>'+(counts.__none||0)+'</b></span>';
+    }
+    chips.innerHTML=ch;
+  }
+  whSetBadge('whTeamBadge', _whTeamInfo.teamOnly ? items.length : (counts.__none||0));
+  var sel=document.getElementById('whTeamManager');
+  var pick=sel ? sel.value : '';
+  var q=whTeamNorm_((document.getElementById('whTeamSearch')||{}).value);
+  var shown=items.filter(function(it){
+    var m=whTeamManagerOf_(it);
+    if(pick==='__none' && m) return false;
+    if(pick && pick!=='__none' && m!==pick) return false;
+    if(!q) return true;
+    return whTeamNorm_([it.requester,it.requestNo,it.propertyCode].join(' ')).indexOf(q)!==-1;
+  });
+  if(!shown.length){
+    list.innerHTML = typeof empireEmptyHtml==='function'
+      ? empireEmptyHtml('No notes here', _whTeamInfo.teamOnly
+        ? ((_whTeamInfo.myManagerIds||[]).length ? 'When your team\'s Goods Issue Notes are marked Done, they appear here.' : 'This account is not linked to a manager yet. Ask an admin to check your employee code.')
+        : 'Nothing matches this filter.')
+      : '<p>No notes here.</p>';
+    return;
+  }
+  var h='<div class="wh-saved-table-wrap"><table class="wh-saved-table"><thead><tr>'
+    +'<th>#</th><th>Date</th><th>Request No.</th><th>Requester</th><th>Property</th>'
+    +(_whTeamInfo.teamOnly && (_whTeamInfo.managers||[]).length<2 ? '' : '<th>Manager</th>')
+    +'<th></th></tr></thead><tbody>';
+  shown.forEach(function(it){
+    var id=whEsc(String(it.id||''));
+    var m=whTeamManagerOf_(it);
+    h+='<tr><td>'+(it.num||'—')+'</td>'
+      +'<td>'+whEsc(whFmtDate(it.requestDate)||it.requestDate||'—')+'</td>'
+      +'<td>'+whEsc(it.requestNo||'—')+'</td>'
+      +'<td>'+whEsc(it.requester||'—')+'</td>'
+      +'<td>'+whEsc(it.propertyCode||'—')+'</td>'
+      +(_whTeamInfo.teamOnly && (_whTeamInfo.managers||[]).length<2 ? '' : '<td>'+(m?whEsc(whTeamManagerName_(m)):'<span class="wh-team-none">Not matched</span>')+'</td>')
+      +'<td class="wh-saved-actions"><button type="button" data-wh-act="view" data-wh-id="'+id+'">View</button> '
+      +'<button type="button" data-wh-act="print" data-wh-id="'+id+'">Print</button></td></tr>';
+  });
+  h+='</tbody></table></div>';
+  list.innerHTML=h;
+  var names=document.getElementById('whTeamNames');
+  if(names && !names.hidden) whTeamRenderNames_();
+}
+// ---------- Requester names: match every spelling to a manager ----------
+var _whTeamNameEdits={};
+function whTeamToggleNames(){
+  var box=document.getElementById('whTeamNames');
+  if(!box) return;
+  box.hidden=!box.hidden;
+  _whTeamNameEdits={};
+  if(!box.hidden) whTeamRenderNames_();
+}
+function whTeamRenderNames_(){
+  var box=document.getElementById('whTeamNames');
+  if(!box || !_whTeamInfo) return;
+  // Every spelling used in any note (Saved and Done), grouped after cleaning spaces / case.
+  var groups={};
+  (_whSavedCache||[]).forEach(function(it){
+    if(!it || whIsSapItem_(it)) return;
+    var raw=String(it.requester||'').trim();
+    var n=whTeamNorm_(raw);
+    if(!n) return;
+    if(!groups[n]) groups[n]={ norm:n, label:raw, count:0 };
+    groups[n].count++;
+  });
+  Object.keys(_whTeamInfo.names||{}).forEach(function(n){
+    if(!groups[n]) groups[n]={ norm:n, label:n.replace(/\b\w/g,function(c){ return c.toUpperCase(); }), count:0 };
+  });
+  var rows=Object.keys(groups).map(function(k){ return groups[k]; });
+  rows.sort(function(a,b){
+    var am=_whTeamInfo.names[a.norm]?1:0, bm=_whTeamInfo.names[b.norm]?1:0;
+    if(am!==bm) return am-bm;
+    return a.label.localeCompare(b.label);
+  });
+  var opts=function(cur){
+    var o='<option value="">— Not matched —</option>';
+    (_whTeamInfo.managers||[]).forEach(function(m){
+      o+='<option value="'+whEsc(m.id)+'"'+(m.id===cur?' selected':'')+'>'+whEsc(whTeamManagerName_(m.id))+'</option>';
+    });
+    return o;
+  };
+  var unmatched=rows.filter(function(r){ return !_whTeamInfo.names[r.norm]; }).length;
+  var h='<div class="wh-team-names">'
+    +'<h3 class="wh-saved-section-title" style="margin-top:0;">Requester names <span class="wh-saved-section-count">('+unmatched+' not matched)</span></h3>'
+    +'<p class="wh-tab-help">Every spelling typed as Requester, with how many notes use it. Pick the manager for each spelling, then <strong>Save names</strong>. Old and new notes with that spelling go to that manager.</p>'
+    +'<div class="wh-saved-table-wrap" style="max-height:420px;overflow:auto;"><table class="wh-saved-table"><thead><tr><th>Requester as typed</th><th>Notes</th><th>Manager</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    var cur=Object.prototype.hasOwnProperty.call(_whTeamNameEdits, r.norm) ? _whTeamNameEdits[r.norm] : (_whTeamInfo.names[r.norm]||'');
+    h+='<tr'+(cur?'':' class="wh-team-unmatched"')+'><td>'+whEsc(r.label)+'</td><td>'+r.count+'</td>'
+      +'<td><select data-wh-team-name="'+whEsc(r.norm)+'">'+opts(cur)+'</select></td></tr>';
+  });
+  h+='</tbody></table></div>'
+    +'<div class="wh-toolbar no-print" style="margin-top:10px;"><button type="button" id="whTeamNamesSave" onclick="whTeamSaveNames()">Save names</button> '
+    +'<button type="button" onclick="whTeamToggleNames()">Close</button></div></div>';
+  box.innerHTML=h;
+  if(!box._whBound){
+    box._whBound=true;
+    box.addEventListener('change', function(e){
+      var t=e.target;
+      if(!t || !t.getAttribute) return;
+      var n=t.getAttribute('data-wh-team-name');
+      if(n==null) return;
+      _whTeamNameEdits[n]=t.value;
+      var tr=t.closest('tr');
+      if(tr) tr.classList.toggle('wh-team-unmatched', !t.value);
+    });
+  }
+}
+function whTeamSaveNames(){
+  var keys=Object.keys(_whTeamNameEdits);
+  if(!keys.length){ alert('Nothing changed.'); return; }
+  var btn=document.getElementById('whTeamNamesSave');
+  if(btn){ btn.disabled=true; btn.textContent='Saving…'; }
+  var token=typeof empireGetToken==='function' ? empireGetToken() : '';
+  fetchJSONRetry({ action:'saveWarehouseRequesterNames', token:token, names:_whTeamNameEdits }, 1, 30000).then(function(d){
+    if(!d || !(d.ok||d.success)) throw new Error((d && (d.message||d.error)) || 'Save failed');
+    _whTeamInfo.names=d.names||{};
+    _whTeamNameEdits={};
+    whTeamRender();
+    whTeamRenderNames_();
+    alert('Saved '+keys.length+' name'+(keys.length===1?'':'s')+'.');
+  }).catch(function(err){
+    alert('Could not save: '+(err && err.message || err));
+  }).then(function(){
+    var b=document.getElementById('whTeamNamesSave');
+    if(b){ b.disabled=false; b.textContent='Save names'; }
+  });
 }
 function whSwitchTab(e, tab){
   var cur=document.querySelector('.dept-tab-content.active');
@@ -964,6 +1216,10 @@ function whApplyTab_(e, tab){
   if(tab==='saved' || tab==='done' || tab==='closed' || tab==='sap'){
     if(tab==='sap' && _whReceiverMode){ whApplyTab_(null,'done'); return; }
     whLoadSavedList();
+  }
+  if(tab==='team'){
+    if(_whReceiverMode){ whApplyTab_(null,'done'); return; }
+    whTeamLoad(false);
   }
   if(tab==='spusage'){
     if(_whReceiverMode){ whApplyTab_(null,'done'); return; }
@@ -2307,6 +2563,7 @@ function whRenderSavedList(){
   }
   whSyncAssignSelectBar_(parts.doneCount);
   whSyncSelectUi_();
+  if(_whTeamInfo) whTeamRender();
 
   var closedBox=document.getElementById('whClosedList');
   if(closedBox){

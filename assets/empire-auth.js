@@ -484,7 +484,7 @@ function empireCanAccessDept(requiredDept) {
       'warehouse_desk', 'warehouse_note', 'warehouse_saved', 'warehouse_assigned', 'warehouse_done',
       'warehouse_sap', 'warehouse_spusage', 'warehouse_sigs',
       'warehouse_invoice', 'warehouse_invoices', 'warehouse_invsp', 'warehouse_invamount',
-      'warehouse_sig_auth', 'warehouse_sig_issued', 'warehouse_sig_received'
+      'warehouse_sig_auth', 'warehouse_sig_issued', 'warehouse_sig_received', 'warehouse_team'
     ],
     hr: ['hr', 'hr_director', 'hr_line', 'hr_emp'],
     'send task': [

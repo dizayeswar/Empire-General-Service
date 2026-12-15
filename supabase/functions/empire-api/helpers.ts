@@ -227,6 +227,7 @@ export const MODULE_ACCESS_KEYS = [
   "warehouse_sig_auth",
   "warehouse_sig_issued",
   "warehouse_sig_received",
+  "warehouse_team",
   "hr",
   "hr_director",
   "hr_line",
@@ -356,6 +357,7 @@ const MODULE_DEPTS: Record<ModuleAccessKey, string[]> = {
   warehouse_sig_auth: ["warehouse"],
   warehouse_sig_issued: ["warehouse"],
   warehouse_sig_received: ["warehouse"],
+  warehouse_team: ["warehouse"],
   hr: ["hr"],
   hr_director: ["hr"],
   hr_line: ["hr"],
@@ -514,6 +516,16 @@ function warehouseInvoiceWrite_(a: ModuleAccessMap): boolean {
 }
 function warehouseStaffNav_(a: ModuleAccessMap): boolean {
   return warehouseAnyAccess_(a, WAREHOUSE_GIN_KEYS) || warehouseAnyAccess_(a, WAREHOUSE_INV_KEYS);
+}
+
+/** Manager account that only has "Warehouse → My team": sees only its own team's Done notes. */
+export function isWarehouseTeamOnly(role: unknown, moduleAccess?: unknown, warehouseSigSections?: unknown, dept?: unknown): boolean {
+  if (isAdminAccount(role, moduleAccess)) return false;
+  const a = parseModuleAccess(moduleAccess);
+  if (a.warehouse_team === "none") return false;
+  if (warehouseStaffNav_(a) || a.warehouse_desk !== "none") return false;
+  if (isWarehouseSigner(role, warehouseSigSections, dept, moduleAccess)) return false;
+  return true;
 }
 
 const CLEANING_PROJECT_KEYS: Record<string, ModuleAccessKey> = {

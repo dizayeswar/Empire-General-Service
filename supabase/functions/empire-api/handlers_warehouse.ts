@@ -6,6 +6,9 @@ import {
   parseWarehouseSigSections,
   canWriteWarehouseDesk,
   canWriteWarehouseInvoices,
+  isAdminAccount,
+  isWarehouseTeamOnly,
+  moduleLevel,
   type WarehouseSigSlot,
 } from "./helpers.ts";
 
@@ -194,7 +197,151 @@ function rowToApi(r: Record<string, unknown>) {
   };
 }
 
+// ---------- Requester → manager (Done notes go to the requester's manager) ----------
+// Managers and their ID codes live in ui_settings (not in this public repo):
+// { managers: [{ id, name, company: "E2"|"E3", code }], names: { "<normalized spelling>": managerId } }
+const REQ_MAP_KEY = "warehouse_requester_map_v1";
+
+type WhManager = { id: string; name: string; company: string; code: string };
+type WhReqMap = { managers: WhManager[]; names: Record<string, string>; updatedAt: string; updatedBy: string };
+
+export function whNormRequester(s: unknown): string {
+  return String(s || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0600-\u06ff ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function loadReqMap_(): Promise<WhReqMap> {
+  const { data } = await sb().from("ui_settings").select("settings,updated_at").eq("key", REQ_MAP_KEY).maybeSingle();
+  const raw = (data?.settings && typeof data.settings === "object") ? data.settings as Record<string, unknown> : {};
+  const managers: WhManager[] = (Array.isArray(raw.managers) ? raw.managers : []).map((m) => {
+    const r = (m && typeof m === "object") ? m as Record<string, unknown> : {};
+    return {
+      id: String(r.id || "").trim(),
+      name: String(r.name || "").trim(),
+      company: String(r.company || "E2").trim().toUpperCase() === "E3" ? "E3" : "E2",
+      code: String(r.code || "").trim(),
+    };
+  }).filter((m) => !!m.id);
+  const ids = new Set(managers.map((m) => m.id));
+  const names: Record<string, string> = {};
+  const rawNames = (raw.names && typeof raw.names === "object") ? raw.names as Record<string, unknown> : {};
+  for (const k of Object.keys(rawNames)) {
+    const n = whNormRequester(k);
+    const v = String(rawNames[k] || "").trim();
+    if (n && ids.has(v)) names[n] = v;
+  }
+  return {
+    managers,
+    names,
+    updatedAt: String(data?.updated_at || ""),
+    updatedBy: String(raw.updatedBy || ""),
+  };
+}
+
+function managerForRequester_(map: WhReqMap, requester: unknown): string {
+  const n = whNormRequester(requester);
+  return n ? (map.names[n] || "") : "";
+}
+
+/** Manager ids whose ID code matches this account's E2 / E3 employee code. */
+async function myManagerIds_(map: WhReqMap, auth: AuthOk): Promise<string[]> {
+  const me = String(auth.username || "").trim();
+  if (!me || !map.managers.length) return [];
+  const { data } = await sb().from("users").select("emp_code_e2,emp_code_e3").eq("username", me).maybeSingle();
+  const e2 = String((data as Record<string, unknown> | null)?.emp_code_e2 || "").trim();
+  const e3 = String((data as Record<string, unknown> | null)?.emp_code_e3 || "").trim();
+  return map.managers.filter((m) =>
+    !!m.code && ((m.company === "E3" && e3 && m.code === e3) || (m.company !== "E3" && e2 && m.code === e2))
+  ).map((m) => m.id);
+}
+
+function isTeamOnlyAuth(auth: AuthOk): boolean {
+  return isWarehouseTeamOnly(auth.role, auth.moduleAccess, auth.warehouseSigSections?.join(",") || "", auth.dept);
+}
+
+/** Actions a "My team" manager account may call (everything else in warehouse is refused). */
+export const WAREHOUSE_TEAM_ACTIONS: Record<string, number> = {
+  getWarehouseGins: 1,
+  getWarehouseLayout: 1,
+  getWarehouseTeam: 1,
+};
+export function warehouseTeamOnlyBlocked(action: string, auth: AuthOk): boolean {
+  return isTeamOnlyAuth(auth) && !WAREHOUSE_TEAM_ACTIONS[action];
+}
+
+function canEditReqMap_(auth: AuthOk): boolean {
+  return isAdminAccount(auth.role, auth.moduleAccess) || (canWriteDeskAuth(auth) && !isWarehouseSignerAuth(auth));
+}
+
+export async function handleGetWarehouseTeam(_body: Record<string, unknown>, auth: AuthOk) {
+  const map = await loadReqMap_();
+  const mine = await myManagerIds_(map, auth);
+  const teamOnly = isTeamOnlyAuth(auth);
+  const canEdit = canEditReqMap_(auth);
+  return {
+    ok: true,
+    success: true,
+    teamOnly,
+    canEdit,
+    hasTeamAccess: moduleLevel(auth.moduleAccess, "warehouse_team") !== "none",
+    myManagerIds: mine,
+    // Team-only accounts get their own manager rows only; codes are never sent to them.
+    managers: map.managers
+      .filter((m) => !teamOnly || mine.includes(m.id))
+      .map((m) => canEdit ? m : { id: m.id, name: m.name, company: m.company, code: "" }),
+    names: teamOnly
+      ? Object.fromEntries(Object.entries(map.names).filter(([, v]) => mine.includes(v)))
+      : map.names,
+    updatedAt: map.updatedAt,
+    updatedBy: map.updatedBy,
+  };
+}
+
+/** Save which spelling of a Requester goes to which manager. Managers list itself is kept as is. */
+export async function handleSaveWarehouseRequesterNames(body: Record<string, unknown>, auth: AuthOk) {
+  if (!canEditReqMap_(auth)) return denyViewOnly_("Only admins and warehouse desk staff can match Requester names.");
+  const map = await loadReqMap_();
+  if (!map.managers.length) {
+    return { ok: false, success: false, error: "no_managers", message: "The managers list is empty. Run the managers SQL first." };
+  }
+  const ids = new Set(map.managers.map((m) => m.id));
+  const changes = (body.names && typeof body.names === "object") ? body.names as Record<string, unknown> : {};
+  const next: Record<string, string> = { ...map.names };
+  for (const k of Object.keys(changes)) {
+    const n = whNormRequester(k);
+    if (!n) continue;
+    const v = String(changes[k] || "").trim();
+    if (!v) delete next[n];
+    else if (ids.has(v)) next[n] = v;
+  }
+  const now = isoNow();
+  const { error } = await sb().from("ui_settings").upsert({
+    key: REQ_MAP_KEY,
+    settings: { managers: map.managers, names: next, updatedBy: String(auth.username || "") },
+    updated_at: now,
+  });
+  if (error) throw error;
+  return { ok: true, success: true, names: next, updatedAt: now };
+}
+
 export async function handleGetWarehouseGins(_body: Record<string, unknown>, auth: AuthOk) {
+  if (isTeamOnlyAuth(auth)) {
+    const map = await loadReqMap_();
+    const mine = await myManagerIds_(map, auth);
+    if (!mine.length) return { ok: true, success: true, items: [] };
+    const rows = await selectAllRows<Record<string, unknown>>("warehouse_goods_issues");
+    const items = rows.map(rowToApi)
+      .filter((it) => it.kind !== "sap" && (it.done || it.closed))
+      .map((it) => ({ ...it, managerId: managerForRequester_(map, it.requester) }))
+      .filter((it) => mine.includes(it.managerId));
+    items.sort((a, b) =>
+      String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""))
+    );
+    return { ok: true, success: true, items };
+  }
   let data = await selectAllRows<Record<string, unknown>>("warehouse_goods_issues");
   if (canWriteDeskAuth(auth) && !isWarehouseSignerAuth(auth)) {
     const extra = await ensureSapCopies_(data, auth);
