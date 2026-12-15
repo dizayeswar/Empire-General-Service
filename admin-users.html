@@ -19,6 +19,7 @@
     .admin-users-head p { margin:0; color:var(--text-soft); font-size:13px; }
     .admin-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:14px; }
     .admin-toolbar input[type="search"] { flex:1; min-width:180px; padding:10px 16px; border:2px solid var(--input-border); border-radius:var(--radius-pill); background:var(--input-bg); color:var(--text); font-weight:600; -webkit-appearance:none; appearance:none; }
+    .admin-filter { padding:10px 14px; border:2px solid var(--input-border); border-radius:var(--radius-pill); background:var(--input-bg); color:var(--text); font-weight:600; max-width:100%; }
     .admin-user-table { width:100%; border-collapse:collapse; font-size:13px; }
     .admin-user-table th, .admin-user-table td { text-align:left; padding:10px 8px; border-bottom:1px solid var(--card-border); vertical-align:top; }
     .admin-user-table th { color:var(--text-soft); font-weight:600; font-size:12px; }
@@ -97,6 +98,7 @@
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="act-btn" id="btnE2Codes" onclick="openEmpCodes('E2')">🪪 E2 codes from HR</button>
         <button type="button" class="act-btn" id="btnE3Codes" onclick="openEmpCodes('E3')">🪪 E3 codes from HR</button>
+        <button type="button" class="act-btn" id="btnSigLib" onclick="toggleSigLib()">✍️ E-signatures</button>
         <button type="button" class="act-btn" id="btnNewUser" onclick="openCreateForm()">+ New user</button>
       </div>
     </div>
@@ -115,7 +117,7 @@
     <datalist id="e3PeopleList"></datalist>
     <datalist id="e2PeopleList"></datalist>
 
-    <div class="admin-recipes" aria-label="Quick recipes">
+    <div class="admin-recipes" id="recipesBar" aria-label="Quick recipes" style="display:none;">
       <button type="button" onclick="applyRecipe('himdad')">Electrical + WH received (Himdad)</button>
       <button type="button" onclick="applyRecipe('civil_worker')">Civil worker</button>
       <button type="button" onclick="applyRecipe('electric_worker')">Electric worker</button>
@@ -165,7 +167,7 @@
       </div>
       <div id="sigField" style="margin-top:14px;">
         <div style="font-size:13px;font-weight:700;margin-bottom:6px;">Account e-signature</div>
-        <p class="admin-form-hint" style="margin-top:0;">Each account keeps its own stamp. Pick one from <strong>Saved e-signatures</strong> below if you already cropped it, or upload here. <strong>Employee</strong> stamps the Employee box only — they cannot fill a leave request. If they have both <strong>Employee</strong> and <strong>Line manager sign</strong>, they click the box they are signing.</p>
+        <p class="admin-form-hint" style="margin-top:0;">Each account keeps its own stamp. Pick one from <strong>Saved e-signatures</strong> (the ✍️ E-signatures button at the top) if you already cropped it, or upload here. <strong>Employee</strong> stamps the Employee box only — they cannot fill a leave request. If they have both <strong>Employee</strong> and <strong>Line manager sign</strong>, they click the box they are signing.</p>
         <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-soft);font-weight:600;max-width:280px;margin:8px 0 10px;">Saved e-signature
           <select id="f-sig-lib" onchange="onSigLibPick()">
             <option value="">— none / upload below —</option>
@@ -214,8 +216,11 @@
       <div class="admin-msg" id="formMsg"></div>
     </div>
 
-    <div class="admin-form-card" id="sigLibCard">
-      <h2 style="font-size:16px;margin:0 0 6px;">Saved e-signatures</h2>
+    <div class="admin-form-card" id="sigLibCard" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px;">
+        <h2 style="font-size:16px;margin:0;">✍️ Saved e-signatures</h2>
+        <button type="button" class="act-btn" onclick="toggleSigLib(false)">Close</button>
+      </div>
       <p class="admin-form-hint" style="margin-top:0;">Prepared stamps from the paper are saved here. <strong>Rename</strong> if the name is wrong, then <strong>Attach to user</strong> — or pick the stamp when you create the account.</p>
       <div class="sig-lib-add">
         <label>Name on the paper<input id="f-lib-label" autocomplete="off" placeholder="e.g. Ahmad"></label>
@@ -239,6 +244,12 @@
 
     <div class="admin-toolbar">
       <input type="search" id="userSearch" placeholder="Search username, access…" oninput="renderUsers()" autocomplete="off">
+      <select id="accessFilter" class="admin-filter" onchange="renderUsers()" title="Show only accounts with this access"><option value="">All access</option></select>
+      <select id="accessLevelFilter" class="admin-filter" onchange="renderUsers()" title="Access level">
+        <option value="">Read or write</option>
+        <option value="write">Write only</option>
+        <option value="read">Read only</option>
+      </select>
       <button type="button" class="act-btn" onclick="loadUsers(true)">Refresh</button>
     </div>
     <div class="admin-msg" id="listMsg"></div>
@@ -600,6 +611,7 @@
       document.getElementById('f-emp-e3').value = '';
       document.getElementById('f-emp-e2').value = '';
       setCompanyBoxes('E2');
+      document.getElementById('recipesBar').style.display = '';
       document.getElementById('formHint').textContent = 'Password is required for new users. Upload their e-signature if they will sign in HR.';
       setMsg('formMsg', '', true);
       document.getElementById('userFormCard').style.display = '';
@@ -629,6 +641,7 @@
       document.getElementById('f-emp-e3').value = _formEmpCode.E3;
       document.getElementById('f-emp-e2').value = _formEmpCode.E2;
       setCompanyBoxes(u.companies || 'E2');
+      document.getElementById('recipesBar').style.display = 'none';
       document.getElementById('formHint').textContent = 'Leave password blank to keep the current one.';
       setMsg('formMsg', '', true);
       document.getElementById('userFormCard').style.display = '';
@@ -653,6 +666,7 @@
 
     function closeUserForm() {
       document.getElementById('userFormCard').style.display = 'none';
+      document.getElementById('recipesBar').style.display = 'none';
       editingUsername = null;
     }
 
@@ -1253,19 +1267,67 @@
       return bits.slice(0, 8).join(' · ') + (bits.length > 8 ? '…' : '');
     }
 
+    function toggleSigLib(show) {
+      var card = document.getElementById('sigLibCard');
+      var open = show === undefined ? card.style.display === 'none' : !!show;
+      card.style.display = open ? '' : 'none';
+      document.getElementById('btnSigLib').classList.toggle('active', open);
+      if (open) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function fillAccessFilter() {
+      var sel = document.getElementById('accessFilter');
+      if (!sel || sel.options.length > 1) return;
+      var h = '<option value="">All access</option>';
+      ACCESS_MODULES.forEach(function (m) {
+        if (m.group) h += '<option value="' + esc(m.key) + '">' + esc(m.label) + ' (any)</option>';
+        else h += '<option value="' + esc(m.key) + '">\u00a0\u00a0\u00a0' + esc(m.label) + '</option>';
+      });
+      sel.innerHTML = h;
+    }
+
+    function userAccessFolded(u) {
+      var src = u.moduleAccess || {};
+      if (typeof empireFoldModuleAccess === 'function') src = empireFoldModuleAccess(src);
+      else if (typeof empireFoldChargingAccess === 'function') src = empireFoldChargingAccess(src);
+      return src || {};
+    }
+
+    /* Has this access key (or any child of this group) at the chosen level ('' = read or write). */
+    function userMatchesAccess(u, key, level) {
+      var a = userAccessFolded(u);
+      var keys = [key];
+      ACCESS_MODULES.forEach(function (m) { if (m.child && m.parent === key) keys.push(m.key); });
+      return keys.some(function (k) {
+        var v = a[k];
+        if (!v || v === 'none') return false;
+        return !level || v === level;
+      });
+    }
+
     function renderUsers() {
       var host = document.getElementById('usersTableHost');
+      fillAccessFilter();
       var q = (document.getElementById('userSearch').value || '').toLowerCase().trim();
+      var fKey = document.getElementById('accessFilter').value;
+      var fLevel = document.getElementById('accessLevelFilter').value;
       var rows = allUsers.filter(function (u) {
+        if (fKey && !userMatchesAccess(u, fKey, fLevel)) return false;
+        if (!fKey && fLevel) {
+          var fa = userAccessFolded(u);
+          if (!Object.keys(fa).some(function (k) { return fa[k] === fLevel; })) return false;
+        }
         if (!q) return true;
         var hay = [u.username, u.dept, u.role, u.trade, u.signatureRole, accessSummary(u)].join(' ').toLowerCase();
         return hay.indexOf(q) !== -1;
       }).slice().sort(function (a, b) {
         return String(a.username || '').localeCompare(String(b.username || ''));
       });
+      var filtered = !!(q || fKey || fLevel);
+      if (allUsers.length) setMsg('listMsg', filtered ? (rows.length + ' of ' + allUsers.length + ' user(s)') : (allUsers.length + ' user(s)'), true);
       if (!rows.length) {
         host.innerHTML = typeof empireEmptyHtml === 'function'
-          ? empireEmptyHtml(q ? 'No users match' : 'No users yet', q ? 'Try another search.' : 'Create the first account above.')
+          ? empireEmptyHtml(filtered ? 'No users match' : 'No users yet', filtered ? 'Try another search or access filter.' : 'Create the first account above.')
           : '<p>No users.</p>';
         return;
       }
@@ -1491,7 +1553,6 @@
             throw new Error((d && (d.message || d.error)) || 'Could not load users');
           }
           allUsers = Array.isArray(d.users) ? d.users : [];
-          setMsg('listMsg', allUsers.length + ' user(s)', true);
           renderUsers();
           renderSigLib();
         })
