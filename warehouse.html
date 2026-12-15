@@ -146,7 +146,12 @@
             <div class="wh-top">
               <div class="wh-top-left">
                 <h1 class="wh-title" data-wh-layout="title">Goods Issue Note</h1>
-                <div class="wh-line" data-wh-layout="requester"><strong>Requester:</strong><input id="wh-requester" class="wh-cell-input" type="text" autocomplete="off"></div>
+                <div class="wh-line" data-wh-layout="requester"><strong>Requester:</strong>
+                  <div class="wh-combo" id="wh-requester-combo">
+                    <input id="wh-requester" class="wh-cell-input" type="text" autocomplete="off" oninput="whFilterRequester(this)" onfocus="whFilterRequester(this)" onkeydown="whRequesterKey_(event)">
+                    <div class="wh-combo-list" id="wh-requester-list" hidden></div>
+                  </div>
+                </div>
                 <div class="wh-line" data-wh-layout="company"><strong>Company:</strong>
                   <div class="wh-combo" id="wh-company-combo">
                     <input id="wh-company" class="wh-cell-input" type="text" value="" autocomplete="off" oninput="whFilterCompany(this)" onfocus="whFilterCompany(this)">
@@ -628,6 +633,8 @@
 <script src="assets/issue-excel-export.js?v=2026-09-30-inv-merge"></script>
 <script>
 var WH_LINE_COUNT = 23;
+// Requester names (first + second name), picked from HR by employee code. Codes are not shown.
+var WH_REQUESTERS = ['Himdad Omar','Akam Edris','Adnan Ahmed','Adnan Abdulrahman','Hersh Adnan','Sarkar Maghdid','Abdulstar Ahmed','Sangar Salah','Kasro Khasro','Mohammad Aboud','Mahmood Jamal','Karzan Jamal','Sangar Ahmed','Hashim Omer','Kaify Mohammad','Aiman Younis','Ismael Ahmad','Emad Ahmed','Mohammed Abuzed','Rawa Najat','Ibrahim Mahdi','Marwan Deyab'];
 var WH_COMPANIES = ['CAI','MEP','AC','MDM','CLEANING','GM','AGRICULTURE','EM NET','PARKING'];
 var WH_TECHNICIANS = [
   'Mohammed Luqman','Saeed Shahuth','Shakhwan Dilshad','Abdulsamad Sulaiaman',
@@ -3969,6 +3976,8 @@ function whBindComboClicks_(){
       whPickSp(Number(btn.getAttribute('data-wh-row')||0), btn.getAttribute('data-wh-code')||'');
     } else if(kind==='tech'){
       whPickTech(btn.getAttribute('data-wh-name')||'');
+    } else if(kind==='requester'){
+      whPickRequester(btn.getAttribute('data-wh-name')||'');
     } else if(kind==='company'){
       whPickCompany(btn.getAttribute('data-wh-name')||'');
     } else if(kind==='inv-company'){
@@ -4050,6 +4059,57 @@ function whFilterCompany(el){
     return '<button type="button" class="'+sel.trim()+'" data-wh-pick="company" data-wh-name="'+whEsc(n)+'">'+whEsc(n)+'</button>';
   }).join('');
   whMarkComboOpen_(wrap, list, el);
+}
+function whFilterRequester(el){
+  var list=document.getElementById('wh-requester-list');
+  if(_whFormLocked || _whReceiverMode){
+    if(list){ list.hidden=true; list.innerHTML=''; }
+    return;
+  }
+  whBindComboClicks_();
+  var wrap=document.getElementById('wh-requester-combo');
+  if(!list||!el) return;
+  var q=String(el.value||'').trim().toLowerCase().replace(/\s+/g,' ');
+  var hits=WH_REQUESTERS.slice();
+  if(q){
+    hits=hits.filter(function(n){ return whInvFromRank_(n, q)<9; });
+    hits.sort(function(a,b){ return whInvFromRank_(a,q)-whInvFromRank_(b,q); });
+  }
+  if(!hits.length){
+    list.innerHTML='<button type="button" disabled>No name match — you can still type it</button>';
+    whMarkComboOpen_(wrap, list, el);
+    return;
+  }
+  list.innerHTML=hits.map(function(n, i){
+    var cls=(String(n).toLowerCase()===q ? 'is-selected' : '')+(q && i===0 ? ' wh-combo-active' : '');
+    return '<button type="button" class="'+cls.trim()+'" data-wh-pick="requester" data-wh-name="'+whEsc(n)+'">'+whEsc(n)+'</button>';
+  }).join('');
+  whMarkComboOpen_(wrap, list, el);
+}
+function whRequesterKey_(e){
+  var list=document.getElementById('wh-requester-list');
+  if(!list || list.hidden) return;
+  var btns=Array.prototype.slice.call(list.querySelectorAll('button[data-wh-pick="requester"]'));
+  if(e.key==='Escape'){ whCloseCombos(); return; }
+  if(!btns.length) return;
+  var cur=-1;
+  btns.forEach(function(b, i){ if(b.classList.contains('wh-combo-active')) cur=i; });
+  if(e.key==='ArrowDown' || e.key==='ArrowUp'){
+    e.preventDefault();
+    var next=e.key==='ArrowDown' ? Math.min(btns.length-1, cur+1) : Math.max(0, cur-1);
+    btns.forEach(function(b){ b.classList.remove('wh-combo-active'); });
+    btns[next].classList.add('wh-combo-active');
+    btns[next].scrollIntoView({ block:'nearest' });
+  } else if(e.key==='Enter' && cur>=0){
+    e.preventDefault();
+    whPickRequester(btns[cur].getAttribute('data-wh-name')||'');
+  }
+}
+function whPickRequester(name){
+  var el=document.getElementById('wh-requester');
+  if(el) el.value=name||'';
+  whCloseCombos();
+  whDraftSchedule_();
 }
 function whPickCompany(name){
   var el=document.getElementById('wh-company');
