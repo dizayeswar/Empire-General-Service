@@ -59,7 +59,7 @@
         </button>
         <button type="button" class="tab-btn dept-tab-btn" id="tab-wh-done" data-access-key="warehouse_assigned" onclick="whSwitchTab(event,'done')">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg></span>
-          <span class="lbl">Assignment</span>
+          <span class="lbl">Done</span>
           <span class="side-nav-badge" id="whDoneBadge" style="display:none;"></span>
         </button>
         <button type="button" class="tab-btn dept-tab-btn" id="tab-wh-closed" data-access-key="warehouse_done" onclick="whSwitchTab(event,'closed')">
@@ -272,7 +272,7 @@
         <div class="wh-app wh-saved-app">
           <div class="form-section">
             <h2>Saved Goods Issue Notes</h2>
-            <p class="wh-tab-help">Notes still in progress. Click <strong>Done</strong> when finished — they move to <strong>Assignment</strong>, and a separate copy is added to <strong>SAP</strong>. Use <strong>Select</strong> to tick several notes and <strong>Done selected</strong> to finish them together.</p>
+            <p class="wh-tab-help">Notes still in progress. Click <strong>Done</strong> when finished — they move to <strong>Done</strong>, and a separate copy is added to <strong>SAP</strong>. Use <strong>Select</strong> to tick several notes and <strong>Done selected</strong> to finish them together.</p>
             <div class="wh-toolbar no-print" style="margin-bottom:12px;">
               <button type="button" onclick="whLoadSavedList()">Refresh</button>
               <button type="button" onclick="whStartNew()">New</button>
@@ -290,8 +290,8 @@
       <div id="wh-tab-done" class="tab-content dept-tab-content">
         <div class="wh-app wh-saved-app">
           <div class="form-section">
-            <h2 id="whAssignTitle">Assignment</h2>
-            <p class="wh-tab-help" id="whDoneHelp">Finished notes waiting for assignment / signature. After the signer uploads their signature and clicks <strong>Done</strong>, the note moves to <strong>Done</strong> (view only). Use <strong>Select</strong> to send several back to Saved Notes, or click <strong>Saved Notes</strong> next to Print for one note.</p>
+            <h2 id="whAssignTitle">Done</h2>
+            <p class="wh-tab-help" id="whDoneHelp">Finished notes (view and print). Use <strong>Select</strong> to send several back to Saved Notes, or click <strong>Saved Notes</strong> next to Print for one note.</p>
             <div class="wh-toolbar no-print" style="margin-bottom:12px;">
               <button type="button" onclick="whLoadSavedList()">Refresh</button>
               <button type="button" id="whAssignSelectBtn" onclick="whToggleAssignSelectMode_(true)" hidden>Select</button>
@@ -322,7 +322,7 @@
         <div class="wh-app wh-saved-app">
           <div class="form-section">
             <h2>SAP</h2>
-            <p class="wh-tab-help" id="whSapHelp">Separate copies of notes marked <strong>Done</strong> in Saved Notes. Click the green <strong>Done</strong> button to mark a SAP copy finished — that mark stays in SAP only and does not change Assignment or other forms.</p>
+            <p class="wh-tab-help" id="whSapHelp">Separate copies of notes marked <strong>Done</strong> in Saved Notes. Click the green <strong>Done</strong> button to mark a SAP copy finished — that mark stays in SAP only and does not change Done or other forms.</p>
             <div class="wh-toolbar no-print" style="margin-bottom:12px;">
               <button type="button" onclick="whLoadSavedList()">Refresh</button>
             </div>
@@ -810,14 +810,14 @@ function whApplyReceiverShell_(){
   var doneBtn=document.getElementById('tab-wh-done');
   if(doneBtn){
     var lbl=doneBtn.querySelector('.lbl');
-    if(lbl) lbl.textContent = _whReceiverMode ? 'Assigned to me' : 'Assignment';
+    if(lbl) lbl.textContent = _whReceiverMode ? 'Assigned to me' : 'Done';
   }
   var closedBtn=document.getElementById('tab-wh-closed');
-  if(closedBtn) closedBtn.style.display = '';
+  if(closedBtn) closedBtn.style.display = _whReceiverMode ? '' : 'none';
   var sapBtn=document.getElementById('tab-wh-sap');
   if(sapBtn) sapBtn.style.display = _whReceiverMode ? 'none' : '';
   var assignTitle=document.getElementById('whAssignTitle');
-  if(assignTitle) assignTitle.textContent = _whReceiverMode ? 'Assigned to me' : 'Assignment';
+  if(assignTitle) assignTitle.textContent = _whReceiverMode ? 'Assigned to me' : 'Done';
   var closedTitle=document.getElementById('whClosedTitle');
   if(closedTitle) closedTitle.textContent = 'Done';
   var closedHelp=document.getElementById('whClosedHelp');
@@ -913,6 +913,7 @@ function enterApp(){
   whApplyReceiverShell_();
   whApplyViewOnlyShell_();
   if(typeof empireApplySectionNav==='function') empireApplySectionNav();
+  whMergeDoneNav_();
   whBindSettingsOutside_();
   whLoadSavedList();
 }
@@ -920,6 +921,19 @@ window.addEventListener('load', function(){
   empireAuthPageBoot({ dept: 'warehouse', onEnter: enterApp });
 });
 
+// Assignment and the old Done tab are one "Done" tab now. Someone who could open
+// either of the two old tabs can open the merged one.
+function whMergeDoneNav_(){
+  if(_whReceiverMode) return;
+  var doneBtn=document.getElementById('tab-wh-done');
+  var closedBtn=document.getElementById('tab-wh-closed');
+  if(!doneBtn || !closedBtn) return;
+  var isAdmin=typeof empireIsAdminRole==='function' && empireIsAdminRole();
+  var lvl=function(k){ return typeof empireModuleLevel==='function' ? empireModuleLevel(k) : 'none'; };
+  if(isAdmin || lvl('warehouse_assigned')!=='none' || lvl('warehouse_done')!=='none') doneBtn.style.display='';
+  closedBtn.style.display='none';
+  closedBtn.classList.remove('active');
+}
 function whSwitchTab(e, tab){
   var cur=document.querySelector('.dept-tab-content.active');
   var leavingNote=cur && cur.id==='wh-tab-note' && tab!=='note';
@@ -934,6 +948,7 @@ function whSwitchTab(e, tab){
   whApplyTab_(e, tab);
 }
 function whApplyTab_(e, tab){
+  if(tab==='closed' && !_whReceiverMode) tab='done';
   whCloseSettings();
   document.querySelectorAll('.dept-tab-content').forEach(function(x){ x.classList.remove('active'); });
   document.querySelectorAll('.side-nav-dept .tab-btn, .side-nav-invoice .tab-btn').forEach(function(x){ x.classList.remove('active'); });
@@ -1832,7 +1847,7 @@ function whSyncLocalDone_(id, extra){
 function whSave(){
   if(_whViewOnly){ alert('View only — this account cannot save notes.'); return; }
   if(_whFormLocked){
-    alert('This Goods Issue Note is Done and cannot be edited.\n\nOpen Assignment to Assign who signs Received by.');
+    alert('This Goods Issue Note is Done and cannot be edited.\n\nIt is under Done. Click Saved Notes there to edit it again.');
     whSwitchTab(null,'done');
     return;
   }
@@ -1862,7 +1877,7 @@ function whSave(){
   }
   // If this id is already Done in our list, do not call Save — go to Assignment.
   if(existing && whIsItemDone(existing) && !editingSap){
-    alert('This note is already Done. Use Assignment → Assign.');
+    alert('This note is already Done. It is under Done.');
     whOpenBlankNote_();
     whSwitchTab(null,'done');
     return;
@@ -1911,7 +1926,7 @@ function whSave(){
         _whEditingId=String(d.id);
         whUpdateFormTitle();
         whLoadSavedList();
-        alert('Saved to SAP.\n\nAssignment, Saved Notes, invoices, and SP Usage are unchanged.');
+        alert('Saved to SAP.\n\nDone, Saved Notes, invoices, and SP Usage are unchanged.');
         return;
       }
       whLocalUpsert({
@@ -1931,7 +1946,7 @@ function whSave(){
         localOnly:false
       });
       whAfterSaveToSavedNotes_();
-      alert('Saved to Saved Notes.\n\nNext: click Done on that note, then Assign in Assignment.');
+      alert('Saved to Saved Notes.\n\nNext: click Done on that note when it is finished.');
       return;
     }
     throw new Error((d && (d.message||d.error)) || 'Save failed');
@@ -1941,7 +1956,7 @@ function whSave(){
       whSyncLocalDone_(_whEditingId);
       whAfterSaveToSavedNotes_();
       whSwitchTab(null,'done');
-      alert('This note is already Done (cannot edit).\n\nIt is under Assignment — click Assign there.');
+      alert('This note is already Done (cannot edit).\n\nIt is under Done.');
       return;
     }
     if(/empty|not_allowed|forbidden|unauthorized/i.test(msg)){
@@ -1953,7 +1968,7 @@ function whSave(){
     if(editingSap){
       whLocalUpsert(sapItem_(id, true));
       whCacheUpsert_(sapItem_(id, true));
-      alert('Saved on this device to SAP.\n\nAssignment and other forms are unchanged.\n\n('+msg+')');
+      alert('Saved on this device to SAP.\n\nDone and other forms are unchanged.\n\n('+msg+')');
       return;
     }
     whLocalUpsert({
@@ -1973,7 +1988,7 @@ function whSave(){
       localOnly:true
     });
     whAfterSaveToSavedNotes_();
-    alert('Saved on this device to Saved Notes.\n\nNext: click Done, then Assign.\n\n('+msg+')');
+    alert('Saved on this device to Saved Notes.\n\nNext: click Done when it is finished.\n\n('+msg+')');
   }).finally(function(){ whSetSaveBusy(false); });
 }
 function whNormIssueType_(v){
@@ -2229,7 +2244,7 @@ function whDropDuplicateNoType_(items){
 function whRenderSavedList(){
   var parts=whPartitionSaved_();
   whSetBadge('whSavedBadge', _whReceiverMode ? 0 : parts.openCount);
-  whSetBadge('whDoneBadge', _whReceiverMode ? parts.doneCount : parts.unassignedCount);
+  whSetBadge('whDoneBadge', _whReceiverMode ? parts.doneCount : (parts.doneCount+parts.closedCount));
   whSetBadge('whClosedBadge', parts.closedCount);
   whSetBadge('whSapBadge', _whReceiverMode ? 0 : parts.sapOpenCount);
   if(_whReceiverMode){
@@ -2261,25 +2276,31 @@ function whRenderSavedList(){
 
   var doneBox=document.getElementById('whDoneList');
   if(doneBox){
-    if(!parts.doneCount){
+    var doneAll=_whReceiverMode ? parts.doneCount : (parts.doneCount+parts.closedCount);
+    if(!doneAll){
       if(_whAssignSelectMode){
         _whAssignSelectMode=false;
         if(!_whSelectMode) _whSelected={};
       }
       doneBox.innerHTML = typeof empireEmptyHtml==='function'
-        ? empireEmptyHtml(_whReceiverMode ? 'Nothing assigned yet' : 'No notes in Assignment',
+        ? empireEmptyHtml(_whReceiverMode ? 'Nothing assigned yet' : 'No done notes yet',
             _whReceiverMode
               ? 'When warehouse marks a note Done and assigns it to you, it appears here.'
-              : 'When a note is finished, click Done in Saved Notes — it moves here. Assign someone, then click Done to archive.')
-        : '<p>No notes in Assignment.</p>';
+              : 'When a note is finished, click Done in Saved Notes — it moves here.')
+        : '<p>No done notes yet.</p>';
     } else {
       var dh='';
       if(_whReceiverMode){
         dh+=whSavedSectionHtml_('Assigned to me', parts.doneInternal.concat(parts.doneExternal, parts.doneOther), 'assign');
       } else {
-        dh+=whSavedSectionHtml_('Internal', parts.doneInternal, 'assign');
-        dh+=whSavedSectionHtml_('External', parts.doneExternal, 'assign');
-        if(parts.doneOther.length) dh+=whSavedSectionHtml_('No type selected', parts.doneOther, 'assign');
+        // Keep the list order the notes came in (old Assignment + old Done mixed).
+        var order={};
+        (_whSavedCache||[]).forEach(function(it, i){ if(it) order[String(it.id)]=i; });
+        var byOrder=function(list){ return list.slice().sort(function(x,y){ return (order[String(x.id)]||0)-(order[String(y.id)]||0); }); };
+        dh+=whSavedSectionHtml_('Internal', byOrder(parts.doneInternal.concat(parts.closedInternal)), 'assign');
+        dh+=whSavedSectionHtml_('External', byOrder(parts.doneExternal.concat(parts.closedExternal)), 'assign');
+        var otherAll=byOrder(parts.doneOther.concat(parts.closedOther));
+        if(otherAll.length) dh+=whSavedSectionHtml_('No type selected', otherAll, 'assign');
       }
       doneBox.innerHTML=dh;
     }
@@ -2313,7 +2334,7 @@ function whRenderSavedList(){
   if(sapBox && !_whReceiverMode){
     if(!parts.sapCount){
       sapBox.innerHTML = typeof empireEmptyHtml==='function'
-        ? empireEmptyHtml('No SAP copies yet', 'When you click Done in Saved Notes, a separate copy appears here. Editing it does not change Assignment or other forms.')
+        ? empireEmptyHtml('No SAP copies yet', 'When you click Done in Saved Notes, a separate copy appears here. Editing it does not change Done or other forms.')
         : '<p>No SAP copies yet.</p>';
     } else {
       var sh='';
@@ -2448,7 +2469,7 @@ function whSavedSectionHtml_(title, items, mode){
   h+='<div class="wh-saved-table-wrap"><table class="wh-saved-table"><thead><tr>'
     +(showSel?'<th class="wh-sel-col"><input type="checkbox" data-wh-sel-all="1" title="Select all in this list"></th>':'')
     +'<th>#</th><th>Date</th><th>Request No.</th><th>Requester</th><th>Property</th>'
-    +((isAssign||isClosed)?'<th>Assigned</th>':'')
+    +((_whReceiverMode && (isAssign||isClosed))?'<th>Assigned</th>':'')
     +'<th></th>'
     +'</tr></thead><tbody>';
   items.forEach(function(it){
@@ -2468,7 +2489,7 @@ function whSavedSectionHtml_(title, items, mode){
       }
       acts+='<button type="button" data-wh-act="print" data-wh-id="'+id+'">Print</button> ';
       if(sapDone) acts+='<span class="wh-sap-done-tag">Done</span> ';
-    } else if(isClosed){
+    } else if(isClosed || (isAssign && !_whReceiverMode && whIsItemClosed(it))){
       acts='<button type="button" data-wh-act="view" data-wh-id="'+id+'">View</button> '
         +'<button type="button" data-wh-act="print" data-wh-id="'+id+'">Print</button> ';
     } else if(isAssign){
@@ -2480,7 +2501,6 @@ function whSavedSectionHtml_(title, items, mode){
           acts+='<button type="button" data-wh-act="close" data-wh-id="'+id+'" title="Upload your signature first" style="opacity:.55;">Done (sign first)</button> ';
         }
       } else if(!_whViewOnly){
-        acts+='<button type="button" data-wh-act="assign" data-wh-id="'+id+'">'+(it.assignedTo?'Reassign':'Assign')+'</button> ';
         acts+='<button type="button" data-wh-act="delete" data-wh-id="'+id+'">Delete</button> ';
       }
       acts+='<button type="button" data-wh-act="print" data-wh-id="'+id+'">Print</button> ';
@@ -2499,13 +2519,13 @@ function whSavedSectionHtml_(title, items, mode){
     if(picked) rowClass.push('wh-row-selected');
     if(isSap && whIsSapDone_(it)) rowClass.push('wh-sap-done-row');
     h+='<tr'+(rowClass.length?' class="'+rowClass.join(' ')+'"':'')+'>'
-      +(showSel?'<td class="wh-sel-col"><input type="checkbox" data-wh-sel="1" data-wh-id="'+id+'"'+(picked?' checked':'')+'></td>':'')
+      +(showSel?(isAssign && whIsItemClosed(it) ? '<td class="wh-sel-col"></td>' : '<td class="wh-sel-col"><input type="checkbox" data-wh-sel="1" data-wh-id="'+id+'"'+(picked?' checked':'')+'></td>'):'')
       +'<td>'+(it.num||'—')+'</td>'
       +'<td>'+whEsc(whFmtDate(it.requestDate)||it.requestDate||'—')+'</td>'
       +'<td>'+whEsc(it.requestNo||'—')+'</td>'
       +'<td>'+whEsc(it.requester||'—')+'</td>'
       +'<td>'+whEsc(it.propertyCode||'—')+'</td>'
-      +((isAssign||isClosed)?('<td>'+whEsc(it.assignedTo||'—')+'</td>'):'')
+      +((_whReceiverMode && (isAssign||isClosed))?('<td>'+whEsc(it.assignedTo||'—')+'</td>'):'')
       +'<td class="wh-saved-actions">'
       +acts
       +(it.localOnly?' <span class="wh-local-tag">this device</span>':'')
@@ -2808,8 +2828,8 @@ function whMarkSelectedDone_(){
     return;
   }
   var msg=ids.length===1
-    ? 'Mark this Goods Issue Note as Done?\n\nIt will move to Assignment, and a separate copy will be added to SAP.'
-    : 'Mark '+ids.length+' Goods Issue Notes as Done?\n\nThey will move to Assignment, and separate copies will be added to SAP.';
+    ? 'Mark this Goods Issue Note as Done?\n\nIt will move to Done, and a separate copy will be added to SAP.'
+    : 'Mark '+ids.length+' Goods Issue Notes as Done?\n\nThey will move to Done, and separate copies will be added to SAP.';
   whUiConfirm_(msg).then(function(ok){
     if(!ok) return;
     _whBulkBusy=true;
@@ -2837,8 +2857,8 @@ function whMarkSelectedDone_(){
       whLoadSavedList();
       if(!failed.length){
         alert(ids.length===1
-          ? 'Moved to Assignment and SAP. Click Assign on Assignment. SAP is a separate copy you can edit.'
-          : 'Moved '+ids.length+' notes to Assignment and SAP. Click Assign on Assignment. SAP copies do not change Assignment.');
+          ? 'Moved to Done and SAP. SAP is a separate copy you can edit.'
+          : 'Moved '+ids.length+' notes to Done and SAP. SAP copies do not change Done.');
         whSwitchTab(null,'done');
       } else {
         var okCount=ids.length-failed.length;
@@ -2869,7 +2889,7 @@ function whSetFormLocked(locked){
     else if(_whFormLocked && whIsSapItem_(whFindSaved(_whEditingId))) banner.textContent='SAP copy — view only';
     else if(_whFormLocked && whIsItemClosed(whFindSaved(_whEditingId))) banner.textContent='Done — view only';
     else if(_whFormLocked && _whReceiverMode) banner.textContent='Assigned to you — sign: '+whSigSlotsLabel_();
-    else if(_whFormLocked) banner.textContent='In Assignment — view only';
+    else if(_whFormLocked) banner.textContent='Done — view only';
   }
   ['whSaveBtn','whSaveBtn2'].forEach(function(id){
     var b=document.getElementById(id);
@@ -2973,7 +2993,7 @@ function whMarkSapDone(id){
     alert('This SAP copy is already marked Done.');
     return;
   }
-  whUiConfirm_('Mark this SAP copy as Done?\n\nThis is only a mark in SAP. Assignment, Saved Notes, invoices, and SP Usage stay unchanged.').then(function(ok){
+  whUiConfirm_('Mark this SAP copy as Done?\n\nThis is only a mark in SAP. Done, Saved Notes, invoices, and SP Usage stay unchanged.').then(function(ok){
     if(!ok) return;
     function finishOk_(){
       whApplySapDoneLocal_(it);
@@ -3093,7 +3113,7 @@ function whOpenSaved(id, opts){
       if(sap) t.textContent='SAP copy (view only)';
       else if(whIsItemClosed(it)) t.textContent='Goods Issue Note (Done — view only)';
       else if(_whReceiverMode) t.textContent='Goods Issue Note (Assigned — sign only)';
-      else t.textContent='Goods Issue Note (Assignment — view only)';
+      else t.textContent='Goods Issue Note (Done — view only)';
     }
   }
   whDraftSave_();
@@ -3146,7 +3166,7 @@ function whMarkDone(id){
     alert('This note is already Done.');
     return;
   }
-  whUiConfirm_('Mark this Goods Issue Note as Done?\n\nIt will move to Assignment, and a separate copy will be added to SAP. Editing SAP does not change Assignment.').then(function(ok){
+  whUiConfirm_('Mark this Goods Issue Note as Done?\n\nIt will move to Done, and a separate copy will be added to SAP. Editing SAP does not change Done.').then(function(ok){
     if(!ok) return;
     whApplyDoneLocal_(it);
     whPostMarkDone_(id).catch(function(err){
@@ -3154,7 +3174,7 @@ function whMarkDone(id){
       alert('Could not save Done to server: '+(err && err.message ? err.message : err));
     }).finally(function(){
       whLoadSavedList();
-      alert('Moved to Assignment and SAP. Click Assign on Assignment. SAP is a separate copy you can edit.');
+      alert('Moved to Done and SAP. SAP is a separate copy you can edit.');
       whSwitchTab(null,'done');
     });
   });
@@ -3216,8 +3236,8 @@ function whReturnToSaved(id){
   }
   var who=String(it.assignedTo||'').trim();
   var msg=who
-    ? 'Move this note back to Saved Notes?\n\nIt will leave Assignment. Assignment to "'+who+'" will be cleared, and you can edit it again.'
-    : 'Move this note back to Saved Notes?\n\nIt will leave Assignment and you can edit it again.';
+    ? 'Move this note back to Saved Notes?\n\nIt will leave Done, and you can edit it again.'
+    : 'Move this note back to Saved Notes?\n\nIt will leave Done and you can edit it again.';
   whUiConfirm_(msg).then(function(ok){
     if(!ok) return;
     function finishOk_(){
@@ -3248,8 +3268,8 @@ function whReturnSelectedToSaved_(){
     return;
   }
   var msg=ids.length===1
-    ? 'Move this note back to Saved Notes?\n\nIt will leave Assignment. Any assignment will be cleared, and you can edit it again.'
-    : 'Move '+ids.length+' notes back to Saved Notes?\n\nThey will leave Assignment. Any assignments will be cleared, and you can edit them again.';
+    ? 'Move this note back to Saved Notes?\n\nIt will leave Done and you can edit it again.'
+    : 'Move '+ids.length+' notes back to Saved Notes?\n\nThey will leave Done, and you can edit them again.';
   whUiConfirm_(msg).then(function(ok){
     if(!ok) return;
     _whBulkBusy=true;
