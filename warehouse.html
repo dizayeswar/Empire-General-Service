@@ -37,6 +37,10 @@
 tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
 /* Manager accounts (Warehouse → My team only): phone app look like HR — top card, content card, bottom bar */
 #whmHead,#whmDock,#whmSettings{display:none;}
+.whm-seg{display:flex;gap:4px;padding:4px;margin:0 0 14px;border-radius:999px;background:rgba(141,1,93,.08);}
+.whm-seg[hidden]{display:none;}
+.whm-seg button{flex:1;margin:0;padding:10px 8px;border:0;border-radius:999px;background:transparent;color:#8d015d;font:inherit;font-weight:700;box-shadow:none;transform:none;}
+.whm-seg button.active{background:#8d015d;color:#fff;}
 .whm-period{width:100%;box-sizing:border-box;margin:0 0 12px;padding:11px 14px;border-radius:14px;border:1px solid #eed3e3;background:var(--card,#fff);color:#8d015d;font:inherit;font-weight:700;}
 .whm-period[hidden]{display:none;}
 .whm-count{display:flex;flex-direction:column;gap:2px;border:1px solid var(--card-border,#efe8ed);border-radius:16px;padding:14px 18px;margin:0 0 14px;background:var(--card,#fff);}
@@ -53,6 +57,7 @@ tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
 .whm-acts{display:flex;gap:8px;margin-top:4px;}
 .whm-acts button{flex:1;}
 body.wh-team-app #whTeamRefreshBtn{display:none;}
+body.wh-team-app #wh-tab-spusage button[onclick="whSpUsageRefresh()"]{display:none;}
 body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
 @media screen and (max-width:840px){
   body.wh-team-app .sidebar,
@@ -383,6 +388,7 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
         <div class="wh-app wh-saved-app">
           <div class="form-section">
             <h2 id="whTeamTitle">My team</h2>
+            <div class="whm-seg" hidden role="tablist"><button type="button" role="tab" data-whm-seg="team" class="active" aria-selected="true" onclick="whmSeg_('team')">Issue notes</button><button type="button" role="tab" data-whm-seg="spusage" aria-selected="false" onclick="whmSeg_('spusage')">SP usage</button></div>
             <p class="wh-tab-help" id="whTeamHelp">Done Goods Issue Notes of your team, by Requester. View and print only.</p>
             <select class="whm-period" id="whmPeriodTeam" hidden onchange="whmSetPeriod_(this.value)" aria-label="Month"></select>
             <div id="whTeamCount"></div>
@@ -428,7 +434,8 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
       <div id="wh-tab-spusage" class="tab-content dept-tab-content">
         <div class="wh-app wh-saved-app">
           <div class="form-section">
-            <h2>SP Usage</h2>
+            <h2 id="whSpTitle">SP Usage</h2>
+            <div class="whm-seg" hidden role="tablist"><button type="button" role="tab" data-whm-seg="team" aria-selected="false" onclick="whmSeg_('team')">Issue notes</button><button type="button" role="tab" data-whm-seg="spusage" class="active" aria-selected="true" onclick="whmSeg_('spusage')">SP usage</button></div>
             <p class="wh-tab-help" id="whSpUsageHelp">Totals from <strong>Done</strong> Goods Issue Notes only. Same item codes are summed (e.g. SP-0562 × 4 + SP-0562 × 4 = 8).</p>
             <div class="wh-toolbar no-print" style="margin-bottom:12px;">
               <button type="button" id="whSpFilterBoth" class="wh-sp-filter active" onclick="whSpUsageSetFilter('both')">Both</button>
@@ -1059,7 +1066,10 @@ function whTeamShell_(){
   var teamBtn=document.getElementById('tab-wh-team');
   if(teamBtn){ var tl=teamBtn.querySelector('.lbl'); if(tl) tl.textContent='Issue notes'; }
   var tt=document.getElementById('whTeamTitle');
-  if(tt) tt.textContent='Issue notes';
+  if(tt) tt.textContent='Goods issue';
+  var st=document.getElementById('whSpTitle');
+  if(st) st.textContent='Goods issue';
+  document.querySelectorAll('.whm-seg').forEach(function(el){ el.hidden=false; });
   var th=document.getElementById('whTeamHelp');
   if(th) th.innerHTML='Done Goods Issue Notes of your team. View and print only.';
   var spBtn=document.getElementById('tab-wh-spusage');
@@ -1081,8 +1091,7 @@ function whTeamShell_(){
     dock.id='whmDock';
     dock.className='no-print';
     dock.setAttribute('aria-label','Warehouse');
-    dock.innerHTML='<button type="button" data-whm="team">'+WHM_ICONS.notes+'<span>Issue notes</span></button>'
-      +'<button type="button" data-whm="spusage">'+WHM_ICONS.sp+'<span>SP usage</span></button>'
+    dock.innerHTML='<button type="button" data-whm="team">'+WHM_ICONS.notes+'<span>Goods issue</span></button>'
       +'<button type="button" data-whm="settings" aria-expanded="false">'+WHM_ICONS.settings+'<span>Settings</span></button>';
     document.body.appendChild(dock);
     var sheet=document.createElement('div');
@@ -1121,7 +1130,11 @@ function whmCloseSettings_(){
   var b=document.querySelector('#whmDock [data-whm="settings"]');
   if(b) b.setAttribute('aria-expanded','false');
 }
+function whmSeg_(tab){
+  whSwitchTab(null, tab);
+}
 function whmSyncDock_(tab){
+  if(tab==='spusage') tab='team';
   var dock=document.getElementById('whmDock');
   if(!dock) return;
   dock.querySelectorAll('[data-whm]').forEach(function(b){
