@@ -37,6 +37,8 @@
 tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
 /* Manager accounts (Warehouse → My team only): phone app look like HR — top card, content card, bottom bar */
 #whmHead,#whmDock,#whmSettings{display:none;}
+.whm-period{width:100%;box-sizing:border-box;margin:0 0 12px;padding:11px 14px;border-radius:14px;border:1px solid #eed3e3;background:var(--card,#fff);color:#8d015d;font:inherit;font-weight:700;}
+.whm-period[hidden]{display:none;}
 .whm-count{display:flex;flex-direction:column;gap:2px;border:1px solid var(--card-border,#efe8ed);border-radius:16px;padding:14px 18px;margin:0 0 14px;background:var(--card,#fff);}
 .whm-count b{font-size:26px;line-height:1.1;color:var(--text,#232a3d);}
 .whm-count span{font-size:14px;color:var(--text-soft,#5b6170);}
@@ -382,6 +384,7 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
           <div class="form-section">
             <h2 id="whTeamTitle">My team</h2>
             <p class="wh-tab-help" id="whTeamHelp">Done Goods Issue Notes of your team, by Requester. View and print only.</p>
+            <select class="whm-period" id="whmPeriodTeam" hidden onchange="whmSetPeriod_(this.value)" aria-label="Month"></select>
             <div id="whTeamCount"></div>
             <div class="wh-toolbar no-print" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
               <button type="button" id="whTeamRefreshBtn" onclick="whTeamLoad(true)">Refresh</button>
@@ -434,6 +437,7 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
               <span class="wh-spacer"></span>
               <button type="button" onclick="whSpUsageRefresh()">Refresh</button>
             </div>
+            <select class="whm-period" id="whmPeriodSp" hidden onchange="whmSetPeriod_(this.value)" aria-label="Month"></select>
             <p class="wh-sp-summary" id="whSpUsageSummary"></p>
             <div id="whSpUsageList">Loading…</div>
           </div>
@@ -1051,6 +1055,7 @@ var WHM_ICONS={
 };
 function whTeamShell_(){
   document.body.classList.add('wh-team-app');
+  ['whmPeriodTeam','whmPeriodSp'].forEach(function(id){ var el=document.getElementById(id); if(el) el.hidden=false; });
   var teamBtn=document.getElementById('tab-wh-team');
   if(teamBtn){ var tl=teamBtn.querySelector('.lbl'); if(tl) tl.textContent='Issue notes'; }
   var tt=document.getElementById('whTeamTitle');
@@ -1132,6 +1137,58 @@ function whmRefresh_(){
   else whTeamLoad(true);
   setTimeout(function(){ if(b) b.classList.remove('spinning'); }, 900);
 }
+// ---------- Manager month: 26th of one month to the 25th of the next, by the note's Date ----------
+var WHM_MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function whmPeriodKeyOfDate_(y,m,d){
+  // 26 Nov – 25 Dec = "2026-12" (named after the month it ends in)
+  if(d>=26){ m++; if(m>12){ m=1; y++; } }
+  return y+'-'+('0'+m).slice(-2);
+}
+function whmPeriodOf_(it){
+  var s=String((it && (it.requestDate || (it.payload && it.payload.requestDate))) || '').trim();
+  var m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m) return whmPeriodKeyOfDate_(+m[1], +m[2], +m[3]);
+  m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/);
+  if(m) return whmPeriodKeyOfDate_(+m[3], +m[2], +m[1]);
+  return '';
+}
+function whmCurrentPeriod_(){
+  var t=new Date();
+  return whmPeriodKeyOfDate_(t.getFullYear(), t.getMonth()+1, t.getDate());
+}
+var _whmPeriod=whmCurrentPeriod_();
+function whmPeriodName_(key){
+  if(key==='all') return 'All months';
+  var m=String(key||'').match(/^(\d{4})-(\d{2})$/);
+  if(!m) return key;
+  var y=+m[1], mo=+m[2];
+  var py=mo===1?y-1:y, pm=mo===1?12:mo-1;
+  return WHM_MONTHS[mo-1]+' '+y+' (26/'+('0'+pm).slice(-2)+(py!==y?'/'+py:'')+' – 25/'+m[2]+')';
+}
+function whmInPeriod_(it){
+  return _whmPeriod==='all' || whmPeriodOf_(it)===_whmPeriod;
+}
+function whmFillPeriods_(){
+  var keys={};
+  keys[whmCurrentPeriod_()]=1;
+  keys[_whmPeriod]=1;
+  whTeamItems_().forEach(function(it){ var k=whmPeriodOf_(it); if(k) keys[k]=1; });
+  delete keys.all;
+  var list=Object.keys(keys).sort().reverse();
+  var html=list.map(function(k){
+    return '<option value="'+k+'"'+(k===_whmPeriod?' selected':'')+'>'+whEsc(whmPeriodName_(k))+'</option>';
+  }).join('')+'<option value="all"'+(_whmPeriod==='all'?' selected':'')+'>All months</option>';
+  ['whmPeriodTeam','whmPeriodSp'].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el && el._whmHtml!==html){ el.innerHTML=html; el._whmHtml=html; }
+    if(el) el.value=_whmPeriod;
+  });
+}
+function whmSetPeriod_(v){
+  _whmPeriod=v||whmCurrentPeriod_();
+  whTeamRender();
+  whRenderSpUsage_();
+}
 // ---------- My team / By manager ----------
 var _whTeamInfo=null;
 function whTeamOnly_(){
@@ -1198,6 +1255,7 @@ function whTeamRender(){
   if(!list || !_whTeamInfo) return;
   var pane=document.getElementById('wh-tab-team');
   var items=whTeamItems_();
+  if(_whTeamInfo && _whTeamInfo.teamOnly){ whmFillPeriods_(); items=items.filter(whmInPeriod_); }
   var counts={};
   items.forEach(function(it){ var m=whTeamManagerOf_(it)||'__none'; counts[m]=(counts[m]||0)+1; });
   var chips=document.getElementById('whTeamChips');
@@ -2907,6 +2965,7 @@ function whSpUsageBuild_(filter){
   var me=String(typeof empireGetUser==='function' ? empireGetUser() : '').toLowerCase();
   (_whSavedCache||[]).forEach(function(it){
     if(!it || whIsSapItem_(it) || !whIsItemDone(it)) return;
+    if(document.body.classList.contains('wh-team-app') && !whmInPeriod_(it)) return;
     // Receivers: only notes assigned to them (their Done / Assigned list).
     if(_whReceiverMode){
       if(String(it.assignedTo||'').toLowerCase()!==me) return;
@@ -2937,6 +2996,7 @@ function whSpUsageBuild_(filter){
   });
 }
 function whRenderSpUsage_(){
+  if(document.body.classList.contains('wh-team-app')) whmFillPeriods_();
   var box=document.getElementById('whSpUsageList');
   var sum=document.getElementById('whSpUsageSummary');
   if(!box) return;
@@ -2947,7 +3007,8 @@ function whRenderSpUsage_(){
   if(sum){
     sum.textContent = filterLabel + ' · ' + rows.length + ' item code' + (rows.length===1?'':'s')
       + ' · total qty ' + (Math.round(totalQty*1000)/1000)
-      + (_whReceiverMode ? ' · your notes' : '');
+      + (_whReceiverMode ? ' · your notes' : '')
+      + (document.body.classList.contains('wh-team-app') ? ' · '+whmPeriodName_(_whmPeriod) : '');
   }
   if(!rows.length){
     box.innerHTML = typeof empireEmptyHtml==='function'
