@@ -1320,8 +1320,8 @@ function whmInvRender_(){
   var tot=document.getElementById('whmInvTotals');
   if(tot){
     tot.innerHTML='<div class="whm-count whm-inv-totals"><div><b>'+(shown.length===all.length ? all.length : (shown.length+' of '+all.length))+'</b><span>Invoices</span></div>'
-      +whmInvIqdBox_(iqd, shown.length===all.length)
-      +'<div><b>'+whmFmtNum_(usd)+'</b><span>USD</span></div></div>';
+      +whmInvIqdBox_(iqd, shown.length===all.length, 'IQD')
+      +whmInvIqdBox_(usd, shown.length===all.length, 'USD')+'</div>';
   }
   if(!shown.length){
     list.innerHTML = typeof empireEmptyHtml==='function' ? empireEmptyHtml('No invoices here', 'Try another month or All months.') : '<p>No invoices here.</p>';
@@ -1388,18 +1388,20 @@ function whmPrevPeriod_(key){
   if(mo<1){ mo=12; y--; }
   return y+'-'+('0'+mo).slice(-2);
 }
-function whmInvIqdOf_(key){
+function whmInvIqdOf_(key, cur){
+  var f = cur==='USD' ? 'amountUsd' : 'amountIqd';
   var t=0;
-  (_whInvCache||[]).forEach(function(it){ if(whmPeriodOf_({ requestDate:it.date })===key) t+=whmNum_(it.amountIqd); });
+  (_whInvCache||[]).forEach(function(it){ if(whmPeriodOf_({ requestDate:it.date })===key) t+=whmNum_(it[f]); });
   return t;
 }
-function whmInvIqdBox_(iqd, wholeMonth){
+function whmInvIqdBox_(iqd, wholeMonth, cur){
+  cur = cur || 'IQD';
   var prevKey=(_whmPeriod && _whmPeriod!=='all' && wholeMonth) ? whmPrevPeriod_(_whmPeriod) : '';
-  if(!prevKey) return '<div><b>'+whmFmtNum_(iqd)+'</b><span>IQD</span></div>';
-  var prev=whmInvIqdOf_(prevKey);
+  if(!prevKey) return '<div><b>'+whmFmtNum_(iqd)+'</b><span>'+cur+'</span></div>';
+  var prev=whmInvIqdOf_(prevKey, cur);
   var cls = iqd<prev ? ' whm-iqd-down' : (iqd>prev ? ' whm-iqd-up' : '');
   var arrow = iqd<prev ? '▼ ' : (iqd>prev ? '▲ ' : '');
-  return '<div class="whm-iqd'+cls+'"><b>'+whmFmtNum_(iqd)+'</b><span>IQD</span>'
+  return '<div class="whm-iqd'+cls+'"><b>'+whmFmtNum_(iqd)+'</b><span>'+cur+'</span>'
     +'<small>'+arrow+'Last month '+whmFmtNum_(prev)+'</small></div>';
 }
 // SP usage of the department's invoices in the chosen month: same codes summed.
