@@ -45,6 +45,19 @@ tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
 .whm-inv-totals>div{display:flex;flex-direction:column;gap:2px;min-width:0;}
 .whm-inv-totals b{font-size:20px;}
 body.wh-team-app #wh-tab-invoice .wh-toolbar button{display:none;}
+#wh-tab-teaminv.whm-detail-open .form-section > :not(#whmInvDetail){display:none;}
+.whm-back{margin:0 0 12px;border-radius:999px;}
+.whm-inv-detail{gap:0;}
+.whm-amount{font-size:28px;font-weight:800;color:var(--text,#232a3d);margin:6px 0 12px;}
+.whm-amount small{font-size:15px;font-weight:700;color:var(--text-soft,#5b6170);}
+.whm-dl-row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--card-border,#efe8ed);font-size:14px;}
+.whm-dl-row span{color:var(--text-soft,#5b6170);}
+.whm-dl-row b{text-align:right;color:var(--text,#232a3d);}
+.whm-sp-title{margin:14px 0 6px;font-weight:800;font-size:14px;color:#8d015d;}
+.whm-sp-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;background:rgba(141,1,93,.05);margin-bottom:6px;}
+.whm-sp-row div{display:flex;flex-direction:column;min-width:0;}
+.whm-sp-row span{font-size:13px;color:var(--text-soft,#5b6170);}
+.whm-sp-row em{font-style:normal;font-weight:800;color:#8d015d;white-space:nowrap;}
 .whm-period{width:100%;box-sizing:border-box;margin:0 0 12px;padding:11px 14px;border-radius:14px;border:1px solid #eed3e3;background:var(--card,#fff);color:#8d015d;font:inherit;font-weight:700;}
 .whm-period[hidden]{display:none;}
 .whm-count{display:flex;flex-direction:column;gap:2px;border:1px solid var(--card-border,#efe8ed);border-radius:16px;padding:14px 18px;margin:0 0 14px;background:var(--card,#fff);}
@@ -424,6 +437,7 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
               <input id="whmInvSearch" type="search" placeholder="Search invoice no., name, property" oninput="whmInvRender_()" style="flex:1;min-width:0;width:100%;">
             </div>
             <div id="whmInvList">Loading…</div>
+            <div id="whmInvDetail" hidden></div>
           </div>
         </div>
       </div>
@@ -1303,13 +1317,52 @@ function whmInvRender_(){
       +'<div class="whm-acts"><button type="button" data-whm-inv="'+id+'">View</button></div></div>';
   }).join('')+'</div>';
 }
+// Simple invoice details for managers (instead of the paper form).
+function whmInvDetail_(id){
+  var it=whInvFind_(id);
+  var pane=document.getElementById('wh-tab-teaminv');
+  var box=document.getElementById('whmInvDetail');
+  if(!it || !pane || !box) return;
+  var p=it.payload||{};
+  var cur=String(p.currency||'').toUpperCase() || (whmNum_(it.amountUsd) ? 'USD' : 'IQD');
+  var amt=whmNum_(p.amount) || (cur==='USD' ? whmNum_(it.amountUsd) : whmNum_(it.amountIqd));
+  var row=function(label, val){
+    return '<div class="whm-dl-row"><span>'+whEsc(label)+'</span><b>'+whEsc(val||'—')+'</b></div>';
+  };
+  var sps=Array.isArray(p.sps) ? p.sps.filter(function(sp){ return sp && (sp.code || sp.desc); }) : [];
+  var spHtml=sps.length
+    ? sps.map(function(sp){
+        return '<div class="whm-sp-row"><div><b>'+whEsc(sp.code||'—')+'</b><span>'+whEsc(sp.desc||'')+'</span></div><em>× '+whEsc(String(sp.qty||'1'))+'</em></div>';
+      }).join('')
+    : '<p class="whm-prop" style="margin:0;">No spare parts — work wages only.</p>';
+  box.innerHTML='<button type="button" class="whm-back" onclick="whmInvCloseDetail_()">← Back to invoices</button>'
+    +'<div class="whm-card whm-inv-detail">'
+    +'<div class="whm-card-top"><span class="whm-req">Invoice No.<b>'+whEsc(it.invoiceNo||'—')+'</b></span>'
+    +'<span class="whm-date">'+whEsc(whFmtDate(it.date)||it.date||'—')+'</span></div>'
+    +'<div class="whm-amount">'+whEsc(amt ? whmFmtNum_(amt) : '—')+' <small>'+whEsc(cur)+'</small></div>'
+    +row('Received from', it.name)
+    +row('Property', it.propertyCode)
+    +row('Department', it.department)
+    +row('Company', it.company)
+    +'<div class="whm-sp-title">Spare parts</div>'+spHtml
+    +'</div>';
+  pane.classList.add('whm-detail-open');
+  box.hidden=false;
+  window.scrollTo(0,0);
+}
+function whmInvCloseDetail_(){
+  var pane=document.getElementById('wh-tab-teaminv');
+  var box=document.getElementById('whmInvDetail');
+  if(pane) pane.classList.remove('whm-detail-open');
+  if(box){ box.hidden=true; box.innerHTML=''; }
+}
 function whmInvBind_(){
   var list=document.getElementById('whmInvList');
   if(!list || list._whmBound) return;
   list._whmBound=true;
   list.addEventListener('click', function(e){
     var b=e.target && e.target.closest ? e.target.closest('[data-whm-inv]') : null;
-    if(b) whInvView(b.getAttribute('data-whm-inv'));
+    if(b) whmInvDetail_(b.getAttribute('data-whm-inv'));
   });
 }
 // ---------- My team / By manager ----------
@@ -1666,6 +1719,7 @@ function whApplyTab_(e, tab){
   }
   if(tab==='teaminv'){
     if(!document.body.classList.contains('wh-team-app')){ whApplyTab_(null,'team'); return; }
+    whmInvCloseDetail_();
     whmInvLoad_(false);
   }
   if(tab==='team'){
