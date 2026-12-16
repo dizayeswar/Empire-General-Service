@@ -41,6 +41,10 @@ tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
 .whm-seg[hidden]{display:none;}
 .whm-seg button{flex:1;margin:0;padding:10px 8px;border:0;border-radius:999px;background:transparent;color:#8d015d;font:inherit;font-weight:700;box-shadow:none;transform:none;}
 .whm-seg button.active{background:#8d015d;color:#fff;}
+.whm-count.whm-inv-totals{flex-direction:row;justify-content:space-between;gap:10px;}
+.whm-inv-totals>div{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.whm-inv-totals b{font-size:20px;}
+body.wh-team-app #wh-tab-invoice .wh-toolbar button{display:none;}
 .whm-period{width:100%;box-sizing:border-box;margin:0 0 12px;padding:11px 14px;border-radius:14px;border:1px solid #eed3e3;background:var(--card,#fff);color:#8d015d;font:inherit;font-weight:700;}
 .whm-period[hidden]{display:none;}
 .whm-count{display:flex;flex-direction:column;gap:2px;border:1px solid var(--card-border,#efe8ed);border-radius:16px;padding:14px 18px;margin:0 0 14px;background:var(--card,#fff);}
@@ -145,6 +149,10 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
           <span class="lbl">My team</span>
           <span class="side-nav-badge" id="whTeamBadge" style="display:none;"></span>
+        </button>
+        <button type="button" class="tab-btn dept-tab-btn" id="tab-wh-teaminv" onclick="whSwitchTab(event,'teaminv')" style="display:none;">
+          <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6"/><path d="M16 12h-6"/><path d="M10 16h4"/></svg></span>
+          <span class="lbl">WH invoices</span>
         </button>
         <button type="button" class="tab-btn dept-tab-btn" id="tab-wh-sap" data-access-key="warehouse_sap" onclick="whSwitchTab(event,'sap')">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg></span>
@@ -401,6 +409,21 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
             <div id="whTeamChips" class="wh-team-chips"></div>
             <div id="whTeamNames" hidden></div>
             <div id="whTeamList">Loading…</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="wh-tab-teaminv" class="tab-content dept-tab-content">
+        <div class="wh-app wh-saved-app">
+          <div class="form-section">
+            <h2>WH invoices</h2>
+            <p class="wh-tab-help" id="whmInvHelp">Warehouse invoices of your department. View only.</p>
+            <select class="whm-period" id="whmPeriodInv" hidden onchange="whmSetPeriod_(this.value)" aria-label="Month"></select>
+            <div id="whmInvTotals"></div>
+            <div class="wh-toolbar no-print" style="margin-bottom:12px;">
+              <input id="whmInvSearch" type="search" placeholder="Search invoice no., name, property" oninput="whmInvRender_()" style="flex:1;min-width:0;width:100%;">
+            </div>
+            <div id="whmInvList">Loading…</div>
           </div>
         </div>
       </div>
@@ -1055,6 +1078,7 @@ function whMergeDoneNav_(){
 }
 // ---------- Manager accounts: phone app look (top card + bottom bar), tabs Issue notes / SP usage ----------
 var WHM_ICONS={
+  inv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6"/><path d="M16 12h-6"/><path d="M10 16h4"/></svg>',
   notes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4H7"/><path d="m18 16 3 3-3 3"/><path d="M3 4v13a2 2 0 0 0 2 2h16"/><path d="M7 14h7"/><path d="M7 9h12"/></svg>',
   sp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-7"/></svg>',
   settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -1062,7 +1086,9 @@ var WHM_ICONS={
 };
 function whTeamShell_(){
   document.body.classList.add('wh-team-app');
-  ['whmPeriodTeam','whmPeriodSp'].forEach(function(id){ var el=document.getElementById(id); if(el) el.hidden=false; });
+  ['whmPeriodTeam','whmPeriodSp','whmPeriodInv'].forEach(function(id){ var el=document.getElementById(id); if(el) el.hidden=false; });
+  var invBtn=document.getElementById('tab-wh-teaminv');
+  if(invBtn) invBtn.style.display='';
   var teamBtn=document.getElementById('tab-wh-team');
   if(teamBtn){ var tl=teamBtn.querySelector('.lbl'); if(tl) tl.textContent='Issue notes'; }
   var tt=document.getElementById('whTeamTitle');
@@ -1092,6 +1118,7 @@ function whTeamShell_(){
     dock.className='no-print';
     dock.setAttribute('aria-label','Warehouse');
     dock.innerHTML='<button type="button" data-whm="team">'+WHM_ICONS.notes+'<span>Goods issue</span></button>'
+      +'<button type="button" data-whm="teaminv">'+WHM_ICONS.inv+'<span>WH invoices</span></button>'
       +'<button type="button" data-whm="settings" aria-expanded="false">'+WHM_ICONS.settings+'<span>Settings</span></button>';
     document.body.appendChild(dock);
     var sheet=document.createElement('div');
@@ -1135,6 +1162,7 @@ function whmSeg_(tab){
 }
 function whmSyncDock_(tab){
   if(tab==='spusage') tab='team';
+  if(tab==='invoice') tab='teaminv';
   var dock=document.getElementById('whmDock');
   if(!dock) return;
   dock.querySelectorAll('[data-whm]').forEach(function(b){
@@ -1147,6 +1175,7 @@ function whmRefresh_(){
   if(b) b.classList.add('spinning');
   var cur=document.querySelector('.dept-tab-content.active');
   if(cur && cur.id==='wh-tab-spusage') whSpUsageRefresh();
+  else if(cur && (cur.id==='wh-tab-teaminv' || cur.id==='wh-tab-invoice')) whmInvLoad_(true);
   else whTeamLoad(true);
   setTimeout(function(){ if(b) b.classList.remove('spinning'); }, 900);
 }
@@ -1186,12 +1215,13 @@ function whmFillPeriods_(){
   keys[whmCurrentPeriod_()]=1;
   keys[_whmPeriod]=1;
   whTeamItems_().forEach(function(it){ var k=whmPeriodOf_(it); if(k) keys[k]=1; });
+  if(_whmInvLoaded) (_whInvCache||[]).forEach(function(it){ var k=whmPeriodOf_({ requestDate:it.date }); if(k) keys[k]=1; });
   delete keys.all;
   var list=Object.keys(keys).sort().reverse();
   var html=list.map(function(k){
     return '<option value="'+k+'"'+(k===_whmPeriod?' selected':'')+'>'+whEsc(whmPeriodName_(k))+'</option>';
   }).join('')+'<option value="all"'+(_whmPeriod==='all'?' selected':'')+'>All months</option>';
-  ['whmPeriodTeam','whmPeriodSp'].forEach(function(id){
+  ['whmPeriodTeam','whmPeriodSp','whmPeriodInv'].forEach(function(id){
     var el=document.getElementById(id);
     if(el && el._whmHtml!==html){ el.innerHTML=html; el._whmHtml=html; }
     if(el) el.value=_whmPeriod;
@@ -1201,6 +1231,83 @@ function whmSetPeriod_(v){
   _whmPeriod=v||whmCurrentPeriod_();
   whTeamRender();
   whRenderSpUsage_();
+  if(_whmInvLoaded) whmInvRender_();
+}
+// ---------- Manager: WH invoices of their department (CAI Akam, MEP Himdad, AC Mahmood, MDM Karzan) ----------
+var _whmInvLoaded=false;
+function whmNum_(v){
+  var n=Number(String(v==null?'':v).replace(/,/g,'').replace(/[^\d.\-]/g,''));
+  return isFinite(n) ? n : 0;
+}
+function whmFmtNum_(n){
+  return (Math.round(n*100)/100).toLocaleString('en-US');
+}
+function whmInvLoad_(force){
+  var list=document.getElementById('whmInvList');
+  if(!list) return;
+  if(_whmInvLoaded && !force){ whmInvRender_(); return; }
+  list.innerHTML = typeof empireLoadingHtml==='function' ? empireLoadingHtml('Loading invoices…') : 'Loading…';
+  var token=typeof empireGetToken==='function' ? empireGetToken() : '';
+  fetchJSONRetry({ action:'getWarehouseInvoices', token:token }, 2, 30000).then(function(d){
+    if(typeof forceSessionLogout==='function' && forceSessionLogout(d)) return;
+    if(!d || !(d.ok||d.success)) throw new Error((d && (d.message||d.error)) || 'Could not load invoices');
+    _whInvCache=Array.isArray(d.items) ? d.items : [];
+    _whmInvLoaded=true;
+    var help=document.getElementById('whmInvHelp');
+    if(help){
+      var ds=Array.isArray(d.depts) ? d.depts : [];
+      help.textContent = ds.length ? ('Warehouse invoices of '+ds.join(', ')+'. View only.') : 'No department is linked to this account, so there are no invoices to show.';
+    }
+    whmFillPeriods_();
+    whmInvRender_();
+  }).catch(function(err){
+    list.innerHTML='<p class="wh-saved-empty">Could not load: '+whEsc(err && err.message || err)+'</p>';
+  });
+}
+function whmInvRender_(){
+  var list=document.getElementById('whmInvList');
+  if(!list) return;
+  whmInvBind_();
+  var all=(_whInvCache||[]).filter(function(it){ return _whmPeriod==='all' || whmPeriodOf_({ requestDate:it.date })===_whmPeriod; });
+  var q=whTeamNorm_((document.getElementById('whmInvSearch')||{}).value);
+  var shown=all.filter(function(it){
+    if(!q) return true;
+    return whTeamNorm_([it.invoiceNo,it.name,it.propertyCode,it.department,it.company].join(' ')).indexOf(q)!==-1;
+  });
+  var usd=0, iqd=0;
+  shown.forEach(function(it){ usd+=whmNum_(it.amountUsd); iqd+=whmNum_(it.amountIqd); });
+  var tot=document.getElementById('whmInvTotals');
+  if(tot){
+    tot.innerHTML='<div class="whm-count whm-inv-totals"><div><b>'+(shown.length===all.length ? all.length : (shown.length+' of '+all.length))+'</b><span>Invoices</span></div>'
+      +'<div><b>'+whmFmtNum_(iqd)+'</b><span>IQD</span></div>'
+      +'<div><b>'+whmFmtNum_(usd)+'</b><span>USD</span></div></div>';
+  }
+  if(!shown.length){
+    list.innerHTML = typeof empireEmptyHtml==='function' ? empireEmptyHtml('No invoices here', 'Try another month or All months.') : '<p>No invoices here.</p>';
+    return;
+  }
+  list.innerHTML='<div class="whm-cards">'+shown.map(function(it){
+    var id=whEsc(String(it.id||''));
+    var amt=[];
+    if(whmNum_(it.amountIqd)) amt.push(whmFmtNum_(whmNum_(it.amountIqd))+' IQD');
+    if(whmNum_(it.amountUsd)) amt.push(whmFmtNum_(whmNum_(it.amountUsd))+' USD');
+    return '<div class="whm-card">'
+      +'<div class="whm-card-top"><span class="whm-req">Invoice No.<b>'+whEsc(it.invoiceNo||'—')+'</b></span>'
+      +'<span class="whm-date">'+whEsc(whFmtDate(it.date)||it.date||'—')+'</span></div>'
+      +'<div class="whm-who">'+whEsc(it.name||'—')+'</div>'
+      +'<div class="whm-prop">Property: '+whEsc(it.propertyCode||'—')+' · '+whEsc(it.department||'—')+'</div>'
+      +'<div class="whm-prop">Amount: <strong>'+whEsc(amt.join(' + ')||'—')+'</strong></div>'
+      +'<div class="whm-acts"><button type="button" data-whm-inv="'+id+'">View</button></div></div>';
+  }).join('')+'</div>';
+}
+function whmInvBind_(){
+  var list=document.getElementById('whmInvList');
+  if(!list || list._whmBound) return;
+  list._whmBound=true;
+  list.addEventListener('click', function(e){
+    var b=e.target && e.target.closest ? e.target.closest('[data-whm-inv]') : null;
+    if(b) whInvView(b.getAttribute('data-whm-inv'));
+  });
 }
 // ---------- My team / By manager ----------
 var _whTeamInfo=null;
@@ -1554,6 +1661,10 @@ function whApplyTab_(e, tab){
     if(tab==='sap' && _whReceiverMode){ whApplyTab_(null,'done'); return; }
     whLoadSavedList();
   }
+  if(tab==='teaminv'){
+    if(!document.body.classList.contains('wh-team-app')){ whApplyTab_(null,'team'); return; }
+    whmInvLoad_(false);
+  }
   if(tab==='team'){
     if(_whReceiverMode){ whApplyTab_(null,'done'); return; }
     whTeamLoad(false);
@@ -1565,7 +1676,7 @@ function whApplyTab_(e, tab){
   if(tab==='sigs') whEsigLoad();
   if(tab==='invoice'){
     if(_whReceiverMode){ whApplyTab_(null,'done'); return; }
-    if(!whCanWriteInvoices_()){ whApplyTab_(null,'invoices'); return; }
+    if(!whCanWriteInvoices_() && !_whInvViewOnly){ whApplyTab_(null, document.body.classList.contains('wh-team-app') ? 'teaminv' : 'invoices'); return; }
     whInvEnsureDefaults_();
   }
   if(tab==='invoices'){

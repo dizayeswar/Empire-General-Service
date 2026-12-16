@@ -70,7 +70,7 @@ function json(obj: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-15-wh-req-fix"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-16-wh-team-inv"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 

@@ -267,6 +267,7 @@ export const WAREHOUSE_TEAM_ACTIONS: Record<string, number> = {
   getWarehouseGins: 1,
   getWarehouseLayout: 1,
   getWarehouseTeam: 1,
+  getWarehouseInvoices: 1,
 };
 export function warehouseTeamOnlyBlocked(action: string, auth: AuthOk): boolean {
   return isTeamOnlyAuth(auth) && !WAREHOUSE_TEAM_ACTIONS[action];
@@ -1238,9 +1239,24 @@ function invRowToApi(r: Record<string, unknown>, linked?: { civil: Set<string>; 
   };
 }
 
+/** Which manager sees each invoice department in "My team" (EGS: nobody — desk/admin only). */
+const INV_DEPT_MANAGER: Record<string, string> = { CAI: "akam", MEP: "himdad", AC: "mahmood", MDM: "karzan" };
+
 export async function handleGetWarehouseInvoices(_body: Record<string, unknown>, auth: AuthOk) {
   if (isWarehouseSignerAuth(auth)) {
     return { ok: false, success: false, error: "forbidden", message: "Signers cannot view warehouse invoices." };
+  }
+  if (isTeamOnlyAuth(auth)) {
+    // Managers: only invoices of their own department(s), read only.
+    const map = await loadReqMap_();
+    const mine = await myManagerIds_(map, auth);
+    const depts = Object.keys(INV_DEPT_MANAGER).filter((d) => mine.includes(INV_DEPT_MANAGER[d]));
+    if (!depts.length) return { ok: true, success: true, items: [], depts: [] };
+    const rows = await selectAllRows<Record<string, unknown>>("warehouse_invoices");
+    const items = rows.map((r) => invRowToApi(r))
+      .filter((it) => depts.includes(String(it.department || "").trim().toUpperCase()));
+    items.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    return { ok: true, success: true, items, depts };
   }
   const data = await selectAllRows<Record<string, unknown>>("warehouse_invoices");
   const linked = await loadDeptLinkedInvoiceNos_();
