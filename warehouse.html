@@ -46,6 +46,7 @@ tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
 .whm-inv-totals b{font-size:20px;}
 body.wh-team-app #wh-tab-invoice .wh-toolbar button{display:none;}
 #wh-tab-teaminv.whm-detail-open .form-section > :not(#whmInvDetail){display:none;}
+#wh-tab-team.whm-detail-open .form-section > :not(#whmNoteDetail){display:none;}
 .whm-back{margin:0 0 12px;border-radius:999px;}
 .whm-inv-detail{gap:0;}
 .whm-amount{font-size:28px;font-weight:800;color:var(--text,#232a3d);margin:6px 0 12px;}
@@ -428,6 +429,7 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
             <div id="whTeamChips" class="wh-team-chips"></div>
             <div id="whTeamNames" hidden></div>
             <div id="whTeamList">Loading…</div>
+            <div id="whmNoteDetail" hidden></div>
           </div>
         </div>
       </div>
@@ -1341,6 +1343,60 @@ function whmInvRender_(){
       +'<div class="whm-acts"><button type="button" data-whm-inv="'+id+'">View</button></div></div>';
   }).join('')+'</div>';
 }
+// Simple Goods Issue Note details for managers on the phone (instead of the paper form).
+function whmNoteDetail_(id){
+  var it=whFindSaved(id);
+  var pane=document.getElementById('wh-tab-team');
+  var box=document.getElementById('whmNoteDetail');
+  if(!it || !pane || !box) return;
+  var p=(it.payload && typeof it.payload==='object') ? it.payload : {};
+  var row=function(label, val){
+    return '<div class="whm-dl-row"><span>'+whEsc(label)+'</span><b>'+whEsc(val||'—')+'</b></div>';
+  };
+  var type=String(p.issueType||it.issueType||'').toLowerCase();
+  type = type.indexOf('ext')===0 ? 'External' : (type.indexOf('int')===0 ? 'Internal' : '');
+  var lines=Array.isArray(p.lines) ? p.lines.filter(function(l){ return l && (l.code||l.desc||l.qty); }) : [];
+  var linesHtml=lines.length
+    ? lines.map(function(l){
+        var sub=[l.desc, l.project ? 'Project '+l.project : '', l.cc ? 'Cost center '+l.cc : ''].filter(Boolean).join(' · ');
+        return '<div class="whm-sp-row"><div><b>'+whEsc(l.code||'—')+'</b><span>'+whEsc(sub)+'</span></div><em>× '+whEsc(String(l.qty||'—'))+'</em></div>';
+      }).join('')
+    : '<p class="whm-prop" style="margin:0;">No items on this note.</p>';
+  var maint='';
+  if(type==='External' && (p.technician || p.maintDatetime || p.price || p.voucher)){
+    maint='<div class="whm-sp-title">Maintenance report</div>'
+      +row('Technician', p.technician)
+      +row('Date / time', p.maintDatetime ? (whFmtStamp_(p.maintDatetime)||p.maintDatetime) : '')
+      +row('Price', p.price)
+      +row('Voucher', p.voucher);
+  }
+  box.innerHTML='<button type="button" class="whm-back" onclick="whmNoteCloseDetail_()">← Back to issue notes</button>'
+    +'<div class="whm-card whm-inv-detail">'
+    +'<div class="whm-card-top"><span class="whm-req">Request No.<b>'+whEsc(it.requestNo||p.requestNo||'—')+'</b></span>'
+    +'<span class="whm-date">'+whEsc(whFmtDate(it.requestDate||p.requestDate)||it.requestDate||'—')+'</span></div>'
+    +'<div class="whm-amount" style="font-size:22px;">'+whEsc(it.requester||p.requester||'—')+'</div>'
+    +row('Company', it.company||p.company)
+    +row('Type', type)
+    +row('Property', it.propertyCode||p.property)
+    +row('Done on', whFmtStamp_(whDoneStamp_(it)))
+    +'<div class="whm-sp-title">Items ('+lines.length+')</div>'+linesHtml
+    +maint
+    +'<div class="whm-acts wh-saved-actions" style="margin-top:14px;"><button type="button" onclick="whPrintSavedFromDetail_(\''+whEsc(String(it.id||''))+'\')">Print</button></div>'
+    +'</div>';
+  pane.classList.add('whm-detail-open');
+  box.hidden=false;
+  window.scrollTo(0,0);
+}
+function whmNoteCloseDetail_(){
+  var pane=document.getElementById('wh-tab-team');
+  var box=document.getElementById('whmNoteDetail');
+  if(pane) pane.classList.remove('whm-detail-open');
+  if(box){ box.hidden=true; box.innerHTML=''; }
+}
+function whPrintSavedFromDetail_(id){
+  var b=document.querySelector('#whTeamList [data-wh-act="print"][data-wh-id="'+(window.CSS&&CSS.escape?CSS.escape(id):id)+'"]');
+  if(b) b.click();
+}
 // Simple invoice details for managers (instead of the paper form).
 function whmInvDetail_(id){
   var it=whInvFind_(id);
@@ -1569,7 +1625,7 @@ function whTeamRender(){
         +'<div class="whm-who">'+whEsc(it.requester||'—')+'</div>'
         +'<div class="whm-prop">Property: '+whEsc(it.propertyCode||'—')+(multi&&mm?' · '+whEsc(whTeamManagerName_(mm)):'')+'</div>'
         +'<div class="whm-prop">Done on: <strong>'+whEsc(whFmtStamp_(whDoneStamp_(it))||'—')+'</strong></div>'
-        +'<div class="whm-acts wh-saved-actions"><button type="button" data-wh-act="view" data-wh-id="'+cid+'">View</button>'
+        +'<div class="whm-acts wh-saved-actions"><button type="button" data-wh-act="'+(document.body.classList.contains('wh-team-app')?'mview':'view')+'" data-wh-id="'+cid+'">View</button>'
         +'<button type="button" data-wh-act="print" data-wh-id="'+cid+'">Print</button></div></div>';
     }).join('')+'</div>';
     return;
@@ -1810,6 +1866,7 @@ function whApplyTab_(e, tab){
     whmInvCloseDetail_();
     whmInvLoad_(false);
   }
+  if(tab==='team' || tab==='spusage') whmNoteCloseDetail_();
   if(tab==='team'){
     if(_whReceiverMode){ whApplyTab_(null,'done'); return; }
     whTeamLoad(false);
@@ -3418,6 +3475,7 @@ function whBindListClicks_(boxId){
     if(!id) return;
     e.preventDefault();
     if(act==='open' || act==='view') whOpenSaved(id);
+    else if(act==='mview') whmNoteDetail_(id);
     else if(act==='edit') whOpenSaved(id, { sapEdit:true });
     else if(act==='sapdone') whMarkSapDone(id);
     else if(act==='done') whMarkDone(id);
