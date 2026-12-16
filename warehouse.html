@@ -58,6 +58,12 @@ body.wh-team-app #wh-tab-invoice .wh-toolbar button{display:none;}
 .whm-sp-row div{display:flex;flex-direction:column;min-width:0;}
 .whm-sp-row span{font-size:13px;color:var(--text-soft,#5b6170);}
 .whm-sp-row em{font-style:normal;font-weight:800;color:#8d015d;white-space:nowrap;}
+.whm-iqd{border-radius:12px;padding:6px 10px;margin:-6px 0;}
+.whm-iqd small{display:block;font-size:11px;font-weight:700;margin-top:2px;}
+.whm-iqd-down{background:#fde2e2;}
+.whm-iqd-down b,.whm-iqd-down small{color:#b42318;}
+.whm-iqd-up{background:#dcf5e3;}
+.whm-iqd-up b,.whm-iqd-up small{color:#15803d;}
 .whm-period{width:100%;box-sizing:border-box;margin:0 0 12px;padding:11px 14px;border-radius:14px;border:1px solid #eed3e3;background:var(--card,#fff);color:#8d015d;font:inherit;font-weight:700;}
 .whm-period[hidden]{display:none;}
 .whm-count{display:flex;flex-direction:column;gap:2px;border:1px solid var(--card-border,#efe8ed);border-radius:16px;padding:14px 18px;margin:0 0 14px;background:var(--card,#fff);}
@@ -1314,7 +1320,7 @@ function whmInvRender_(){
   var tot=document.getElementById('whmInvTotals');
   if(tot){
     tot.innerHTML='<div class="whm-count whm-inv-totals"><div><b>'+(shown.length===all.length ? all.length : (shown.length+' of '+all.length))+'</b><span>Invoices</span></div>'
-      +'<div><b>'+whmFmtNum_(iqd)+'</b><span>IQD</span></div>'
+      +whmInvIqdBox_(iqd, shown.length===all.length)
       +'<div><b>'+whmFmtNum_(usd)+'</b><span>USD</span></div></div>';
   }
   if(!shown.length){
@@ -1373,6 +1379,28 @@ function whmInvCloseDetail_(){
   var box=document.getElementById('whmInvDetail');
   if(pane) pane.classList.remove('whm-detail-open');
   if(box){ box.hidden=true; box.innerHTML=''; }
+}
+// IQD total of a month compared with the month before: red if less, green if more.
+function whmPrevPeriod_(key){
+  var m=String(key||'').match(/^(\d{4})-(\d{2})$/);
+  if(!m) return '';
+  var y=+m[1], mo=+m[2]-1;
+  if(mo<1){ mo=12; y--; }
+  return y+'-'+('0'+mo).slice(-2);
+}
+function whmInvIqdOf_(key){
+  var t=0;
+  (_whInvCache||[]).forEach(function(it){ if(whmPeriodOf_({ requestDate:it.date })===key) t+=whmNum_(it.amountIqd); });
+  return t;
+}
+function whmInvIqdBox_(iqd, wholeMonth){
+  var prevKey=(_whmPeriod && _whmPeriod!=='all' && wholeMonth) ? whmPrevPeriod_(_whmPeriod) : '';
+  if(!prevKey) return '<div><b>'+whmFmtNum_(iqd)+'</b><span>IQD</span></div>';
+  var prev=whmInvIqdOf_(prevKey);
+  var cls = iqd<prev ? ' whm-iqd-down' : (iqd>prev ? ' whm-iqd-up' : '');
+  var arrow = iqd<prev ? '▼ ' : (iqd>prev ? '▲ ' : '');
+  return '<div class="whm-iqd'+cls+'"><b>'+whmFmtNum_(iqd)+'</b><span>IQD</span>'
+    +'<small>'+arrow+'Last month '+whmFmtNum_(prev)+'</small></div>';
 }
 // SP usage of the department's invoices in the chosen month: same codes summed.
 function whmInvRenderSp_(all, q){
