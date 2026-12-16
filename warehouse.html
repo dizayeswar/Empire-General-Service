@@ -39,6 +39,68 @@ tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
 #whmHead,#whmDock,#whmSettings{display:none;}
 .whm-seg{display:flex;gap:4px;padding:4px;margin:0 0 14px;border-radius:999px;background:rgba(141,1,93,.08);}
 .whm-seg[hidden]{display:none;}
+#wh-tab-dash{--dc1:#b8237f;--dc2:#1f5fa8;--dc1-soft:rgba(184,35,127,.14);}
+[data-theme="dark"] #wh-tab-dash{--dc1:#e0509f;--dc2:#5b9be0;--dc1-soft:rgba(224,80,159,.18);}
+.whm-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px;}
+.whm-tile{border-radius:18px;padding:14px;background:var(--card,#fff);border:1px solid var(--card-border,#efe8ed);box-shadow:0 6px 16px rgba(35,42,61,.06);min-width:0;}
+.whm-tile.hero{background:#8d015d;border-color:#8d015d;color:#fff;}
+.whm-tile-val{font-size:24px;font-weight:800;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.whm-tile-lbl{font-size:13px;opacity:.75;margin:2px 0 10px;}
+.whm-tile-bar{height:8px;border-radius:999px;background:var(--dc1-soft);overflow:hidden;}
+.whm-tile.hero .whm-tile-bar{background:rgba(255,255,255,.25);}
+.whm-tile-bar i{display:block;height:100%;border-radius:999px;background:var(--dc1);}
+.whm-tile.hero .whm-tile-bar i{background:#fff;}
+.whm-tile-foot{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:11px;margin-top:6px;opacity:.85;}
+.whm-chip{font-weight:800;border-radius:999px;padding:1px 6px;white-space:nowrap;}
+.whm-chip.up{background:#dcf5e3;color:#15803d;}
+.whm-chip.down{background:#fde2e2;color:#b42318;}
+.whm-chip.same{background:rgba(127,127,127,.15);}
+.whm-dash-card{margin:0 0 12px;}
+.whm-dash-card h3{margin:0 0 10px;font-size:15px;font-weight:800;color:var(--text,#232a3d);}
+.whm-dash-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px;}
+.whm-dash-head h3{margin:0;}
+.whm-seg-mini{margin:0;padding:3px;}
+[data-theme="dark"] .whm-seg button:not(.active){color:#f3b6d8;}
+.whm-seg-mini button{padding:6px 10px;font-size:12px;white-space:nowrap;}
+.whm-donut-wrap{display:flex;align-items:center;gap:16px;}
+.whm-donut{width:130px;height:130px;flex:none;}
+.whm-donut-track{stroke:var(--dc1-soft);}
+.whm-donut .d-int{stroke:var(--dc1);}
+.whm-donut .d-ext{stroke:var(--dc2);}
+.whm-donut-num{font-size:26px;font-weight:800;fill:var(--text,#232a3d);}
+.whm-donut-sub{font-size:11px;fill:var(--text-soft,#5b6170);}
+.whm-legend{flex:1;display:flex;flex-direction:column;gap:10px;}
+.whm-legend div{display:flex;align-items:center;gap:8px;font-size:14px;}
+.whm-legend i{width:12px;height:12px;border-radius:4px;flex:none;}
+.whm-legend .k-int{background:var(--dc1);}
+.whm-legend .k-ext{background:var(--dc2);}
+.whm-legend span{flex:1;color:var(--text-soft,#5b6170);}
+.whm-legend b{color:var(--text,#232a3d);}
+.whm-legend em{font-style:normal;font-size:12px;color:var(--text-soft,#5b6170);min-width:34px;text-align:right;}
+.whm-trend{position:relative;}
+.whm-trend svg{width:100%;height:auto;display:block;}
+.whm-grid{stroke:rgba(127,127,127,.18);stroke-width:1;}
+.whm-axis{stroke:rgba(127,127,127,.35);stroke-width:1;}
+.whm-area{fill:var(--dc1-soft);}
+.whm-line{fill:none;stroke:var(--dc1);stroke-width:2;stroke-linejoin:round;stroke-linecap:round;}
+.whm-dot{fill:var(--card,#fff);stroke:var(--dc1);stroke-width:2;}
+.whm-dot.on{fill:var(--dc1);}
+.whm-xlab{font-size:11px;fill:var(--text-soft,#5b6170);}
+.whm-xlab.on{font-weight:800;fill:var(--text,#232a3d);}
+.whm-hit{fill:transparent;cursor:pointer;}
+.whm-cross line{stroke:rgba(127,127,127,.45);stroke-width:1;stroke-dasharray:3 3;}
+.whm-tip{position:absolute;top:0;background:var(--text,#232a3d);color:#fff;border-radius:10px;padding:4px 10px;font-size:12px;display:flex;gap:8px;white-space:nowrap;pointer-events:none;}
+.whm-tip[hidden]{display:none;}
+[data-theme="dark"] .whm-tip{background:#fff;color:#232a3d;}
+.whm-hbar{margin:0 0 10px;}
+.whm-hbar-lbl{display:flex;gap:8px;align-items:baseline;font-size:13px;min-width:0;}
+.whm-hbar-lbl b{color:var(--text,#232a3d);flex:none;}
+.whm-hbar-lbl span{color:var(--text-soft,#5b6170);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.whm-hbar-row{display:flex;align-items:center;gap:8px;margin-top:4px;}
+.whm-hbar-track{flex:1;height:10px;border-radius:999px;background:var(--dc1-soft);overflow:hidden;}
+.whm-hbar-track i{display:block;height:100%;border-radius:4px 999px 999px 4px;background:var(--dc1);}
+.whm-hbar-row em{font-style:normal;font-weight:800;font-size:13px;color:var(--text,#232a3d);min-width:28px;text-align:right;}
+
 .whm-seg-type{background:rgba(141,1,93,.05);}
 .whm-seg-type button{padding:8px 4px;font-size:12.5px;white-space:nowrap;}
 .whm-seg button{flex:1;margin:0;padding:10px 8px;border:0;border-radius:999px;background:transparent;color:#8d015d;font:inherit;font-weight:700;box-shadow:none;transform:none;}
@@ -171,6 +233,10 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
           <span class="lbl">My team</span>
           <span class="side-nav-badge" id="whTeamBadge" style="display:none;"></span>
+        </button>
+        <button type="button" class="tab-btn dept-tab-btn" id="tab-wh-dash" onclick="whSwitchTab(event,'dash')" style="display:none;">
+          <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg></span>
+          <span class="lbl">Dashboard</span>
         </button>
         <button type="button" class="tab-btn dept-tab-btn" id="tab-wh-teaminv" onclick="whSwitchTab(event,'teaminv')" style="display:none;">
           <span class="nav-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6"/><path d="M16 12h-6"/><path d="M10 16h4"/></svg></span>
@@ -433,6 +499,16 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
             <div id="whTeamNames" hidden></div>
             <div id="whTeamList">Loading…</div>
             <div id="whmNoteDetail" hidden></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="wh-tab-dash" class="tab-content dept-tab-content">
+        <div class="wh-app wh-saved-app">
+          <div class="form-section">
+            <h2>Dashboard</h2>
+            <select class="whm-period" id="whmPeriodDash" onchange="whmSetPeriod_(this.value)" aria-label="Month"></select>
+            <div id="whmDash">Loading…</div>
           </div>
         </div>
       </div>
@@ -1110,6 +1186,7 @@ function whMergeDoneNav_(){
 }
 // ---------- Manager accounts: phone app look (top card + bottom bar), tabs Issue notes / SP usage ----------
 var WHM_ICONS={
+  dash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>',
   inv:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6"/><path d="M16 12h-6"/><path d="M10 16h4"/></svg>',
   notes:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4H7"/><path d="m18 16 3 3-3 3"/><path d="M3 4v13a2 2 0 0 0 2 2h16"/><path d="M7 14h7"/><path d="M7 9h12"/></svg>',
   sp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16V8"/><path d="M17 16v-7"/></svg>',
@@ -1121,6 +1198,9 @@ function whTeamShell_(){
   ['whmPeriodTeam','whmPeriodSp','whmPeriodInv'].forEach(function(id){ var el=document.getElementById(id); if(el) el.hidden=false; });
   var invBtn=document.getElementById('tab-wh-teaminv');
   if(invBtn) invBtn.style.display='';
+  var dashBtn=document.getElementById('tab-wh-dash');
+  if(dashBtn) dashBtn.style.display='';
+  var firstShell=!document.getElementById('whmHead');
   var teamBtn=document.getElementById('tab-wh-team');
   if(teamBtn){ var tl=teamBtn.querySelector('.lbl'); if(tl) tl.textContent='Issue notes'; }
   var tt=document.getElementById('whTeamTitle');
@@ -1149,7 +1229,8 @@ function whTeamShell_(){
     dock.id='whmDock';
     dock.className='no-print';
     dock.setAttribute('aria-label','Warehouse');
-    dock.innerHTML='<button type="button" data-whm="team">'+WHM_ICONS.notes+'<span>Goods issue</span></button>'
+    dock.innerHTML='<button type="button" data-whm="dash">'+WHM_ICONS.dash+'<span>Dashboard</span></button>'
+      +'<button type="button" data-whm="team">'+WHM_ICONS.notes+'<span>Goods issue</span></button>'
       +'<button type="button" data-whm="teaminv">'+WHM_ICONS.inv+'<span>WH invoices</span></button>'
       +'<button type="button" data-whm="settings" aria-expanded="false">'+WHM_ICONS.settings+'<span>Settings</span></button>';
     document.body.appendChild(dock);
@@ -1180,6 +1261,7 @@ function whTeamShell_(){
       if(!sheet.hidden && !sheet.contains(e.target)) whmCloseSettings_();
     });
   }
+  if(firstShell){ whSwitchTab(null,'dash'); return; }
   var cur=document.querySelector('.dept-tab-content.active');
   whmSyncDock_(cur ? cur.id.replace('wh-tab-','') : 'team');
 }
@@ -1277,7 +1359,7 @@ function whmFillPeriods_(){
   var html=list.map(function(k){
     return '<option value="'+k+'"'+(k===_whmPeriod?' selected':'')+'>'+whEsc(whmPeriodName_(k))+'</option>';
   }).join('')+'<option value="all"'+(_whmPeriod==='all'?' selected':'')+'>All months</option>';
-  ['whmPeriodTeam','whmPeriodSp','whmPeriodInv'].forEach(function(id){
+  ['whmPeriodTeam','whmPeriodSp','whmPeriodInv','whmPeriodDash'].forEach(function(id){
     var el=document.getElementById(id);
     if(el && el._whmHtml!==html){ el.innerHTML=html; el._whmHtml=html; }
     if(el) el.value=_whmPeriod;
@@ -1288,6 +1370,7 @@ function whmSetPeriod_(v){
   whTeamRender();
   whRenderSpUsage_();
   if(_whmInvLoaded) whmInvRender_();
+  whmDashMaybe_();
 }
 // ---------- Manager: WH invoices of their department (CAI Akam, MEP Himdad, AC Mahmood, MDM Karzan) ----------
 var _whmInvLoaded=false;
@@ -1336,6 +1419,7 @@ function whmInvLoad_(force){
 function whmInvRender_(){
   var list=document.getElementById('whmInvList');
   if(!list) return;
+  setTimeout(whmDashMaybe_, 0);
   whmInvBind_();
   var all=(_whInvCache||[]).filter(function(it){ return _whmPeriod==='all' || whmPeriodOf_({ requestDate:it.date })===_whmPeriod; });
   var q=whTeamNorm_((document.getElementById('whmInvSearch')||{}).value);
@@ -1369,6 +1453,175 @@ function whmInvRender_(){
       +'<div class="whm-prop">Amount: <strong>'+whEsc(amt.join(' + ')||'—')+'</strong></div>'
       +'<div class="whm-acts"><button type="button" data-whm-inv="'+id+'">View</button></div></div>';
   }).join('')+'</div>';
+}
+// ---------- Manager Dashboard: tiles, Internal/External donut, 6-month trend, top spare parts ----------
+var _whmDashMode='notes';
+function whmDashOpen_(){
+  whmFillPeriods_();
+  whTeamLoad(false);
+  whmInvLoad_(false);
+  whmDashRender_();
+}
+function whmDashMaybe_(){
+  var pane=document.getElementById('wh-tab-dash');
+  if(pane && pane.classList.contains('active')) whmDashRender_();
+}
+function whmDashNotes_(key){
+  return whTeamItems_().filter(function(it){ return key==='all' || whmPeriodOf_(it)===key; });
+}
+function whmDashInv_(key){
+  return (_whInvCache||[]).filter(function(it){ return key==='all' || whmPeriodOf_({ requestDate:it.date })===key; });
+}
+function whmDashSum_(list, f){
+  var t=0; list.forEach(function(it){ t+=whmNum_(it[f]); }); return t;
+}
+function whmShortMonth_(key){
+  var m=String(key||'').match(/^(\d{4})-(\d{2})$/);
+  return m ? WHM_MONTHS[+m[2]-1].slice(0,3) : key;
+}
+function whmShortNum_(v){
+  v=Number(v)||0;
+  if(Math.abs(v)>=1e6) return (v/1e6).toFixed(Math.abs(v)>=1e8?0:2).replace(/\.?0+$/,'')+'M';
+  return whmFmtNum_(v);
+}
+function whmDashTile_(o){
+  var hasPrev=o.prev!=null;
+  var chip='';
+  if(hasPrev){
+    if(o.val>o.prev) chip='<span class="whm-chip up">▲ '+(o.prev ? Math.round((o.val-o.prev)/o.prev*100)+'%' : 'new')+'</span>';
+    else if(o.val<o.prev) chip='<span class="whm-chip down">▼ '+Math.round((o.prev-o.val)/o.prev*100)+'%</span>';
+    else chip='<span class="whm-chip same">= same</span>';
+  }
+  var max=Math.max(o.val, hasPrev?o.prev:0, 1);
+  var w=Math.round(o.val/max*100);
+  return '<div class="whm-tile'+(o.hero?' hero':'')+'">'
+    +'<div class="whm-tile-val" title="'+whEsc(whmFmtNum_(o.val))+'">'+whEsc(whmShortNum_(o.val))+'</div>'
+    +'<div class="whm-tile-lbl">'+whEsc(o.label)+'</div>'
+    +'<div class="whm-tile-bar"><i style="width:'+w+'%"></i></div>'
+    +'<div class="whm-tile-foot"><span>'+(hasPrev ? 'Last month '+whEsc(whmShortNum_(o.prev)) : '&nbsp;')+'</span>'+chip+'</div>'
+    +'</div>';
+}
+function whmDashDonut_(intN, extN){
+  var tot=intN+extN, r=46, c=2*Math.PI*r, gap=tot && intN && extN ? 3 : 0;
+  var seg=function(n, off, cls){
+    if(!n) return '';
+    var len=Math.max(n/tot*c-gap, 0.5);
+    return '<circle class="'+cls+'" cx="60" cy="60" r="'+r+'" fill="none" stroke-width="16" stroke-dasharray="'+len.toFixed(2)+' '+(c-len).toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'" transform="rotate(-90 60 60)"><title>'+n+'</title></circle>';
+  };
+  var svg='<svg viewBox="0 0 120 120" class="whm-donut" role="img" aria-label="Internal '+intN+', External '+extN+'">'
+    +'<circle cx="60" cy="60" r="'+r+'" fill="none" stroke-width="16" class="whm-donut-track"/>'
+    +(tot ? seg(intN, gap/2, 'd-int')+seg(extN, intN/tot*c+gap/2, 'd-ext') : '')
+    +'<text x="60" y="58" text-anchor="middle" class="whm-donut-num">'+tot+'</text>'
+    +'<text x="60" y="76" text-anchor="middle" class="whm-donut-sub">notes</text></svg>';
+  var pct=function(n){ return tot ? Math.round(n/tot*100)+'%' : '0%'; };
+  return '<div class="whm-donut-wrap">'+svg+'<div class="whm-legend">'
+    +'<div><i class="k-int"></i><span>Internal</span><b>'+intN+'</b><em>'+pct(intN)+'</em></div>'
+    +'<div><i class="k-ext"></i><span>External</span><b>'+extN+'</b><em>'+pct(extN)+'</em></div>'
+    +'</div></div>';
+}
+function whmDashTrend_(keys, vals, sel){
+  var W=320, H=166, L=8, R=8, T=40, B=24;
+  var max=Math.max.apply(null, vals.concat([1]));
+  var step=(W-L-R)/Math.max(keys.length-1,1);
+  var x=function(i){ return L+i*step; };
+  var y=function(v){ return T+(H-T-B)*(1-v/max); };
+  var pts=vals.map(function(v,i){ return x(i).toFixed(1)+','+y(v).toFixed(1); });
+  var grid='';
+  [0.5,1].forEach(function(f){ grid+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(max*f).toFixed(1)+'" y2="'+y(max*f).toFixed(1)+'" class="whm-grid"/>'; });
+  grid+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(0).toFixed(1)+'" y2="'+y(0).toFixed(1)+'" class="whm-axis"/>';
+  var area='<path class="whm-area" d="M'+x(0).toFixed(1)+','+y(0).toFixed(1)+' L'+pts.join(' L')+' L'+x(keys.length-1).toFixed(1)+','+y(0).toFixed(1)+' Z"/>';
+  var line='<polyline class="whm-line" points="'+pts.join(' ')+'"/>';
+  var dots='', labs='', hits='';
+  keys.forEach(function(k,i){
+    var on=k===sel;
+    dots+='<circle class="whm-dot'+(on?' on':'')+'" cx="'+x(i).toFixed(1)+'" cy="'+y(vals[i]).toFixed(1)+'" r="'+(on?5:4)+'"/>';
+    labs+='<text class="whm-xlab'+(on?' on':'')+'" x="'+x(i).toFixed(1)+'" y="'+(H-6)+'" text-anchor="'+(i===0?'start':(i===keys.length-1?'end':'middle'))+'">'+whEsc(whmShortMonth_(k))+'</text>';
+    hits+='<rect class="whm-hit" data-i="'+i+'" x="'+(x(i)-step/2).toFixed(1)+'" y="0" width="'+step.toFixed(1)+'" height="'+H+'"/>';
+  });
+  return '<div class="whm-trend" data-vals="'+vals.join(',')+'" data-keys="'+keys.join(',')+'">'
+    +'<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Last 6 months">'+grid+area+line+dots+labs
+    +'<g class="whm-cross" style="display:none"><line y1="'+T+'" y2="'+y(0).toFixed(1)+'"/></g>'+hits+'</svg>'
+    +'<div class="whm-tip" hidden></div></div>';
+}
+function whmDashBindTrend_(box){
+  var tr=box.querySelector('.whm-trend');
+  if(!tr) return;
+  var vals=tr.getAttribute('data-vals').split(',').map(Number), keys=tr.getAttribute('data-keys').split(',');
+  var tip=tr.querySelector('.whm-tip'), svg=tr.querySelector('svg'), cross=tr.querySelector('.whm-cross'), cl=cross.querySelector('line');
+  var dots=tr.querySelectorAll('.whm-dot');
+  var show=function(i){
+    var d=dots[i]; if(!d) return;
+    var cx=+d.getAttribute('cx');
+    cl.setAttribute('x1',cx); cl.setAttribute('x2',cx); cross.style.display='';
+    tip.innerHTML='<span>'+whEsc(whmPeriodName_(keys[i]).replace(/ \(.*/,''))+'</span><b>'+whEsc(whmFmtNum_(vals[i]))+(_whmDashMode==='iqd'?' IQD':' notes')+'</b>';
+    tip.hidden=false;
+    var rect=svg.getBoundingClientRect(), sx=rect.width/320;
+    var left=Math.min(Math.max(cx*sx-tip.offsetWidth/2, 0), rect.width-tip.offsetWidth);
+    tip.style.left=left+'px';
+  };
+  var hide=function(){ tip.hidden=true; cross.style.display='none'; };
+  tr.querySelectorAll('.whm-hit').forEach(function(h){
+    h.addEventListener('pointerenter', function(){ show(+h.getAttribute('data-i')); });
+    h.addEventListener('click', function(){ show(+h.getAttribute('data-i')); });
+  });
+  tr.addEventListener('pointerleave', function(e){ if(e.pointerType==='mouse') hide(); });
+}
+function whmDashSetMode_(m){
+  _whmDashMode = m==='iqd' ? 'iqd' : 'notes';
+  whmDashRender_();
+}
+function whmDashRender_(){
+  var box=document.getElementById('whmDash');
+  if(!box) return;
+  var key=_whmPeriod||whmCurrentPeriod_();
+  var prevKey = key==='all' ? '' : whmPrevPeriod_(key);
+  var notes=whmDashNotes_(key), inv=whmDashInv_(key);
+  var pNotes=prevKey ? whmDashNotes_(prevKey) : null, pInv=prevKey ? whmDashInv_(prevKey) : null;
+  var invReady=_whmInvLoaded;
+  var intN=0, extN=0;
+  notes.forEach(function(it){ var t=whmTypeOf_(it); if(t==='internal') intN++; else if(t==='external') extN++; });
+  var tiles='<div class="whm-tiles">'
+    +whmDashTile_({ label:'Issue notes', val:notes.length, prev:pNotes?pNotes.length:null, hero:true })
+    +whmDashTile_({ label:'WH invoices', val:invReady?inv.length:0, prev:(pInv&&invReady)?pInv.length:null })
+    +whmDashTile_({ label:'Invoices IQD', val:invReady?whmDashSum_(inv,'amountIqd'):0, prev:(pInv&&invReady)?whmDashSum_(pInv,'amountIqd'):null })
+    +whmDashTile_({ label:'Invoices USD', val:invReady?whmDashSum_(inv,'amountUsd'):0, prev:(pInv&&invReady)?whmDashSum_(pInv,'amountUsd'):null })
+    +'</div>';
+  // trend: 6 months ending at the chosen month (or this month for All months)
+  var end = key==='all' ? whmCurrentPeriod_() : key;
+  var keys=[end];
+  for(var i=0;i<5;i++) keys.unshift(whmPrevPeriod_(keys[0]));
+  var vals=keys.map(function(k){
+    return _whmDashMode==='iqd' ? (invReady ? whmDashSum_(whmDashInv_(k),'amountIqd') : 0) : whmDashNotes_(k).length;
+  });
+  var trend='<div class="whm-card whm-dash-card"><div class="whm-dash-head"><h3>Last 6 months</h3>'
+    +'<div class="whm-seg whm-seg-mini" role="tablist">'
+    +'<button type="button" class="'+(_whmDashMode==='notes'?'active':'')+'" onclick="whmDashSetMode_(\'notes\')">Issue notes</button>'
+    +'<button type="button" class="'+(_whmDashMode==='iqd'?'active':'')+'" onclick="whmDashSetMode_(\'iqd\')">IQD</button></div></div>'
+    +whmDashTrend_(keys, vals, key==='all'?'':key)+'</div>';
+  // top spare parts in the chosen month's notes
+  var sp={};
+  notes.forEach(function(it){
+    var lines=(it.payload && Array.isArray(it.payload.lines)) ? it.payload.lines : [];
+    lines.forEach(function(l){
+      var c=String((l && l.code) || '').trim().toUpperCase();
+      if(!c) return;
+      if(!sp[c]) sp[c]={ code:c, desc:'', qty:0 };
+      sp[c].qty+=whmNum_(l.qty) || 1;
+      if(String(l.desc||'').length>sp[c].desc.length) sp[c].desc=String(l.desc);
+    });
+  });
+  var top=Object.keys(sp).map(function(k){ return sp[k]; }).sort(function(a,b){ return b.qty-a.qty; }).slice(0,5);
+  var topMax=top.length ? top[0].qty : 1;
+  var topHtml=top.length ? top.map(function(r){
+    return '<div class="whm-hbar" title="'+whEsc(r.code+' '+r.desc+': '+r.qty)+'"><div class="whm-hbar-lbl"><b>'+whEsc(r.code)+'</b><span>'+whEsc(r.desc)+'</span></div>'
+      +'<div class="whm-hbar-row"><div class="whm-hbar-track"><i style="width:'+Math.max(r.qty/topMax*100,3).toFixed(1)+'%"></i></div><em>'+whEsc(whmFmtNum_(r.qty))+'</em></div></div>';
+  }).join('') : '<p class="whm-prop" style="margin:0;">No spare parts in this month\'s notes.</p>';
+  box.innerHTML=tiles
+    +'<div class="whm-card whm-dash-card"><h3>Internal / External</h3>'+whmDashDonut_(intN, extN)+'</div>'
+    +trend
+    +'<div class="whm-card whm-dash-card"><h3>Top spare parts</h3>'+topHtml+'</div>'
+    +(invReady ? '' : '<p class="whm-prop">Loading invoices…</p>');
+  whmDashBindTrend_(box);
 }
 // Simple Goods Issue Note details for managers on the phone (instead of the paper form).
 function whmNoteDetail_(id){
@@ -1598,6 +1851,7 @@ function whTeamLoad(force){
   });
 }
 function whTeamRender(){
+  if(document.body.classList.contains('wh-team-app')) setTimeout(whmDashMaybe_, 0);
   var list=document.getElementById('whTeamList');
   if(!list || !_whTeamInfo) return;
   var pane=document.getElementById('wh-tab-team');
@@ -1892,6 +2146,10 @@ function whApplyTab_(e, tab){
   if(tab==='saved' || tab==='done' || tab==='closed' || tab==='sap'){
     if(tab==='sap' && _whReceiverMode){ whApplyTab_(null,'done'); return; }
     whLoadSavedList();
+  }
+  if(tab==='dash'){
+    if(!document.body.classList.contains('wh-team-app')){ whApplyTab_(null,'team'); return; }
+    whmDashOpen_();
   }
   if(tab==='teaminv'){
     if(!document.body.classList.contains('wh-team-app')){ whApplyTab_(null,'team'); return; }
