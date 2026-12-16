@@ -1,5 +1,5 @@
 /* Empire EGS — service worker (cache + Firebase background push) */
-var CACHE_VERSION = '2026-12-16-fresh-pages';
+var CACHE_VERSION = '2026-12-16-no-tab-reload';
 var CACHE_NAME = 'empire-egs-' + CACHE_VERSION;
 var NOTIFY_ICON = 'https://dizayeswar.github.io/Empire-General-Service/icons/icon-192.png';
 var NOTIFY_BASE = 'https://dizayeswar.github.io/Empire-General-Service/civil-issue.html';
@@ -207,25 +207,16 @@ self.addEventListener('install', function (event) {
 });
 
 self.addEventListener('activate', function (event) {
-  var isUpdate = false;
+  /* Drop old saved copies and take over open pages. Never reload tabs from here:
+     reloading every background tab on each update made open tabs keep refreshing.
+     Pages fetch a fresh copy themselves when opened (freshPage_), and the visible page
+     reloads itself once when nobody is typing (empire-sw-update.js). */
   event.waitUntil(
     caches.keys().then(function (keys) {
       var old = keys.filter(function (key) { return key.indexOf('empire-egs-') === 0 && key !== CACHE_NAME; });
-      isUpdate = old.length > 0;
       return Promise.all(old.map(function (key) { return caches.delete(key); }));
     }).then(function () {
       return self.clients.claim();
-    }).then(function () {
-      /* First install (first open from the home screen): pages are already fresh, no reload.
-         Update: refresh pages in the background only; the open page reloads itself
-         (empire-sw-update.js) once nobody is typing. */
-      if (!isUpdate) return [];
-      return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    }).then(function (list) {
-      return Promise.all(list.map(function (client) {
-        if (client.focused || client.visibilityState === 'visible') return;
-        if (client.navigate) return client.navigate(client.url);
-      }));
     })
   );
 });
