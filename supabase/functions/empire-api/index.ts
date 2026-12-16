@@ -70,7 +70,7 @@ function json(obj: unknown, status = 200) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-16-wh-team-inv"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-16-wh-apartments"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 
@@ -534,6 +534,7 @@ Deno.serve(async (req) => {
       case "saveWarehouseInvoice": return json(await warehouse.handleSaveWarehouseInvoice(body, a));
       case "deleteWarehouseInvoice": return json(await warehouse.handleDeleteWarehouseInvoice(body, a));
       case "getWarehouseInvoiceBooks": return json(await warehouse.handleGetWarehouseInvoiceBooks(body, a));
+      case "getWarehouseApartments": return json(await warehouse.handleGetWarehouseApartments(body, a));
       case "saveWarehouseInvoiceBooks": return json(await warehouse.handleSaveWarehouseInvoiceBooks(body, a));
 
 

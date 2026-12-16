@@ -220,6 +220,7 @@ export const DEPT_BY_ACTION: Record<string, string> = {
   saveWarehouseInvoice: "warehouse",
   deleteWarehouseInvoice: "warehouse",
   getWarehouseInvoiceBooks: "warehouse",
+  getWarehouseApartments: "warehouse",
   saveWarehouseInvoiceBooks: "warehouse",
   getHrLeaveRequests: "hr",
   getHrLeaveRequest: "hr",

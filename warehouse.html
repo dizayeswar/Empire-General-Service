@@ -598,7 +598,10 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
               </div>
               <div class="wh-inv-row">
                 <label for="wh-inv-property"><strong>Property:</strong></label>
-                <input id="wh-inv-property" class="wh-cell-input" type="text" autocomplete="off" placeholder="Property code">
+                <div class="wh-combo" id="wh-inv-property-combo">
+                  <input id="wh-inv-property" class="wh-cell-input" type="text" autocomplete="off" placeholder="Property code — type e.g. WD-A-11" oninput="whFilterInvProperty(this)" onfocus="whFilterInvProperty(this)" onkeydown="whInvPropertyKey_(event)">
+                  <div class="wh-combo-list" id="wh-inv-property-list" hidden></div>
+                </div>
               </div>
             </div>
           </div>
@@ -4738,6 +4741,8 @@ function whBindComboClicks_(){
       whInvPickSp(Number(btn.getAttribute('data-wh-row')||0), btn.getAttribute('data-wh-code')||'');
     } else if(kind==='inv-from'){
       whPickInvFrom(btn.getAttribute('data-wh-name')||'');
+    } else if(kind==='inv-property'){
+      whPickInvProperty(btn.getAttribute('data-wh-name')||'');
     }
   }, true);
   window.addEventListener('scroll', function(e){
@@ -4873,6 +4878,73 @@ function whInvFromRank_(name, q){
     if(parts[i].indexOf(q)===0) return 1;
   }
   return n.indexOf(q)===-1 ? 9 : 2;
+}
+// ---------- Invoice Property: apartment codes (RA / WW / WD / ES) from the Car Park list; free text still allowed ----------
+var _whAptCodes=null, _whAptLoading=null;
+function whInvLoadApartments_(){
+  if(_whAptCodes) return Promise.resolve(_whAptCodes);
+  if(_whAptLoading) return _whAptLoading;
+  var token=typeof empireGetToken==='function' ? empireGetToken() : '';
+  _whAptLoading=fetchJSONRetry({ action:'getWarehouseApartments', token:token }, 2, 30000).then(function(d){
+    _whAptCodes=(d && (d.ok||d.success) && Array.isArray(d.codes)) ? d.codes.slice() : [];
+    _whAptCodes.sort(function(a,b){ return a.localeCompare(b, 'en', { numeric:true }); });
+    return _whAptCodes;
+  }).catch(function(){ _whAptLoading=null; return []; });
+  return _whAptLoading;
+}
+function whFilterInvProperty(el){
+  var list=document.getElementById('wh-inv-property-list');
+  var wrap=document.getElementById('wh-inv-property-combo');
+  if(!list||!el) return;
+  if(_whInvViewOnly){ list.hidden=true; list.innerHTML=''; return; }
+  whBindComboClicks_();
+  var q=String(el.value||'').trim().toUpperCase().replace(/\s+/g,'');
+  if(!_whAptCodes){
+    whInvLoadApartments_().then(function(){ if(document.activeElement===el) whFilterInvProperty(el); });
+    if(q){ list.innerHTML='<button type="button" disabled>Loading apartments…</button>'; whMarkComboOpen_(wrap, list, el); }
+    return;
+  }
+  if(!q){ list.hidden=true; list.innerHTML=''; return; }
+  var starts=[], has=[];
+  for(var i=0;i<_whAptCodes.length && starts.length<40;i++){
+    var c=_whAptCodes[i];
+    if(c.indexOf(q)===0) starts.push(c);
+    else if(has.length<40 && c.indexOf(q)!==-1) has.push(c);
+  }
+  var hits=starts.concat(has).slice(0,40);
+  if(!hits.length){
+    list.innerHTML='<button type="button" disabled>No apartment match — you can keep what you typed</button>';
+    whMarkComboOpen_(wrap, list, el);
+    return;
+  }
+  list.innerHTML=hits.map(function(c, i){
+    return '<button type="button" class="'+(i===0?'wh-combo-active':'')+(c===q?' is-selected':'')+'" data-wh-pick="inv-property" data-wh-name="'+whEsc(c)+'">'+whEsc(c)+'</button>';
+  }).join('');
+  whMarkComboOpen_(wrap, list, el);
+}
+function whInvPropertyKey_(e){
+  var list=document.getElementById('wh-inv-property-list');
+  if(!list || list.hidden) return;
+  var btns=Array.prototype.slice.call(list.querySelectorAll('button[data-wh-pick="inv-property"]'));
+  if(e.key==='Escape'){ whCloseCombos(); return; }
+  if(!btns.length) return;
+  var cur=-1;
+  btns.forEach(function(b, i){ if(b.classList.contains('wh-combo-active')) cur=i; });
+  if(e.key==='ArrowDown' || e.key==='ArrowUp'){
+    e.preventDefault();
+    var next=e.key==='ArrowDown' ? Math.min(btns.length-1, cur+1) : Math.max(0, cur-1);
+    btns.forEach(function(b){ b.classList.remove('wh-combo-active'); });
+    btns[next].classList.add('wh-combo-active');
+    btns[next].scrollIntoView({ block:'nearest' });
+  } else if(e.key==='Enter' && cur>=0){
+    e.preventDefault();
+    whPickInvProperty(btns[cur].getAttribute('data-wh-name')||'');
+  }
+}
+function whPickInvProperty(code){
+  var el=document.getElementById('wh-inv-property');
+  if(el) el.value=code||'';
+  whCloseCombos();
 }
 function whFilterInvFrom(el){
   var list=document.getElementById('wh-inv-from-list');

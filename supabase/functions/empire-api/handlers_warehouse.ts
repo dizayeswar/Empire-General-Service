@@ -1412,6 +1412,16 @@ function sanitizeInvBooks_(raw: unknown, auth: AuthOk, now: string): InvBookSave
   return out;
 }
 
+/** Apartment codes for the invoice Property field (codes only — no phones or owner names). */
+export async function handleGetWarehouseApartments(_body: Record<string, unknown>, auth: AuthOk) {
+  if (isWarehouseSignerAuth(auth) || !canWriteInvoicesAuth(auth)) {
+    return { ok: false, success: false, error: "forbidden", message: "Only invoice staff can load the apartments list." };
+  }
+  const rows = await selectAllRows<Record<string, unknown>>("carpark_apartments", { columns: "code", filter: (q) => q.order("code") });
+  const codes = rows.map((r) => String(r.code || "").trim()).filter(Boolean);
+  return { ok: true, success: true, codes };
+}
+
 export async function handleGetWarehouseInvoiceBooks(_body: Record<string, unknown>, auth: AuthOk) {
   if (isWarehouseSignerAuth(auth)) {
     return { ok: false, success: false, error: "forbidden", message: "Signers cannot view warehouse invoices." };
