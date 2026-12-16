@@ -1,5 +1,5 @@
 /* Empire EGS — service worker (cache + Firebase background push) */
-var CACHE_VERSION = '2026-10-18-css-heal';
+var CACHE_VERSION = '2026-12-16-fresh-pages';
 var CACHE_NAME = 'empire-egs-' + CACHE_VERSION;
 var NOTIFY_ICON = 'https://dizayeswar.github.io/Empire-General-Service/icons/icon-192.png';
 var NOTIFY_BASE = 'https://dizayeswar.github.io/Empire-General-Service/civil-issue.html';
@@ -272,6 +272,22 @@ function networkFirst_(request, timeoutMs) {
   });
 }
 
+/* Pages: always ask the server if there is a newer copy (no 10-minute browser reuse).
+ * An unchanged page answers "not modified", so this stays fast. */
+function freshPage_(request) {
+  var fresh;
+  try {
+    fresh = new Request(request.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'follow' });
+  } catch (e) {
+    return fetchWithSwTimeout_(request, 15000);
+  }
+  return fetchWithSwTimeout_(fresh, 15000).then(function (response) {
+    // A redirected answer cannot be used for a page load in some browsers — load the normal way then.
+    if (response && response.redirected) return fetchWithSwTimeout_(request, 15000);
+    return response;
+  });
+}
+
 function fetchWithSwTimeout_(request, ms) {
   return new Promise(function (resolve, reject) {
     var timer = setTimeout(function () { reject(new Error('timeout')); }, ms || 15000);
@@ -342,7 +358,7 @@ self.addEventListener('fetch', function (event) {
 
   if (event.request.mode === 'navigate' || isHtmlAsset(url.pathname)) {
     event.respondWith(
-      fetchWithSwTimeout_(event.request, 15000)
+      freshPage_(event.request)
         .then(function (response) {
           if (response && response.ok) {
             var copy = response.clone();
