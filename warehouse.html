@@ -39,6 +39,8 @@ tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
 #whmHead,#whmDock,#whmSettings{display:none;}
 .whm-seg{display:flex;gap:4px;padding:4px;margin:0 0 14px;border-radius:999px;background:rgba(141,1,93,.08);}
 .whm-seg[hidden]{display:none;}
+.whm-seg-type{background:rgba(141,1,93,.05);}
+.whm-seg-type button{padding:8px 4px;font-size:12.5px;white-space:nowrap;}
 .whm-seg button{flex:1;margin:0;padding:10px 8px;border:0;border-radius:999px;background:transparent;color:#8d015d;font:inherit;font-weight:700;box-shadow:none;transform:none;}
 .whm-seg button.active{background:#8d015d;color:#fff;}
 .whm-count.whm-inv-totals{flex-direction:row;justify-content:space-between;gap:10px;}
@@ -419,6 +421,7 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
             <div class="whm-seg" hidden role="tablist"><button type="button" role="tab" data-whm-seg="team" class="active" aria-selected="true" onclick="whmSeg_('team')">Issue notes</button><button type="button" role="tab" data-whm-seg="spusage" aria-selected="false" onclick="whmSeg_('spusage')">SP usage</button></div>
             <p class="wh-tab-help" id="whTeamHelp">Done Goods Issue Notes of your team, by Requester. View and print only.</p>
             <select class="whm-period" id="whmPeriodTeam" hidden onchange="whmSetPeriod_(this.value)" aria-label="Month"></select>
+            <div class="whm-seg whm-seg-type" id="whmTypeSeg" hidden role="tablist"><button type="button" role="tab" data-whm-type="" class="active" aria-selected="true" onclick="whmSetType_('')">All</button><button type="button" role="tab" data-whm-type="internal" aria-selected="false" onclick="whmSetType_('internal')">Internal</button><button type="button" role="tab" data-whm-type="external" aria-selected="false" onclick="whmSetType_('external')">External</button></div>
             <div id="whTeamCount"></div>
             <div class="wh-toolbar no-print" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
               <button type="button" id="whTeamRefreshBtn" onclick="whTeamLoad(true)">Refresh</button>
@@ -1186,6 +1189,30 @@ function whmCloseSettings_(){
   var b=document.querySelector('#whmDock [data-whm="settings"]');
   if(b) b.setAttribute('aria-expanded','false');
 }
+// Issue notes: All / Internal / External (managers' phone)
+var _whmType='';
+function whmTypeOf_(it){
+  var p=(it && it.payload) || {};
+  return whNormIssueType_(p.issueType || (it && it.issueType));
+}
+function whmSetType_(t){
+  _whmType = (t==='internal' || t==='external') ? t : '';
+  document.querySelectorAll('#whmTypeSeg [data-whm-type]').forEach(function(b){
+    var on=b.getAttribute('data-whm-type')===_whmType;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on?'true':'false');
+  });
+  whTeamRender();
+}
+function whmTypeCounts_(items){
+  var c={ '':items.length, internal:0, external:0 };
+  items.forEach(function(it){ var t=whmTypeOf_(it); if(c[t]!=null && t) c[t]++; });
+  var names={ '':'All', internal:'Internal', external:'External' };
+  document.querySelectorAll('#whmTypeSeg [data-whm-type]').forEach(function(b){
+    var k=b.getAttribute('data-whm-type');
+    b.textContent=names[k]+' ('+c[k]+')';
+  });
+}
 function whmSeg_(tab){
   whSwitchTab(null, tab);
 }
@@ -1575,7 +1602,12 @@ function whTeamRender(){
   if(!list || !_whTeamInfo) return;
   var pane=document.getElementById('wh-tab-team');
   var items=whTeamItems_();
-  if(_whTeamInfo && _whTeamInfo.teamOnly){ whmFillPeriods_(); items=items.filter(whmInPeriod_); }
+  if(_whTeamInfo && _whTeamInfo.teamOnly){
+    whmFillPeriods_();
+    items=items.filter(whmInPeriod_);
+    whmTypeCounts_(items);
+    if(_whmType) items=items.filter(function(it){ return whmTypeOf_(it)===_whmType; });
+  }
   var counts={};
   items.forEach(function(it){ var m=whTeamManagerOf_(it)||'__none'; counts[m]=(counts[m]||0)+1; });
   var chips=document.getElementById('whTeamChips');
