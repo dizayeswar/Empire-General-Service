@@ -1246,7 +1246,7 @@ function whTeamRender(){
         +'<span class="whm-date">'+whEsc(whFmtDate(it.requestDate)||it.requestDate||'—')+'</span></div>'
         +'<div class="whm-who">'+whEsc(it.requester||'—')+'</div>'
         +'<div class="whm-prop">Property: '+whEsc(it.propertyCode||'—')+(multi&&mm?' · '+whEsc(whTeamManagerName_(mm)):'')+'</div>'
-        +'<div class="whm-prop">Started: '+whEsc(whFmtStamp_(it.createdAt)||'—')+'<br>Done on: '+whEsc(whFmtStamp_(whDoneStamp_(it))||'—')+'</div>'
+        +'<div class="whm-prop">Done on: <strong>'+whEsc(whFmtStamp_(whDoneStamp_(it))||'—')+'</strong></div>'
         +'<div class="whm-acts wh-saved-actions"><button type="button" data-wh-act="view" data-wh-id="'+cid+'">View</button>'
         +'<button type="button" data-wh-act="print" data-wh-id="'+cid+'">Print</button></div></div>';
     }).join('')+'</div>';
