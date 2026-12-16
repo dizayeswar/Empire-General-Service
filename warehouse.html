@@ -32,6 +32,7 @@
 .wh-fixreq-list{max-height:260px;overflow:auto;margin-top:6px;border:1px solid #e3e3e3;border-radius:8px;}
 .wh-fixreq-list button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none;padding:7px 10px;cursor:pointer;font:inherit;color:inherit;}
 .wh-fixreq-list button:hover,.wh-fixreq-list button.is-selected{background:rgba(120,60,160,.12);font-weight:600;}
+.wh-stamp{white-space:nowrap;font-size:12.5px;}
 .wh-team-reqs{max-width:360px;font-size:12.5px;color:var(--text-soft,#555);}
 tr.wh-team-unmatched td{background:rgba(192,57,43,.06);}
 /* Manager accounts (Warehouse → My team only): phone app look like HR — top card, content card, bottom bar */
@@ -1245,6 +1246,7 @@ function whTeamRender(){
         +'<span class="whm-date">'+whEsc(whFmtDate(it.requestDate)||it.requestDate||'—')+'</span></div>'
         +'<div class="whm-who">'+whEsc(it.requester||'—')+'</div>'
         +'<div class="whm-prop">Property: '+whEsc(it.propertyCode||'—')+(multi&&mm?' · '+whEsc(whTeamManagerName_(mm)):'')+'</div>'
+        +'<div class="whm-prop">Started: '+whEsc(whFmtStamp_(it.createdAt)||'—')+'<br>Done on: '+whEsc(whFmtStamp_(whDoneStamp_(it))||'—')+'</div>'
         +'<div class="whm-acts wh-saved-actions"><button type="button" data-wh-act="view" data-wh-id="'+cid+'">View</button>'
         +'<button type="button" data-wh-act="print" data-wh-id="'+cid+'">Print</button></div></div>';
     }).join('')+'</div>';
@@ -2538,6 +2540,7 @@ function whNormalizeListItem(it){
     propertyCode:String(it.propertyCode||p.property||''),
     storeKeeper:String(it.storeKeeper||p.storeKeeper||''),
     createdBy:String(it.createdBy||''),
+    createdAt:String(it.createdAt||''),
     updatedAt:String(it.updatedAt||it.createdAt||''),
     kind: isSap ? 'sap' : '',
     sapSourceId:String(it.sapSourceId||p.sapSourceId||''),
@@ -2584,6 +2587,7 @@ function whMergeLists(serverItems, localItems){
     var merged=Object.assign({}, older, newer, {
       done:done,
       closed:closed,
+      createdAt: [older.createdAt, newer.createdAt].filter(Boolean).sort()[0] || '',
       doneAt: newer.doneAt || older.doneAt || '',
       doneBy: newer.doneBy || older.doneBy || '',
       closedAt: newer.closedAt || older.closedAt || '',
@@ -2998,9 +3002,12 @@ function whSavedSectionHtml_(title, items, mode){
     h+='<p class="wh-saved-empty">No '+whEsc(emptyLabel)+' notes yet.</p></div>';
     return h;
   }
+  var showStamps=(isAssign||isClosed) && !_whReceiverMode;
   h+='<div class="wh-saved-table-wrap"><table class="wh-saved-table"><thead><tr>'
     +(showSel?'<th class="wh-sel-col"><input type="checkbox" data-wh-sel-all="1" title="Select all in this list"></th>':'')
-    +'<th>#</th><th>Date</th><th>Request No.</th><th>Requester</th><th>Property</th>'
+    +'<th>#</th><th>Date</th>'
+    +(showStamps?'<th>Started</th><th>Done on</th>':'')
+    +'<th>Request No.</th><th>Requester</th><th>Property</th>'
     +((_whReceiverMode && (isAssign||isClosed))?'<th>Assigned</th>':'')
     +'<th></th>'
     +'</tr></thead><tbody>';
@@ -3056,6 +3063,7 @@ function whSavedSectionHtml_(title, items, mode){
       +(showSel?(isAssign && whIsItemClosed(it) ? '<td class="wh-sel-col"></td>' : '<td class="wh-sel-col"><input type="checkbox" data-wh-sel="1" data-wh-id="'+id+'"'+(picked?' checked':'')+'></td>'):'')
       +'<td>'+(it.num||'—')+'</td>'
       +'<td>'+whEsc(whFmtDate(it.requestDate)||it.requestDate||'—')+'</td>'
+      +(showStamps?('<td class="wh-stamp">'+whEsc(whFmtStamp_(it.createdAt)||'—')+'</td><td class="wh-stamp">'+whEsc(whFmtStamp_(whDoneStamp_(it))||'—')+'</td>'):'')
       +'<td>'+whEsc(it.requestNo||'—')+'</td>'
       +'<td>'+whEsc(it.requester||'—')+'</td>'
       +'<td>'+whEsc(it.propertyCode||'—')+'</td>'
@@ -7185,6 +7193,19 @@ function whBindRequestDate_(){
     }
   });
   whSyncRequestDateView_();
+}
+// Saved time (UTC ISO) → local "dd/mm/yyyy HH:MM".
+function whFmtStamp_(iso){
+  if(!iso) return '';
+  var d=new Date(iso);
+  if(isNaN(d.getTime())) return String(iso);
+  var p2=function(n){ return ('0'+n).slice(-2); };
+  return p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' '+p2(d.getHours())+':'+p2(d.getMinutes());
+}
+// When warehouse clicked Done (old signed notes: when they were closed).
+function whDoneStamp_(it){
+  var p=(it && it.payload) || {};
+  return String((it && (it.doneAt||it.closedAt)) || p.doneAt || p.closedAt || '');
 }
 function whFmtDateTime(v){
   if(!v) return '';
