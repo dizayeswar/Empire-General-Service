@@ -430,6 +430,10 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
         <div class="wh-app wh-saved-app">
           <div class="form-section">
             <h2>WH invoices</h2>
+            <div class="whm-seg" id="whmInvSeg" role="tablist">
+              <button type="button" role="tab" class="active" aria-selected="true" data-whm-invseg="list" onclick="whmInvSetMode_('list')">Invoices</button>
+              <button type="button" role="tab" aria-selected="false" data-whm-invseg="sp" onclick="whmInvSetMode_('sp')">SP usage</button>
+            </div>
             <p class="wh-tab-help" id="whmInvHelp">Warehouse invoices of your department. View only.</p>
             <select class="whm-period" id="whmPeriodInv" hidden onchange="whmSetPeriod_(this.value)" aria-label="Month"></select>
             <div id="whmInvTotals"></div>
@@ -1252,6 +1256,19 @@ function whmSetPeriod_(v){
 }
 // ---------- Manager: WH invoices of their department (CAI Akam, MEP Himdad, AC Mahmood, MDM Karzan) ----------
 var _whmInvLoaded=false;
+var _whmInvMode='list';
+function whmInvSetMode_(m){
+  _whmInvMode = m==='sp' ? 'sp' : 'list';
+  document.querySelectorAll('#whmInvSeg [data-whm-invseg]').forEach(function(b){
+    var on=b.getAttribute('data-whm-invseg')===_whmInvMode;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-selected', on?'true':'false');
+  });
+  var se=document.getElementById('whmInvSearch');
+  if(se) se.placeholder = _whmInvMode==='sp' ? 'Search SP code or description' : 'Search invoice no., name, property';
+  whmInvCloseDetail_();
+  whmInvRender_();
+}
 function whmNum_(v){
   var n=Number(String(v==null?'':v).replace(/,/g,'').replace(/[^\d.\-]/g,''));
   return isFinite(n) ? n : 0;
@@ -1287,6 +1304,7 @@ function whmInvRender_(){
   whmInvBind_();
   var all=(_whInvCache||[]).filter(function(it){ return _whmPeriod==='all' || whmPeriodOf_({ requestDate:it.date })===_whmPeriod; });
   var q=whTeamNorm_((document.getElementById('whmInvSearch')||{}).value);
+  if(_whmInvMode==='sp'){ whmInvRenderSp_(all, q); return; }
   var shown=all.filter(function(it){
     if(!q) return true;
     return whTeamNorm_([it.invoiceNo,it.name,it.propertyCode,it.department,it.company].join(' ')).indexOf(q)!==-1;
@@ -1355,6 +1373,46 @@ function whmInvCloseDetail_(){
   var box=document.getElementById('whmInvDetail');
   if(pane) pane.classList.remove('whm-detail-open');
   if(box){ box.hidden=true; box.innerHTML=''; }
+}
+// SP usage of the department's invoices in the chosen month: same codes summed.
+function whmInvRenderSp_(all, q){
+  var list=document.getElementById('whmInvList');
+  var tot=document.getElementById('whmInvTotals');
+  var map={};
+  all.forEach(function(it){
+    var sps=(it.payload && Array.isArray(it.payload.sps)) ? it.payload.sps : [];
+    sps.forEach(function(sp){
+      var code=String((sp && sp.code) || '').trim();
+      if(!code) return;
+      var k=code.toUpperCase();
+      if(!map[k]) map[k]={ code:code, desc:'', qty:0, invs:{} };
+      map[k].qty += whmNum_(sp.qty) || 1;
+      var d=String(sp.desc||'').trim();
+      if(d.length>map[k].desc.length) map[k].desc=d;
+      map[k].invs[it.id]=1;
+    });
+  });
+  var rows=Object.keys(map).map(function(k){ return map[k]; }).filter(function(r){
+    return !q || whTeamNorm_(r.code+' '+r.desc).indexOf(q)!==-1;
+  });
+  rows.sort(function(a,b){ return b.qty-a.qty || a.code.localeCompare(b.code, 'en', { numeric:true }); });
+  var totalQty=0;
+  rows.forEach(function(r){ totalQty+=r.qty; });
+  if(tot){
+    tot.innerHTML='<div class="whm-count whm-inv-totals"><div><b>'+rows.length+'</b><span>Item codes</span></div>'
+      +'<div><b>'+whmFmtNum_(totalQty)+'</b><span>Total qty</span></div></div>';
+  }
+  if(!rows.length){
+    list.innerHTML = typeof empireEmptyHtml==='function' ? empireEmptyHtml('No spare parts here', 'Try another month or All months.') : '<p>No spare parts here.</p>';
+    return;
+  }
+  list.innerHTML='<div class="whm-cards">'+rows.map(function(r){
+    var n=Object.keys(r.invs).length;
+    return '<div class="whm-card"><div class="whm-card-top"><span class="whm-who">'+whEsc(r.code)+'</span>'
+      +'<span class="whm-req">Qty<b>'+whEsc(whmFmtNum_(r.qty))+'</b></span></div>'
+      +(r.desc?'<div class="whm-prop">'+whEsc(r.desc)+'</div>':'')
+      +'<div class="whm-prop">'+n+' invoice'+(n===1?'':'s')+'</div></div>';
+  }).join('')+'</div>';
 }
 function whmInvBind_(){
   var list=document.getElementById('whmInvList');
