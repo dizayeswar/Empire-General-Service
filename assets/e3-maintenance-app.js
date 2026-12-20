@@ -1161,6 +1161,7 @@ function emSendTask_(problemId) {
     description: [p.note, office ? 'Office: ' + office : ''].filter(Boolean).join('\n'),
     photos: p.photos || [],
     voice: p.voice || '',
+    officeNote: office,
     problemId: p.id
   } : {
     section: document.getElementById('emTfSection').value,
