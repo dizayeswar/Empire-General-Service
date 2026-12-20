@@ -863,6 +863,7 @@ body.wh-team-app #whTeamSearch{flex:1;min-width:0!important;width:100%;}
 <script src="assets/empire-phone-preview.js?v=2026-12-20-phone-preview-2"></script>
 <script src="assets/empire-core.js?v=2026-09-17-gin-dmy"></script>
 <script src="assets/empire-sw-update.js?v=2026-09-17-gin-dmy"></script>
+<script src="assets/empire-warehouse-tour.js?v=2026-12-20-manager-guide"></script>
 <script src="assets/empire-warehouse-sp.js?v=2026-09-17-gin-dmy"></script>
 <script src="assets/issue-excel-export.js?v=2026-09-30-inv-merge"></script>
 <script>
@@ -1240,6 +1241,7 @@ function whTeamShell_(){
     sheet.className='no-print';
     sheet.hidden=true;
     sheet.innerHTML='<button type="button" class="theme-btn" onclick="whmCloseSettings_();toggleTheme()"><span class="nav-icon theme-icon"></span> Theme</button>'
+      +'<button type="button" id="whmGuideBtn" onclick="whmGuideStart_()">Guide</button>'
       +'<button type="button" onclick="location.href=\'index.html\'">Portal</button>'
       +'<button type="button" onclick="logout()" style="color:#fff;background:#C5504F;border-color:#C5504F;">Logout</button>';
     document.body.appendChild(sheet);
@@ -1262,7 +1264,11 @@ function whTeamShell_(){
       if(!sheet.hidden && !sheet.contains(e.target)) whmCloseSettings_();
     });
   }
-  if(firstShell){ whSwitchTab(null,'dash'); return; }
+  if(firstShell){
+    whSwitchTab(null,'dash');
+    setTimeout(function(){ if(typeof whmGuideMaybeOffer_==='function') whmGuideMaybeOffer_(); }, 600);
+    return;
+  }
   var cur=document.querySelector('.dept-tab-content.active');
   whmSyncDock_(cur ? cur.id.replace('wh-tab-','') : 'team');
 }
