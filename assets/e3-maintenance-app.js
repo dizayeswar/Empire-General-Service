@@ -1063,11 +1063,38 @@ function emSetTaskStatus_(id, status) {
   }).catch(function (err) { emSetMsg_('emModalMsg', err.message, true); });
 }
 
+function emPriorityField_() {
+  return '<div class="form-group"><label for="emTfPriority">Priority</label><select id="emTfPriority">' + EM_PRIORITIES.map(function (x) { return '<option value="' + x.key + '"' + (x.key === 'normal' ? ' selected' : '') + '>' + x.label + '</option>'; }).join('') + '</select></div>';
+}
+
+/**
+ * A technician's problem sent as a task: the report is the technician's, so it is shown read-only.
+ * The office only picks the priority and may add a note of its own.
+ */
+function emOpenProblemTaskForm_(p) {
+  emOpenModal_('<h2>Send problem P-' + p.num + ' as a task</h2>' +
+    '<div class="em-box em-box-info"><h3>🔒 Technician’s report</h3><div class="cp-kv">' +
+    '<div><span>Section</span><strong>' + emSectionHtml_(p.section) + '</strong></div>' +
+    '<div><span>Where</span><strong>' + emEsc_(p.tower + (p.floor ? ' · ' + emFloorLabel_(p.floor) : '')) + '</strong></div>' +
+    '<div><span>Item</span><strong>' + emEsc_(p.itemLabel) + '</strong></div>' +
+    '<div><span>Found</span><strong>' + emEsc_(p.foundOn) + ' · ' + emEsc_(emPretty_(p.foundBy)) + '</strong></div></div>' +
+    (p.note ? '<p class="em-desc em-report-note">' + emEsc_(p.note) + '</p>' : '') + emVoicePlayer_(p.voice) +
+    (p.photos && p.photos.length ? '<div class="em-ci-photos">' + emThumbs_(p.photos) + '</div>' : '') + '</div>' +
+    '<div class="form-row">' + emPriorityField_() + '</div>' +
+    '<div class="form-group"><label for="emTfDesc">Office note (optional)</label><textarea id="emTfDesc" rows="3" maxlength="900" placeholder="Added under the technician’s report"></textarea></div>' +
+    '<div class="dt-actions"><button type="button" class="dt-primary" id="emTfSend" onclick="emSendTask_(\'' + emEsc_(p.id) + '\')">Send task</button></div>' +
+    '<p id="emModalMsg" class="dt-msg" aria-live="polite"></p>');
+}
+
 function emOpenTaskForm_(problemId) {
-  var p = problemId ? emFindProblem_(problemId) : null;
-  emSetPhotos_('task', p ? p.photos : []);
-  emSetVoice_('task', p ? p.voice : null);
-  var h = '<h2>' + (p ? 'Send problem P-' + p.num + ' as a task' : 'Send a task') + '</h2>' +
+  if (problemId) {
+    var p = emFindProblem_(problemId);
+    if (p) emOpenProblemTaskForm_(p);
+    return;
+  }
+  emSetPhotos_('task', []);
+  emSetVoice_('task', null);
+  var h = '<h2>Send a task</h2>' +
     '<div class="form-row">' +
     '<div class="form-group"><label for="emTfSection">Section</label><select id="emTfSection" onchange="emTfSectionChanged_()">' + emOptions_(emSectionOpts_(), true, 'Choose…') + '</select></div>' +
     '<div class="form-group"><label for="emTfTower">Tower</label><select id="emTfTower">' + emOptions_(emTowerOpts_(), true, 'Choose…') + '</select></div>' +
@@ -1077,22 +1104,14 @@ function emOpenTaskForm_(problemId) {
     '</div>' +
     '<div class="form-row">' +
     '<div class="form-group"><label for="emTfLocation">Place (optional)</label><input type="text" id="emTfLocation" maxlength="200" placeholder="e.g. WC-1, service stairs, pump room"></div>' +
-    '<div class="form-group"><label for="emTfPriority">Priority</label><select id="emTfPriority">' + EM_PRIORITIES.map(function (x) { return '<option value="' + x.key + '"' + (x.key === 'normal' ? ' selected' : '') + '>' + x.label + '</option>'; }).join('') + '</select></div>' +
+    emPriorityField_() +
     '</div>' +
     '<div class="form-group"><label for="emTfDesc">What needs to be done</label><textarea id="emTfDesc" rows="4" maxlength="2000" placeholder="Type it, or record a voice note below"></textarea>' +
     emVoiceHtml_('task', 'tasks') + '</div>' +
     '<label>Photos (optional)</label>' + emPhotoBoxHtml_('task', 'Add photo') +
-    '<div class="dt-actions"><button type="button" class="dt-primary" id="emTfSend" onclick="emSendTask_(\'' + emEsc_(problemId || '') + '\')">Send task</button></div>' +
+    '<div class="dt-actions"><button type="button" class="dt-primary" id="emTfSend" onclick="emSendTask_(\'\')">Send task</button></div>' +
     '<p id="emModalMsg" class="dt-msg" aria-live="polite"></p>';
   emOpenModal_(h);
-  if (p) {
-    document.getElementById('emTfSection').value = p.section;
-    emTfSectionChanged_();
-    document.getElementById('emTfTower').value = p.tower;
-    emTfFloorsSet_(p.floor ? [p.floor] : []);
-    document.getElementById('emTfLocation').value = p.itemLabel;
-    document.getElementById('emTfDesc').value = p.note;
-  }
 }
 
 /** Task form floors: tap to pick as many as needed (none = the whole tower / no floor). */
@@ -1129,22 +1148,36 @@ function emTfSectionChanged_() {
 }
 
 function emSendTask_(problemId) {
-  var body = {
+  var p = problemId ? emFindProblem_(problemId) : null;
+  if (problemId && !p) { emSetMsg_('emModalMsg', 'This problem is not in the list any more. Refresh and try again.', true); return; }
+  var office = document.getElementById('emTfDesc').value.trim();
+  // From a problem: everything is the technician's own report; only the priority and the office note are added.
+  var body = p ? {
+    section: p.section,
+    tower: p.tower,
+    floors: p.floor ? [p.floor] : [],
+    location: p.itemLabel,
+    priority: document.getElementById('emTfPriority').value,
+    description: [p.note, office ? 'Office: ' + office : ''].filter(Boolean).join('\n'),
+    photos: p.photos || [],
+    voice: p.voice || '',
+    problemId: p.id
+  } : {
     section: document.getElementById('emTfSection').value,
     tower: document.getElementById('emTfTower').value,
     floors: emTfFloorsGet_(),
     location: document.getElementById('emTfLocation').value.trim(),
     priority: document.getElementById('emTfPriority').value,
-    description: document.getElementById('emTfDesc').value.trim(),
+    description: office,
     photos: emPhotoUrls_('task'),
     voice: emVoiceUrl_('task'),
-    problemId: problemId
+    problemId: ''
   };
   if (!body.section) { emSetMsg_('emModalMsg', 'Choose the section.', true); return; }
   if (!body.tower) { emSetMsg_('emModalMsg', 'Choose the tower.', true); return; }
-  if (emVoiceBusy_('task')) { emSetMsg_('emModalMsg', 'Stop the recording and wait for the voice note to upload.', true); return; }
+  if (!p && emVoiceBusy_('task')) { emSetMsg_('emModalMsg', 'Stop the recording and wait for the voice note to upload.', true); return; }
   if (!body.description && !body.voice) { emSetMsg_('emModalMsg', 'Write or record what needs to be done.', true); return; }
-  if (emPhotoBusy_('task')) { emSetMsg_('emModalMsg', 'Wait for the photos to finish uploading.', true); return; }
+  if (!p && emPhotoBusy_('task')) { emSetMsg_('emModalMsg', 'Wait for the photos to finish uploading.', true); return; }
   var btn = document.getElementById('emTfSend');
   btn.disabled = true;
   emSetMsg_('emModalMsg', 'Sending…');
