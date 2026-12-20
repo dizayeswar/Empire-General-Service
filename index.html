@@ -89,6 +89,7 @@
     <script src="assets/empire-hub-stats.js?v=2026-09-15-sec-acc"></script>
     <script src="assets/empire-hub-dashboard.js?v=2026-12-07-ups-card"></script>
     <script src="assets/empire-hub-mobile.js?v=2026-12-13-corridor"></script>
+    <script src="assets/empire-phone-preview.js?v=2026-12-20-phone-preview"></script>
     <script>
         const categories = [
             { icon:'🧹', name:'Cleaning Department', desc:'Daily reports, issues found on rounds & more.', link:'cleaning.html', active:true, accessDept:'cleaning', expandable:true, companies:['E2','E3'] },
@@ -185,6 +186,7 @@
               loadHubSummaryForIndex();
               loadHubDashboard();
               hmRender();
+              if (typeof empirePhonePreviewMount === 'function') empirePhonePreviewMount(document.querySelector('.hub-toolbar-actions'));
             }
             if (typeof empireAuthRefreshPerms === 'function') {
               empireAuthRefreshPerms(drawHub);
