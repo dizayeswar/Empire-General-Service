@@ -1,5 +1,6 @@
 /* Empire General Service — admin-only "Mobile view" on the computer.
- * Adds a button to the hub toolbar. It opens the site in a phone-size frame (390 × 844),
+ * Adds a button to the hub toolbar, and a small floating button on department pages
+ * (bottom-left, computer width only). It opens the site in a phone-size frame (390 × 844),
  * so the phone CSS runs exactly as on a phone, and the admin can tap through every page
  * without picking up the phone. Pages inside the frame never show the button again.
  * Needs: empire-auth.js (empireIsAdminRole / empireIsAdminSession).
@@ -26,7 +27,11 @@
       '.pp-bar button.pp-close{background:#8d015d;color:#fff;}' +
       '.pp-phone{background:#111;border-radius:44px;padding:12px;box-shadow:0 20px 60px rgba(0,0,0,.5);transform-origin:center center;}' +
       '.pp-phone iframe{display:block;border:0;border-radius:32px;background:#fff;}' +
-      'body.pp-open{overflow:hidden;}';
+      'body.pp-open{overflow:hidden;}' +
+      '.pp-float{position:fixed;left:16px;bottom:16px;z-index:99990;display:inline-flex;align-items:center;gap:8px;background:#8d015d;color:#fff;border:0;padding:10px 16px;border-radius:50px;font-weight:600;font-size:14px;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.25);}' +
+      '.pp-float:hover{filter:brightness(1.1);}' +
+      '@media (max-width:760px){.pp-float{display:none;}}' +
+      '@media print{.pp-float{display:none!important;}}';
     var s = document.createElement('style');
     s.id = 'ppStyles';
     s.textContent = css;
@@ -107,4 +112,21 @@
   };
 
   window.empirePhonePreviewOpen = open;
+
+  /* Department pages: floating button. The hub (index.html) mounts its own in the toolbar. */
+  function mountFloat() {
+    if (document.getElementById('adminView')) return;
+    if (inFrame() || !isAdmin() || document.getElementById('ppFloat')) return;
+    addStyles();
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'ppFloat';
+    b.className = 'pp-float';
+    b.setAttribute('aria-label', 'Open mobile view');
+    b.innerHTML = ICON + '<span>Mobile view</span>';
+    b.addEventListener('click', open);
+    document.body.appendChild(b);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mountFloat);
+  else mountFloat();
 })();
