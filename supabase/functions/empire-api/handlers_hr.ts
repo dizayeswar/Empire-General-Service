@@ -1118,6 +1118,29 @@ export async function handleGetHrLeaveRequests(auth?: AuthOk, body?: Record<stri
   return { ok: true, success: true, rows: out };
 }
 
+/** Hub card: the papers this signer still has to confirm, by the same rules as the list on the HR page.
+ *  null = not a signer-only account (HR staff, admins): the hub shows the company total. */
+export async function hrHubToConfirm(auth: AuthOk): Promise<{ open: number; lastActivity: string } | null> {
+  const director = isDirectorOnly(auth);
+  const line = isLineOnly(auth);
+  if (!director && !line && !isHrEmpOnly(auth)) return null;
+  await loadAccountCodes();
+  const me = normalizeWorkerId(auth.username);
+  const { rows } = await handleGetHrLeaveRequests(auth);
+  const mine = rows.filter((r) => {
+    const s = String(r.status || "").trim().toLowerCase();
+    if (director) return s === "pending_director";
+    if (s === "pending_line" && paperAssignedToUser(r, me)) return true;
+    if (line) return isHrEmpWrite(auth) && !isLockedStatus(s) && employeeOwnsPaper(r, me);
+    return !paperSignedByUser(r, me);
+  });
+  const lastActivity = mine.reduce((acc, r) => {
+    const t = String(r.updatedAt || r.createdAt || "");
+    return t > acc ? t : acc;
+  }, "");
+  return { open: mine.length, lastActivity };
+}
+
 function leaveRowVisible(row: Record<string, unknown>, auth?: AuthOk): boolean {
   if (!auth) return true;
   const s = String(row.status || "").trim().toLowerCase();

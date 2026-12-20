@@ -1110,8 +1110,20 @@ export async function handleGetSummary(body: Record<string, unknown>) {
     };
   })());
   if (allow("hr")) tasks.push((async () => {
-    const { pickCompany } = await import("./company.ts");
+    const { pickCompany, runWithCompany } = await import("./company.ts");
+    const { hrHubToConfirm } = await import("./handlers_hr.ts");
     const company = pickCompany(body.company, sess.companies);
+    // Managers, director and employee signers: only their own papers still to confirm.
+    const own = await runWithCompany(company, () => hrHubToConfirm(sess));
+    if (own) {
+      summary.hr = {
+        open: own.open,
+        level: own.open ? "warn" : "muted",
+        label: own.open ? own.open + " to confirm" : "Nothing to confirm",
+        lastActivity: own.lastActivity,
+      };
+      return;
+    }
     const rows = await selectAllRows<{ status?: string; updated_at?: string; created_at?: string }>("hr_leave_requests", {
       columns: "status,updated_at,created_at",
       filter: (q) => q.eq("company", company),
