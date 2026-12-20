@@ -63,7 +63,7 @@ function loadHubSummary(opts) {
 }
 
 // The server sends no count for these, so their card has no stats line.
-var HUB_NO_STATS = { warehouse: 1 };
+var HUB_NO_STATS = { warehouse: 1, 'car park': 1, corridor: 1, 'e3 maintenance': 1, 'send task': 1 };
 
 function hubTileHtml(c) {
   return '<div class="tile-top">' +
