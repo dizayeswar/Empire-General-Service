@@ -3,7 +3,8 @@
  * Amount + currency (IQD or USD) + optional reason. The request goes to the director, who approves it,
  * rejects it, or changes the amount and approves. The director's decision is final.
  * Table: hr_bonus_requests (SQL 20261206). E2 and E3 are kept apart by the company column.
- * Runs inside the company like every HR action (index.ts HR_ACTIONS). No leave-paper code is touched. */
+ * Runs inside the company like every HR action (index.ts HR_ACTIONS). No leave-paper code is touched.
+ * 2026-12-20: HR staff / admin mark an approved bonus as done (paid) → Done folder; Move back undoes it (SQL 20261220). */
 
 import { AuthOk } from "./auth.ts";
 import { isoNow, sb, selectAllRows, trashRows } from "./db.ts";
@@ -37,6 +38,9 @@ type BonusRow = {
   director_name: string;
   director_note: string;
   decided_at: string | null;
+  done_at?: string | null;
+  done_by?: string;
+  done_by_name?: string;
   created_at: string;
   updated_at: string;
 };
@@ -47,6 +51,10 @@ function isStaff(auth: AuthOk): boolean {
 }
 function isDirector(auth: AuthOk): boolean {
   return moduleLevel(auth.moduleAccess, "hr_director") !== "none";
+}
+/** Mark done (paid) / move back: HR staff and admins. */
+function canMarkDone(auth: AuthOk): boolean {
+  return isStaff(auth) || isAdminAccount(auth.role, auth.moduleAccess);
 }
 function isLine(auth: AuthOk): boolean {
   return moduleLevel(auth.moduleAccess, "hr_line") !== "none";
@@ -101,6 +109,8 @@ function rowToApi(r: BonusRow, me: string) {
     directorName: r.director_name,
     directorNote: r.director_note,
     decidedAt: r.decided_at || "",
+    doneAt: r.done_at || "",
+    doneByName: r.done_by_name || r.done_by || "",
     createdAt: r.created_at,
     mine: normalizeWorkerId(r.requested_by) === me,
   };
@@ -180,6 +190,7 @@ export async function handleListHrBonus(_body: Record<string, unknown>, auth: Au
     canDecide: director,
     isStaff: staff,
     canDelete: isAdminAccount(auth.role, auth.moduleAccess),
+    canMarkDone: canMarkDone(auth),
     message,
     currencies: CURRENCIES,
     people: canAsk
@@ -326,4 +337,39 @@ export async function handleDeleteHrBonus(body: Record<string, unknown>, auth: A
   const { error } = await sb().from(TABLE).delete().eq("id", ex.id).eq("company", currentCompany());
   if (error) throw error;
   return { ok: true, success: true, id: ex.id };
+}
+
+/** HR staff / admin (2026-12-20): done = true → an approved bonus was paid, it moves to the Done folder.
+ *  done = false → Move back (not paid yet). Only one of two taps wins. */
+export async function handleDoneHrBonus(body: Record<string, unknown>, auth: AuthOk) {
+  if (!canMarkDone(auth)) return denied("Only HR staff and admins can mark a bonus as done.");
+  const id = cleanText(body.bonusId, 80);
+  const ex = await getRow(id);
+  if (!ex) return { ok: false, success: false, error: "not_found", message: "This bonus request was not found." };
+  if (ex.status !== "approved") {
+    return { ok: false, success: false, error: "not_approved", message: "Only an approved bonus can be marked as done." };
+  }
+  const done = body.done !== false && String(body.done) !== "false";
+  const me = normalizeWorkerId(auth.username);
+  let q;
+  if (done) {
+    if (ex.done_at) return { ok: false, success: false, error: "already_done", message: "This bonus is already marked as done." };
+    const people = await readHrEmployees();
+    const person = findPersonForAccount(people, auth.username);
+    q = sb().from(TABLE).update({ done_at: isoNow(), done_by: me, done_by_name: person ? person.name : me, updated_at: isoNow() })
+      .eq("id", ex.id).eq("company", currentCompany()).eq("status", "approved").is("done_at", null);
+  } else {
+    if (!ex.done_at) return { ok: false, success: false, error: "not_done", message: "This bonus is not in the Done folder." };
+    q = sb().from(TABLE).update({ done_at: null, done_by: "", done_by_name: "", updated_at: isoNow() })
+      .eq("id", ex.id).eq("company", currentCompany()).eq("status", "approved").not("done_at", "is", null);
+  }
+  const { data, error } = await q.select("*");
+  if (error) throw error;
+  const saved = (data || [])[0] as BonusRow | undefined;
+  if (!saved) {
+    return done
+      ? { ok: false, success: false, error: "already_done", message: "This bonus is already marked as done." }
+      : { ok: false, success: false, error: "not_done", message: "This bonus is not in the Done folder." };
+  }
+  return { ok: true, success: true, row: rowToApi(saved, me) };
 }
