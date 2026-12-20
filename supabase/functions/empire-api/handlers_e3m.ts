@@ -476,9 +476,44 @@ export async function handleGetE3mTasks(body: Body, auth: AuthOk) {
   return { ok: true, success: true, tasks: rows.map(taskToApi) };
 }
 
-/** Portal: send a job to a section. With problemId it is linked to that problem. */
-export async function handleCreateE3mTask(body: Body, auth: AuthOk) {
+/**
+ * A technician's problem as a task body: place, item, note, voice and photos always come from the saved report,
+ * whatever the page sent. The office only adds the priority and its own note ("Office: …" under the report).
+ */
+export function taskBodyFromProblem(p: Row, body: Body): Body {
+  const note = str(p.note, 1000);
+  let office = str(body.officeNote, 900);
+  if (body.officeNote === undefined) {
+    // A page opened before 2026-12-20's update sends both notes in one text.
+    const sent = str(body.description, 2000);
+    const head = (note ? note + "\n" : "") + "Office: ";
+    if (sent.startsWith(head)) office = sent.slice(head.length, head.length + 900);
+  }
+  return {
+    section: p.section,
+    tower: p.tower,
+    floor: p.floor || "",
+    location: p.item_label || "",
+    description: [note, office ? "Office: " + office : ""].filter(Boolean).join("\n"),
+    voice: p.voice || "",
+    photos: p.photos,
+    priority: body.priority,
+  };
+}
+
+/** Portal: send a job to a section. With problemId the task is that technician's report, unchanged. */
+export async function handleCreateE3mTask(rawBody: Body, auth: AuthOk) {
   if (portalLevel(auth) !== "write") return fail("You can view E3 Maintenance but not send tasks.");
+  const problemId = str(rawBody.problemId, 80);
+  let body = rawBody;
+  if (problemId) {
+    const { data: p, error } = await sb().from("e3m_problems").select("*").eq("id", problemId)
+      .is("deleted_at", null).maybeSingle();
+    if (error) throw error;
+    if (!p) return fail("Problem not found.", "not_found");
+    if (p.status !== "open") return fail("This problem is already fixed.", "bad_input");
+    body = taskBodyFromProblem(p as Row, rawBody);
+  }
   const section = asSection(body.section);
   if (!section) return fail("Choose the section.", "bad_input");
   const tower = str(body.tower, 5).toUpperCase();
@@ -490,14 +525,6 @@ export async function handleCreateE3mTask(body: Body, auth: AuthOk) {
   const voice = voiceUrl(body.voice);
   if (!description && !voice) return fail("Write or record what needs to be done.", "bad_input");
   const priority = PRIORITIES.includes(str(body.priority)) ? str(body.priority) : "normal";
-  const problemId = str(body.problemId, 80);
-  if (problemId) {
-    const { data: p, error } = await sb().from("e3m_problems").select("id,status,task_id").eq("id", problemId)
-      .is("deleted_at", null).maybeSingle();
-    if (error) throw error;
-    if (!p) return fail("Problem not found.", "not_found");
-    if (p.status !== "open") return fail("This problem is already fixed.", "bad_input");
-  }
   const num = await nextCounter("e3m_task");
   const { data, error } = await sb().from("e3m_tasks").insert({
     num, section, tower, floor,
