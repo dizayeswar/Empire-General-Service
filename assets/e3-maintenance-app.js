@@ -108,8 +108,16 @@ function emFloorsLabel_(floor) {
   if (_emSetup && list.length === _emSetup.floors.length) return emT('allFloors');
   return emT('floorsList', { list: list.map(function (f) { return f === 'G' ? emT('ground') : f; }).join(emIsRtl_() ? '، ' : ', ') });
 }
+/** A task's offices: "1,3" → "Offices 1, 3"; all 7 → "All offices"; none chosen → "". */
+function emOfficesLabel_(offices) {
+  var list = String(offices || '').split(',').filter(Boolean);
+  if (!list.length) return '';
+  if (list.length === 1) return emT('officeN', { n: list[0] });
+  if (list.length === 7) return emT('allOffices');
+  return emT('officesList', { list: list.join(emIsRtl_() ? '، ' : ', ') });
+}
 function emWhere_(r) {
-  return [r.tower, emFloorsLabel_(r.floor), r.location ? emItemName_(r.location) : ''].filter(Boolean).join(' · ');
+  return [r.tower, emFloorsLabel_(r.floor), emOfficesLabel_(r.offices), r.location ? emItemName_(r.location) : ''].filter(Boolean).join(' · ');
 }
 function emChecklist_(section, tower) {
   return (_emSetup && _emSetup.checklists[section] && _emSetup.checklists[section][tower]) || [];
@@ -965,7 +973,7 @@ function emExportTasks_() {
   emSetMsg_('emTkMsg', 'Preparing…');
   emLoadXlsx_().then(function (XLSX) {
     var status = { open: 'Open', done: 'Done', cancelled: 'Cancelled' };
-    var aoa = [['Task', 'Sent', 'Sent by', 'Section', 'Tower', 'Floor', 'Place', 'What to do', 'Priority', 'Status',
+    var aoa = [['Task', 'Sent', 'Sent by', 'Section', 'Tower', 'Floor', 'Offices', 'Place', 'What to do', 'Priority', 'Status',
       'Done at', 'Done by', 'Hours to finish', 'Done note', 'Photos sent', 'Done photos', 'From problem', 'Voice note', 'Done voice note']];
     rows.slice().sort(function (a, b) { return a.num - b.num; }).forEach(function (t) {
       var p = t.problemId ? emFindProblem_(t.problemId) : null;
@@ -974,13 +982,13 @@ function emExportTasks_() {
         hours = Math.round((new Date(t.doneAt) - new Date(t.createdAt)) / 360000) / 10;
       }
       aoa.push(['T-' + t.num, emWhen_(t.createdAt), emPretty_(t.createdBy), emSection_(t.section).label, t.tower,
-        emFloorsLabel_(t.floor), t.location, t.description, emT('pr_' + t.priority),
+        emFloorsLabel_(t.floor), emOfficesLabel_(t.offices), t.location, t.description, emT('pr_' + t.priority),
         status[t.status] || t.status, t.status === 'done' ? emWhen_(t.doneAt) : '', t.status === 'done' ? emPretty_(t.doneBy) : '',
         hours, t.doneNote || '', (t.photos || []).join('\n'), (t.donePhotos || []).join('\n'),
         p ? 'P-' + p.num : (t.problemId ? 'Yes' : ''), t.voice || '', t.doneVoice || '']);
     });
     var ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [{ wch: 7 }, { wch: 16 }, { wch: 16 }, { wch: 15 }, { wch: 6 }, { wch: 9 }, { wch: 18 }, { wch: 45 },
+    ws['!cols'] = [{ wch: 7 }, { wch: 16 }, { wch: 16 }, { wch: 15 }, { wch: 6 }, { wch: 9 }, { wch: 14 }, { wch: 18 }, { wch: 45 },
       { wch: 8 }, { wch: 10 }, { wch: 16 }, { wch: 16 }, { wch: 9 }, { wch: 30 }, { wch: 40 }, { wch: 40 }, { wch: 9 }];
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Tasks');
@@ -1101,6 +1109,10 @@ function emOpenTaskForm_(problemId) {
     '<div class="form-group em-tf-floors"><label>Floors <span class="dt-sub" id="emTfFloorsSum">none</span></label><div class="em-floor-pick" id="emTfFloors">' +
     _emSetup.floors.map(function (f) { return '<button type="button" class="em-fp" data-f="' + f + '" onclick="emTfFloorToggle_(this)">' + f + '</button>'; }).join('') +
     '</div><div class="em-fp-acts"><button type="button" onclick="emTfFloorsAll_(true)">All floors</button><button type="button" onclick="emTfFloorsAll_(false)">Clear</button></div></div>' +
+    // Offices show once the server knows them (getE3mSetup sends the list).
+    ((_emSetup.offices || []).length ? '<div class="form-group em-tf-offices"><label>Offices <span class="dt-sub" id="emTfOfficesSum"></span></label><div class="em-floor-pick" id="emTfOffices">' +
+    _emSetup.offices.map(function (o) { return '<button type="button" class="em-fp" data-o="' + o + '" onclick="emTfOfficeToggle_(this)">' + o + '</button>'; }).join('') +
+    '</div><div class="em-fp-acts" id="emTfOfficeActs"><button type="button" onclick="emTfOfficesAll_(true)">All offices</button><button type="button" onclick="emTfOfficesAll_(false)">Clear</button></div></div>' : '') +
     '</div>' +
     '<div class="form-row">' +
     '<div class="form-group"><label for="emTfLocation">Place (optional)</label><input type="text" id="emTfLocation" maxlength="200" placeholder="e.g. WC-1, service stairs, pump room"></div>' +
@@ -1112,6 +1124,7 @@ function emOpenTaskForm_(problemId) {
     '<div class="dt-actions"><button type="button" class="dt-primary" id="emTfSend" onclick="emSendTask_(\'\')">Send task</button></div>' +
     '<p id="emModalMsg" class="dt-msg" aria-live="polite"></p>';
   emOpenModal_(h);
+  emTfOfficesSync_();
 }
 
 /** Task form floors: tap to pick as many as needed (none = the whole tower / no floor). */
@@ -1136,6 +1149,34 @@ function emTfFloorsGet_() {
 function emTfFloorsSum_() {
   var list = emTfFloorsGet_();
   document.getElementById('emTfFloorsSum').textContent = !list.length ? 'none' : (list.length === _emSetup.floors.length ? 'all ' + list.length : list.length + ' picked');
+  emTfOfficesSync_();
+}
+
+/** Task form offices (optional): on every picked floor, so they open only when a floor is picked. */
+function emTfOfficeBtns_() { return Array.prototype.slice.call(document.querySelectorAll('#emTfOffices .em-fp')); }
+function emTfOfficeToggle_(btn) {
+  btn.classList.toggle('on');
+  emTfOfficesSync_();
+}
+function emTfOfficesAll_(on) {
+  emTfOfficeBtns_().forEach(function (b) { b.classList.toggle('on', on); });
+  emTfOfficesSync_();
+}
+function emTfOfficesGet_() {
+  return emTfOfficeBtns_().filter(function (b) { return b.classList.contains('on'); }).map(function (b) { return b.getAttribute('data-o'); });
+}
+function emTfOfficesSync_() {
+  var btns = emTfOfficeBtns_();
+  if (!btns.length) return;
+  var floors = emTfFloorsGet_().length;
+  btns.forEach(function (b) {
+    if (!floors) b.classList.remove('on');
+    b.disabled = !floors;
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#emTfOfficeActs button'), function (b) { b.disabled = !floors; });
+  var n = emTfOfficesGet_().length;
+  document.getElementById('emTfOfficesSum').textContent = !floors ? 'optional · pick a floor first'
+    : !n ? 'optional · none' : (n === btns.length ? 'all ' + n : n + ' picked') + (floors > 1 ? ' · on each of the ' + floors + ' floors' : '');
 }
 
 /** Task form: mechanical can be sent to a shared room (T3-T4 / T2-T5) as well as a tower. */
@@ -1167,6 +1208,7 @@ function emSendTask_(problemId) {
     section: document.getElementById('emTfSection').value,
     tower: document.getElementById('emTfTower').value,
     floors: emTfFloorsGet_(),
+    offices: emTfOfficesGet_(),
     location: document.getElementById('emTfLocation').value.trim(),
     priority: document.getElementById('emTfPriority').value,
     description: office,
