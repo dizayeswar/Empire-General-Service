@@ -62,6 +62,9 @@ function loadHubSummary(opts) {
     });
 }
 
+// The server sends no count for these, so their card has no stats line.
+var HUB_NO_STATS = { warehouse: 1 };
+
 function hubTileHtml(c) {
   return '<div class="tile-top">' +
     '<div class="tile-icon-wrap"><span class="tile-icon">' + c.icon + '</span></div>' +
@@ -70,9 +73,9 @@ function hubTileHtml(c) {
       '<span class="tile-arrow" aria-hidden="true">→</span>' +
     '</div>' +
     '</div>' +
-    '<h2>' + c.name + '</h2>' +
+    '<h2' + (HUB_NO_STATS[c.accessDept] ? ' class="tile-no-stats"' : '') + '>' + c.name + '</h2>' +
     '<p>' + c.desc + '</p>' +
-    '<div class="tile-footer"><div class="tile-stat muted">Loading stats…</div></div>';
+    (HUB_NO_STATS[c.accessDept] ? '' : '<div class="tile-footer"><div class="tile-stat muted">Loading stats…</div></div>');
 }
 
 function hubExpandableTileHeadHtml(c) {

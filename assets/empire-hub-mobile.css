@@ -410,6 +410,7 @@
   #adminView .tile-icon-wrap { grid-column: 1; grid-row: 1 / span 2; width: 46px; height: 46px; border-radius: 14px; border: 0; }
   #adminView .tile-top-right { grid-column: 3; grid-row: 1 / span 2; }
   #adminView .tile h2 { grid-column: 2; grid-row: 1; font-size: 16px !important; margin: 0; }
+  #adminView .tile h2.tile-no-stats { grid-row: 1 / span 2; }
   #adminView .tile > p,
   #adminView .tile-expand-head > p { display: none; }
   #adminView .tile .tile-footer { grid-column: 2; grid-row: 2; padding: 0; margin: 0; }
