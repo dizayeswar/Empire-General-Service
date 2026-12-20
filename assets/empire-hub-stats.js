@@ -38,7 +38,9 @@ function loadHubSummary(opts) {
   opts = opts || {};
   var tk = empireGetToken();
   if (!tk) return;
-  var cacheKey = 'empire_hub_summary_v1';
+  // Counts are personal (HR papers to confirm), so the saved copy is per account and company.
+  var cacheKey = 'empire_hub_summary_v2:' + (typeof empireGetUser === 'function' ? empireGetUser() : '') +
+    ':' + (typeof empireGetCompany === 'function' ? empireGetCompany() : '');
   try {
     var cached = sessionStorage.getItem(cacheKey);
     if (cached) {
