@@ -377,6 +377,6 @@
   if (document.getElementById('hrBonusScript')) return;
   var s = document.createElement('script');
   s.id = 'hrBonusScript';
-  s.src = 'assets/empire-hr-bonus.js?v=2026-12-07-hr-bonus-delete';
+  s.src = 'assets/empire-hr-bonus.js?v=2026-12-20-hr-bonus-done';
   (document.head || document.documentElement).appendChild(s);
 })();

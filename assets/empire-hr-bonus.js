@@ -2,6 +2,8 @@
  * Line managers ask for a bonus for their own employees (HR staff: for anyone). The director approves,
  * rejects, or changes the amount and approves; the director's decision is final.
  * Server: empire-api listHrBonus / addHrBonus / decideHrBonus / cancelHrBonus (table hr_bonus_requests).
+ * 2026-12-20: three folders. Active = waiting + approved not paid; Done (paid) = HR/admin pressed Mark as done
+ * (doneHrBonus, Move back undoes it); Rejected = rejected + taken back (goes there by itself).
  *
  * The HR-F-06 files (hr-leave.html, empire-hr.css, empire-hr-leave.js) are locked, so this file adds its own
  * menu button and page at run time and does not change them. It is loaded by empire-company-hr.js.
@@ -60,6 +62,23 @@
       delete: 'Delete',
       cfDelete: 'Delete bonus request {no} for {name}? This cannot be undone.',
       deletedMsg: 'Bonus request deleted.',
+      folderActive: 'Active ({n})',
+      folderDone: 'Done – paid ({n})',
+      folderRejected: 'Rejected ({n})',
+      markDone: 'Mark as done (paid)',
+      cfMarkDone: 'Mark the bonus of {amount} for {name} as done (paid)? It moves to the Done folder.',
+      doneMsg: 'Moved to the Done folder.',
+      moveBack: 'Move back',
+      cfMoveBack: 'Move {name} back to Active (not paid yet)?',
+      movedBackMsg: 'Moved back to Active.',
+      doneBy: 'Done by {name}',
+      st_done: 'Done (paid)',
+      tileToPay: 'Approved, not paid',
+      tileTotalToPay: 'Total to pay',
+      tileDone: 'Done (paid)',
+      tileTotalPaid: 'Total paid',
+      tileBack: 'Taken back',
+      helpActive: 'Active = waiting for the director, and approved but not paid yet. When HR has paid a bonus, press Mark as done and it moves to the Done folder.',
       keyWait: 'Waiting for director',
       keyOk: 'Approved',
       keyChanged: 'Approved, amount changed',
@@ -136,6 +155,26 @@
       delete: 'سڕینەوە',
       cfDelete: 'داواکاری پاداشتی {no} بۆ {name} بسڕدرێتەوە؟ ناگەڕێتەوە.',
       deletedMsg: 'داواکاری پاداشت سڕایەوە.',
+      folderActive: 'چالاک ({n})',
+      folderDone: 'تەواوبوو – دراوە ({n})',
+      folderRejected: 'ڕەتکراوە ({n})',
+      markDone: 'وەک تەواوبوو دیاری بکە (دراوە)',
+      cfMarkDone: 'پاداشتی {amount} بۆ {name} وەک تەواوبوو (دراوە) دیاری بکرێت؟ دەچێتە بەشی تەواوبوو.',
+      doneMsg: 'چوو بۆ بەشی تەواوبوو.',
+      moveBack: 'بیگەڕێنەوە',
+      cfMoveBack: '{name} بگەڕێندرێتەوە بۆ چالاک (هێشتا نەدراوە)؟',
+      movedBackMsg: 'گەڕێندرایەوە بۆ چالاک.',
+      doneBy: 'تەواوکرا لەلایەن {name}',
+      st_done: 'تەواوبوو (دراوە)',
+      tileToPay: 'پەسەندکراو، نەدراوە',
+      tileTotalToPay: 'کۆی ماوە بۆ پێدان',
+      tileDone: 'تەواوبوو (دراوە)',
+      tileTotalPaid: 'کۆی دراو',
+      tileBack: 'گەڕێندراوە',
+      helpActive: 'چالاک = چاوەڕوانی بەڕێوەبەر، یان پەسەندکراو بەڵام هێشتا نەدراوە. کاتێک سەرچاوە مرۆییەکان پاداشتەکەیان دا، کرتە لە «وەک تەواوبوو دیاری بکە» بکە و دەچێتە بەشی تەواوبوو.',
+      err_already_done: 'ئەم پاداشتە پێشتر وەک تەواوبوو دیاریکراوە.',
+      err_not_approved: 'تەنها پاداشتی پەسەندکراو دەتوانرێت وەک تەواوبوو دیاری بکرێت.',
+      err_not_done: 'ئەم پاداشتە لە بەشی تەواوبوودا نییە.',
       keyWait: 'چاوەڕوانی بەڕێوەبەر',
       keyOk: 'پەسەندکرا',
       keyChanged: 'پەسەندکرا، بڕ گۆڕدرا',
@@ -218,6 +257,26 @@
       delete: 'حذف',
       cfDelete: 'حذف طلب المكافأة {no} لـ {name}؟ لا يمكن التراجع عن ذلك.',
       deletedMsg: 'تم حذف طلب المكافأة.',
+      folderActive: 'النشطة ({n})',
+      folderDone: 'منتهية – مدفوعة ({n})',
+      folderRejected: 'المرفوضة ({n})',
+      markDone: 'تحديد كمنتهية (مدفوعة)',
+      cfMarkDone: 'تحديد مكافأة {amount} لـ {name} كمنتهية (مدفوعة)؟ ستنتقل إلى مجلد المنتهية.',
+      doneMsg: 'نُقلت إلى مجلد المنتهية.',
+      moveBack: 'إرجاع',
+      cfMoveBack: 'إرجاع {name} إلى النشطة (لم تُدفع بعد)؟',
+      movedBackMsg: 'أُرجعت إلى النشطة.',
+      doneBy: 'أنهاها {name}',
+      st_done: 'منتهية (مدفوعة)',
+      tileToPay: 'موافق عليها، لم تُدفع',
+      tileTotalToPay: 'مجموع المتبقي للدفع',
+      tileDone: 'منتهية (مدفوعة)',
+      tileTotalPaid: 'مجموع المدفوع',
+      tileBack: 'تم السحب',
+      helpActive: 'النشطة = بانتظار المدير، أو موافق عليها ولم تُدفع بعد. عندما تدفع الموارد البشرية المكافأة، اضغط «تحديد كمنتهية» فتنتقل إلى مجلد المنتهية.',
+      err_already_done: 'هذه المكافأة محددة كمنتهية مسبقًا.',
+      err_not_approved: 'يمكن تحديد المكافأة الموافق عليها فقط كمنتهية.',
+      err_not_done: 'هذه المكافأة ليست في مجلد المنتهية.',
       keyWait: 'بانتظار المدير',
       keyOk: 'تمت الموافقة',
       keyChanged: 'تمت الموافقة، تغيّر المبلغ',
@@ -339,6 +398,13 @@
     return 'back';
   }
 
+  /* Folder of a request: active (waiting, or approved and not paid yet), done (paid), rejected (rejected or taken back). */
+  function folderOf(r) {
+    if (r.status === 'pending_director') return 'active';
+    if (r.status === 'approved') return r.doneAt ? 'done' : 'active';
+    return 'rejected';
+  }
+
   /* ---------- styles ---------- */
   (function style() {
     if (document.getElementById('hrBonusStyle')) return;
@@ -398,6 +464,9 @@
       '#bonus .hb-badge.approved{background:#e3f5ec;color:#16794a}' +
       '#bonus .hb-badge.rejected{background:#fde8e6;color:#c0392b}' +
       '#bonus .hb-badge.cancelled{background:#eee;color:#666}' +
+      '#bonus .hb-badge.done{background:#3b0a2c;color:#fff;margin-inline-start:4px}' +
+      '#bonus .hb-badges{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}' +
+      '#bonus .hb-tabs button .hb-fi{margin-inline-end:5px}' +
       '#bonus .hb-msg{margin:8px 0;font-size:14px;color:#c0392b}' +
       '#bonus .hb-msg.ok{color:#16794a}' +
       '#bonus .hb-totals{font-size:13px;color:#555;margin:-4px 0 10px}' +
@@ -494,7 +563,7 @@
     api({ action: 'listHrBonus' }).then(function (d) {
       _b.data = d;
       _b.loaded = true;
-      if (!_b.filter) _b.filter = d.canDecide ? 'pending_director' : 'all';
+      if (!_b.filter) _b.filter = 'active';
     }).catch(function (err) {
       _b.msg = err.message || T('loadFail');
       _b.msgOk = false;
@@ -585,30 +654,39 @@
 
   function listCard(d) {
     var rows = d.rows || [];
-    var count = function (st) { return rows.filter(function (r) { return r.status === st; }).length; };
-    var tabs = [
-      ['pending_director', T('waitingN', { n: count('pending_director') })],
-      ['approved', T('approvedTab')],
-      ['rejected', T('rejectedTab')],
-      ['all', T('all')]
+    var count = function (fo) { return rows.filter(function (r) { return folderOf(r) === fo; }).length; };
+    var folders = [
+      ['active', '\uD83D\uDCC2', T('folderActive', { n: count('active') })],
+      ['done', '\u2705', T('folderDone', { n: count('done') })],
+      ['rejected', '\uD83D\uDDC2\uFE0F', T('folderRejected', { n: count('rejected') })]
     ];
+    if (folders.every(function (f) { return f[0] !== _b.filter; })) _b.filter = 'active';
     var h = '<div class="hb-card"><h3>' + esc(d.canDecide ? T('requestsTitle') : T('myRequestsTitle')) + '</h3><div class="hb-tabs">';
-    tabs.forEach(function (t) {
-      h += '<button type="button" data-hb="filter" data-f="' + t[0] + '" class="' + (_b.filter === t[0] ? 'on' : '') + '">' + esc(t[1]) + '</button>';
+    folders.forEach(function (t) {
+      h += '<button type="button" data-hb="filter" data-f="' + t[0] + '" class="' + (_b.filter === t[0] ? 'on' : '') + '">' +
+        '<span class="hb-fi" aria-hidden="true">' + t[1] + '</span>' + esc(t[2]) + '</button>';
     });
     h += '</div>';
-    h += guide(rows);
-    var list = _b.filter === 'all' ? rows : rows.filter(function (r) { return r.status === _b.filter; });
+    if (_b.filter === 'active') h += '<p class="hr-tab-help" style="margin-top:0">' + esc(T('helpActive')) + '</p>';
+    var list = rows.filter(function (r) { return folderOf(r) === _b.filter; });
+    // Active: the ones waiting for the director first, then approved ones to pay.
+    if (_b.filter === 'active') {
+      list = list.filter(function (r) { return r.status === 'pending_director'; })
+        .concat(list.filter(function (r) { return r.status !== 'pending_director'; }));
+    }
+    h += guide(list, _b.filter);
     if (!list.length) h += '<p>' + esc(T('noRequests')) + '</p>';
     list.forEach(function (r) { h += reqCard(r, d); });
     return h + '</div>';
   }
 
-  /* Colour key and count boxes, like the Attendance page. */
-  function guide(rows) {
+  /* Colour key and count boxes for the open folder, like the Attendance page. */
+  function guide(rows, folder) {
     var sq = function (k, label) { return '<span><i style="background:' + KEY[k] + '"></i>' + esc(T(label)) + '</span>'; };
-    var h = '<div class="hb-key">' + sq('wait', 'keyWait') + sq('ok', 'keyOk') + sq('changed', 'keyChanged') +
-      sq('no', 'keyNo') + sq('back', 'keyBack') + '</div>';
+    var keys = folder === 'active' ? [['wait', 'keyWait'], ['ok', 'keyOk'], ['changed', 'keyChanged']]
+      : folder === 'done' ? [['ok', 'keyOk'], ['changed', 'keyChanged']]
+      : [['no', 'keyNo'], ['back', 'keyBack']];
+    var h = '<div class="hb-key">' + keys.map(function (k) { return sq(k[0], k[1]); }).join('') + '</div>';
     var n = { wait: 0, ok: 0, changed: 0, no: 0, back: 0 };
     var sum = {};
     rows.forEach(function (r) {
@@ -618,8 +696,12 @@
     var tile = function (num, label, c) {
       return '<div class="hb-tile"><b' + (c ? ' style="color:' + c + '"' : '') + '><bdi>' + esc(num) + '</bdi></b><small>' + esc(T(label)) + '</small></div>';
     };
-    h += '<div class="hb-tiles">' + tile(n.wait, 'tileWait', KEY.wait) + tile(n.ok + n.changed, 'tileOk', KEY.ok) + tile(n.no, 'tileNo', KEY.no);
-    ['IQD', 'USD'].forEach(function (c) { if (sum[c]) h += tile(money(sum[c], c), 'tileTotal'); });
+    h += '<div class="hb-tiles">';
+    if (folder === 'active') h += tile(n.wait, 'tileWait', KEY.wait) + tile(n.ok + n.changed, 'tileToPay', KEY.ok);
+    else if (folder === 'done') h += tile(n.ok + n.changed, 'tileDone', KEY.ok);
+    else h += tile(n.no, 'tileNo', KEY.no) + tile(n.back, 'tileBack', KEY.back);
+    var totalLabel = folder === 'active' ? 'tileTotalToPay' : 'tileTotalPaid';
+    if (folder !== 'rejected') ['IQD', 'USD'].forEach(function (c) { if (sum[c]) h += tile(money(sum[c], c), totalLabel); });
     return h + '</div>';
   }
 
@@ -631,7 +713,8 @@
     var h = '<div class="hb-req k-' + keyOf(r) + '"><div class="hb-req-top"><div>' +
       '<div class="hb-req-name">' + esc(r.empName) + '</div>' +
       '<div class="hb-req-sub">' + esc([r.no, r.empCode, r.empJob].filter(Boolean).join(' · ')) + '</div></div>' +
-      '<span class="hb-badge ' + esc(changed ? 'changed' : r.status) + '">' + esc(changed ? T('st_changed') : T('st_' + r.status, null, r.status)) + '</span></div>' +
+      '<span class="hb-badges"><span class="hb-badge ' + esc(changed ? 'changed' : r.status) + '">' + esc(changed ? T('st_changed') : T('st_' + r.status, null, r.status)) + '</span>' +
+      (r.doneAt ? '<span class="hb-badge done">' + esc(T('st_done')) + '</span>' : '') + '</span></div>' +
       '<div class="hb-req-amt">' + amt + '</div>';
     if (r.reason) h += '<div class="hb-req-line"><strong>' + esc(T('reason')) + '</strong> ' + esc(r.reason) + '</div>';
     h += '<div class="hb-req-line">' + esc(T('askedBy', { name: r.requestedByName || r.requestedBy })) + (r.requestedAs === 'hr' ? ' ' + esc(T('hrTag')) : '') + ' · ' + esc(niceDate(r.createdAt)) + '</div>';
@@ -639,6 +722,12 @@
       h += '<div class="hb-req-line">' + esc(T(r.status === 'approved' ? 'approvedBy' : 'rejectedBy', { name: r.directorName || T('director') })) + ' · ' + esc(niceDate(r.decidedAt)) + '</div>';
     }
     if (r.directorNote) h += '<div class="hb-req-line"><strong>' + esc(T('directorNote')) + '</strong> ' + esc(r.directorNote) + '</div>';
+    if (r.doneAt) h += '<div class="hb-req-line"><strong>' + esc(T('doneBy', { name: r.doneByName || '—' })) + '</strong> · ' + esc(niceDate(r.doneAt)) + '</div>';
+    if (r.status === 'approved' && d.canMarkDone) {
+      h += '<div class="hb-acts" style="margin-top:10px">' + (r.doneAt
+        ? '<button type="button" class="hb-btn" data-hb="undone" data-id="' + esc(r.id) + '"' + (_b.busy ? ' disabled' : '') + '>' + esc(T('moveBack')) + '</button>'
+        : '<button type="button" class="hb-btn ok" data-hb="done" data-id="' + esc(r.id) + '"' + (_b.busy ? ' disabled' : '') + '>\u2713 ' + esc(T('markDone')) + '</button>') + '</div>';
+    }
     if (r.status === 'pending_director') {
       if (d.canDecide) h += decideBox(r);
       else if (r.mine || d.isStaff) {
@@ -703,7 +792,7 @@
       _b.msg = err.message || T('wrong');
       _b.msgOk = false;
       // Someone else may have decided it already: show the latest.
-      if (err.code === 'bad_status') setTimeout(function () { load(true); }, 0);
+      if (err.code === 'bad_status' || err.code === 'already_done' || err.code === 'not_done') setTimeout(function () { load(true); }, 0);
     }).then(function () {
       _b.busy = false;
       render();
@@ -740,7 +829,7 @@
       var person = ((_b.data && _b.data.people) || []).filter(function (p) { return p.code === t.getAttribute('data-code'); })[0];
       if (!confirm(T('cfSend', { amount: money(amount, f.currency), name: person ? person.name : T('thisEmployee') }))) return;
       run({ action: 'addHrBonus', empCode: t.getAttribute('data-code'), amount: amount, currency: f.currency, reason: f.reason || '' },
-        T('sent'), function () { _b.open = ''; _b.form = null; _b.filter = 'pending_director'; });
+        T('sent'), function () { _b.open = ''; _b.form = null; _b.filter = 'active'; });
       return;
     }
     if (what === 'delete') {
@@ -763,6 +852,16 @@
         render();
         badge();
       });
+      return;
+    }
+    if (what === 'done' || what === 'undone') {
+      var rdn = rowById(id);
+      if (!rdn) return;
+      var yes = what === 'done'
+        ? confirm(T('cfMarkDone', { amount: money(rdn.amountApproved, rdn.currency), name: rdn.empName }))
+        : confirm(T('cfMoveBack', { name: rdn.empName }));
+      if (!yes) return;
+      run({ action: 'doneHrBonus', bonusId: id, done: what === 'done' }, T(what === 'done' ? 'doneMsg' : 'movedBackMsg'));
       return;
     }
     if (what === 'cancel') {
@@ -864,7 +963,7 @@
     }
     if (role('hrIsDirector_') && !_b.loading && !isActive() && Date.now() - _lastBadge > 120000) {
       _lastBadge = Date.now();
-      api({ action: 'listHrBonus' }).then(function (d) { _b.data = d; _b.loaded = true; if (!_b.filter) _b.filter = 'pending_director'; badge(); }).catch(function () {});
+      api({ action: 'listHrBonus' }).then(function (d) { _b.data = d; _b.loaded = true; if (!_b.filter) _b.filter = 'active'; badge(); }).catch(function () {});
     }
   }
 
