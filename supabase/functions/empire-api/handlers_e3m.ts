@@ -39,6 +39,8 @@ const TOWERS = ["T2", "T3", "T4", "T5"];
 // The mechanical room is shared: one room for T3 + T4 and one for T2 + T5 (checked per room, not per tower).
 const MECH_ROOMS = ["T3-T4", "T2-T5"];
 const FLOORS = ["G", ...Array.from({ length: 22 }, (_, i) => String(i + 1))];
+/** Every floor (Ground too) has 7 offices. */
+const OFFICES = ["1", "2", "3", "4", "5", "6", "7"];
 const STATUSES = ["good", "fixed", "problem"];
 // "low" is no longer offered for new tasks (2026-12-06); old low tasks keep it.
 const PRIORITIES = ["urgent", "high", "normal"];
@@ -96,6 +98,20 @@ function parseFloors(v: unknown): string {
   const raw = Array.isArray(v) ? v : String(v ?? "").split(/[\s,;]+/);
   const want = new Set(raw.map((x) => String(x || "").trim().toUpperCase()).filter(Boolean));
   return FLOORS.filter((f) => want.has(f)).join(",");
+}
+/** Offices of a task, saved as "1,3". They are on its floors, so without a floor there are none. */
+function parseOffices(v: unknown, floor: string): string {
+  if (!floor) return "";
+  const raw = Array.isArray(v) ? v : String(v ?? "").split(/[\s,;]+/);
+  const want = new Set(raw.map((x) => String(x || "").trim()));
+  return OFFICES.filter((o) => want.has(o)).join(",");
+}
+function officesText(offices: string, lang: AlertLang): string {
+  const list = String(offices || "").split(",").filter(Boolean);
+  const w = E3M_WORDS[lang];
+  if (!list.length) return "";
+  if (list.length === OFFICES.length) return w.allOffices;
+  return (list.length === 1 ? w.office : w.offices) + " " + list.join(w.sep);
 }
 function floorsText(floor: string, lang: AlertLang): string {
   const list = String(floor || "").split(",").filter(Boolean);
@@ -227,6 +243,7 @@ function taskToApi(r: Row) {
     section: r.section,
     tower: r.tower,
     floor: r.floor || "",
+    offices: r.offices || "",
     location: r.location || "",
     description: r.description || "",
     voice: r.voice || "",
@@ -265,6 +282,7 @@ export async function handleGetE3mSetup(_body: Body, auth: AuthOk) {
     sections: SECTIONS.map((s) => ({ key: s, label: SECTION_LABEL[s], floors: hasFloors(s), towers: towersFor(s) })),
     towers: TOWERS,
     floors: FLOORS,
+    offices: OFFICES,
     checklists,
     today,
     todayIsFriday: isFriday(today),
@@ -521,6 +539,7 @@ export async function handleCreateE3mTask(rawBody: Body, auth: AuthOk) {
   const places = section === "mechanical" ? [...MECH_ROOMS, ...TOWERS] : TOWERS;
   if (!places.includes(tower)) return fail("Choose the tower.", "bad_input");
   const floor = parseFloors(body.floors ?? body.floor);
+  const offices = parseOffices(body.offices, floor);
   const description = str(body.description, 2000);
   const voice = voiceUrl(body.voice);
   if (!description && !voice) return fail("Write or record what needs to be done.", "bad_input");
@@ -528,6 +547,7 @@ export async function handleCreateE3mTask(rawBody: Body, auth: AuthOk) {
   const num = await nextCounter("e3m_task");
   const { data, error } = await sb().from("e3m_tasks").insert({
     num, section, tower, floor,
+    ...(offices ? { offices } : {}),
     location: str(body.location, 200),
     description, priority, voice,
     photos: photoList(body.photos),
@@ -593,6 +613,7 @@ function alertText(t: Row, lang: AlertLang): { title: string; body: string } {
   const where = [
     String(t.tower || ""),
     floorsText(String(t.floor || ""), lang),
+    officesText(String(t.offices || ""), lang),
     t.location ? e3mItemName(String(t.location), lang) : "",
   ].map((x) => x.trim()).filter(Boolean).join(" · ");
   const desc = String(t.description || "").replace(/\s+/g, " ").trim() || (t.voice ? w.voice : "");

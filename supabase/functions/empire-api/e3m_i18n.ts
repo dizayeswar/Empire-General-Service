@@ -164,16 +164,19 @@ export const E3M_ITEM_NAMES: Record<string, [string, string]> = {
 export const E3M_WORDS: Record<AlertLang, Record<string, string>> = {
   en: {
     newTask: "New task", ground: "Ground", floor: "Floor", floors: "Floors", allFloors: "All floors",
+    office: "Office", offices: "Offices", allOffices: "All offices",
     painter: "Painter", carpenter: "Carpenter", electrical: "Electrical", plumber: "Plumber", mechanical: "Mechanical room",
     urgent: "Urgent", high: "High", normal: "Normal", low: "Low", voice: "🎤 Voice note", sep: ", ",
   },
   ckb: {
     newTask: "ئەرکی نوێ", ground: "نهۆمی زەوی", floor: "نهۆمی", floors: "نهۆمەکانی", allFloors: "هەموو نهۆمەکان",
+    office: "نووسینگەی", offices: "نووسینگەکانی", allOffices: "هەموو نووسینگەکان",
     painter: "بۆیاخچی", carpenter: "دارتاش", electrical: "کارەبا", plumber: "بۆریچی", mechanical: "ژووری میکانیکی",
     urgent: "بەپەلە", high: "بەرز", normal: "ئاسایی", low: "نزم", voice: "🎤 تێبینی دەنگی", sep: "، ",
   },
   ar: {
     newTask: "مهمة جديدة", ground: "الطابق الأرضي", floor: "الطابق", floors: "الطوابق", allFloors: "جميع الطوابق",
+    office: "المكتب", offices: "المكاتب", allOffices: "جميع المكاتب",
     painter: "صباغ", carpenter: "نجار", electrical: "كهرباء", plumber: "سباك", mechanical: "الغرفة الميكانيكية",
     urgent: "عاجل", high: "عالي", normal: "عادي", low: "منخفض", voice: "🎤 ملاحظة صوتية", sep: "، ",
   },

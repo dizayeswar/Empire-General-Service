@@ -205,3 +205,5 @@ html[data-theme="dark"] .em-voice-rec { background:transparent; color:#9cc3f5; b
 .em-link { background:none; border:none; box-shadow:none; padding:0; color:var(--accent, #1f5fae); text-decoration:underline; cursor:pointer; font:inherit; }
 /* Problem sent as a task: the technician's note, read-only */
 .em-box .em-report-note { margin-top:10px; }
+/* Task form: offices, off until a floor is picked */
+.em-tf-offices .em-fp:disabled, .em-tf-offices .em-fp-acts button:disabled { opacity:0.45; cursor:not-allowed; }
