@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Electricity machine (demo)</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<div class="page">
+  <section class="machine" aria-label="Machine screen">
+    <div class="screen" id="screen" lang="en" dir="ltr">
+      <header class="top">
+        <img src="../logo-light.png" alt="Empire World" width="600" height="280">
+        <button class="quiet" id="cancelBtn" type="button" hidden></button>
+      </header>
+      <div class="steps" id="steps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <main id="view" aria-live="polite"></main>
+      <div class="idle" id="idle" role="alertdialog" aria-labelledby="idleTitle" hidden>
+        <div class="idle-box">
+          <h2 id="idleTitle"></h2>
+          <p id="idleText"></p>
+          <button class="big primary" id="idleBtn" type="button"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="desk">
+    <h1>Electricity machine demo</h1>
+    <p class="lead">Pretend money and made-up apartments. Nothing here charges real electricity.</p>
+
+    <h2>Put cash in</h2>
+    <p class="hint" id="cashHint"></p>
+    <div class="notes" id="notes"></div>
+
+    <h2>Test a problem</h2>
+    <label class="check"><input type="checkbox" id="failNext"> Charging cannot be confirmed</label>
+    <label class="check"><input type="checkbox" id="offline"> Internet is off</label>
+
+    <h2>Staff report</h2>
+    <dl class="totals">
+      <div><dt>Cash in the box</dt><dd id="tBox"></dd></div>
+      <div><dt>Charged</dt><dd id="tDone"></dd></div>
+      <div><dt>Staff must check</dt><dd id="tWait"></dd></div>
+    </dl>
+    <div class="rows" id="rows"></div>
+  </aside>
+</div>
+<script src="demo-text.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>
