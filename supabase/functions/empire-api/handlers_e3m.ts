@@ -530,6 +530,7 @@ export async function handleCreateE3mTask(rawBody: Body, auth: AuthOk) {
     if (error) throw error;
     if (!p) return fail("Problem not found.", "not_found");
     if (p.status !== "open") return fail("This problem is already fixed.", "bad_input");
+    if (p.task_id) return fail("A task has already been sent for this problem.", "bad_input");
     body = taskBodyFromProblem(p as Row, rawBody);
   }
   const section = asSection(body.section);
@@ -557,9 +558,19 @@ export async function handleCreateE3mTask(rawBody: Body, auth: AuthOk) {
   }).select("*").single();
   if (error) throw error;
   if (problemId) {
-    const { error: e2 } = await sb().from("e3m_problems").update({ task_id: data.id, updated_at: new Date().toISOString() })
-      .eq("id", problemId);
+    const now = new Date().toISOString();
+    const { data: linked, error: e2 } = await sb().from("e3m_problems").update({ task_id: data.id, updated_at: now })
+      .eq("id", problemId).eq("status", "open").is("deleted_at", null).is("task_id", null)
+      .select("id").maybeSingle();
     if (e2) throw e2;
+    if (!linked) {
+      // Another sender linked the problem first; hide the unalerted task we just created.
+      const { error: cleanup } = await sb().from("e3m_tasks").update({
+        deleted_at: now, deleted_by: auth.username, updated_by: auth.username, updated_at: now,
+      }).eq("id", data.id);
+      if (cleanup) throw cleanup;
+      return fail("A task has already been sent for this problem.", "bad_input");
+    }
   }
   const alerted = await alertSection(section, data as Row);
   return { ok: true, success: true, task: taskToApi(data as Row), alerted };
