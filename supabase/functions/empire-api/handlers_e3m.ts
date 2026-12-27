@@ -530,6 +530,7 @@ export async function handleCreateE3mTask(rawBody: Body, auth: AuthOk) {
     if (error) throw error;
     if (!p) return fail("Problem not found.", "not_found");
     if (p.status !== "open") return fail("This problem is already fixed.", "bad_input");
+    if (p.task_id) return fail("A task has already been sent for this problem.", "bad_input");
     body = taskBodyFromProblem(p as Row, rawBody);
   }
   const section = asSection(body.section);
@@ -557,9 +558,19 @@ export async function handleCreateE3mTask(rawBody: Body, auth: AuthOk) {
   }).select("*").single();
   if (error) throw error;
   if (problemId) {
-    const { error: e2 } = await sb().from("e3m_problems").update({ task_id: data.id, updated_at: new Date().toISOString() })
-      .eq("id", problemId);
+    const now = new Date().toISOString();
+    const { data: linked, error: e2 } = await sb().from("e3m_problems").update({ task_id: data.id, updated_at: now })
+      .eq("id", problemId).eq("status", "open").is("deleted_at", null).is("task_id", null)
+      .select("id").maybeSingle();
     if (e2) throw e2;
+    if (!linked) {
+      // Another sender linked the problem first; hide the unalerted task we just created.
+      const { error: cleanup } = await sb().from("e3m_tasks").update({
+        deleted_at: now, deleted_by: auth.username, updated_by: auth.username, updated_at: now,
+      }).eq("id", data.id);
+      if (cleanup) throw cleanup;
+      return fail("A task has already been sent for this problem.", "bad_input");
+    }
   }
   const alerted = await alertSection(section, data as Row);
   return { ok: true, success: true, task: taskToApi(data as Row), alerted };
@@ -712,9 +723,30 @@ export async function handleSetE3mTaskStatus(body: Body, auth: AuthOk) {
   const id = str(body.id, 80);
   const what = str(body.status, 20);
   const now = new Date().toISOString();
+  let problemToReopen = "";
   let patch: Row;
   if (what === "open") {
     patch = { status: "open", done_by: "", done_at: null, done_note: "", done_voice: "", done_photos: [] };
+    const { data: task, error: taskErr } = await sb().from("e3m_tasks").select("id,problem_id")
+      .eq("id", id).is("deleted_at", null).maybeSingle();
+    if (taskErr) throw taskErr;
+    if (!task) return fail("Task not found.", "not_found");
+    if (task.problem_id) {
+      const { data: problem, error: problemErr } = await sb().from("e3m_problems")
+        .select("id,status,task_id,fixed_how,deleted_at")
+        .eq("id", task.problem_id).maybeSingle();
+      if (problemErr) throw problemErr;
+      if (problem && !problem.deleted_at) {
+        const linkedTask = String(problem.task_id || "");
+        const canOwnProblem = !linkedTask || linkedTask === id;
+        const canReopenProblem = problem.status === "open" ||
+          (problem.status === "fixed" && problem.fixed_how === "task");
+        if (!canOwnProblem || !canReopenProblem) {
+          return fail("This problem was changed after the task was closed. Refresh before reopening it.", "bad_input");
+        }
+        problemToReopen = String(problem.id || "");
+      }
+    }
   } else if (what === "cancelled") {
     patch = { status: "cancelled" };
   } else if (what === "deleted") {
@@ -727,6 +759,12 @@ export async function handleSetE3mTaskStatus(body: Body, auth: AuthOk) {
     .eq("id", id).is("deleted_at", null).select("*").maybeSingle();
   if (error) throw error;
   if (!data) return fail("Task not found.", "not_found");
+  if (what === "open" && problemToReopen) {
+    const { error: e3 } = await sb().from("e3m_problems").update({
+      status: "open", task_id: id, fixed_at: null, fixed_by: "", fixed_how: "", updated_at: now,
+    }).eq("id", problemToReopen).is("deleted_at", null);
+    if (e3) throw e3;
+  }
   if (what !== "open" && data.problem_id) {
     // The problem is still not fixed: free it so a new task can be sent.
     await sb().from("e3m_problems").update({ task_id: null, updated_at: now }).eq("id", data.problem_id)

@@ -893,12 +893,14 @@ function emRenderProblems_() {
       status = '<span class="em-badge em-t-done">✓ Fixed</span><div class="dt-sub">' + emEsc_(emPretty_(p.fixedBy)) + ' ' + emEsc_(how) + ' · ' + emEsc_(emWhen_(p.fixedAt)) + '</div>';
     } else if (task) {
       status = '<span class="em-badge em-t-open">Task T-' + task.num + ' sent</span>';
+    } else if (p.taskId) {
+      status = '<span class="em-badge em-t-open">Task sent</span>';
     } else {
       status = '<span class="em-badge em-b-problem">Open</span>';
     }
     var actions = '';
     if (_emSetup.canWrite && p.status === 'open') {
-      if (!task) actions += '<button type="button" class="dt-primary" onclick="emOpenTaskForm_(\'' + emEsc_(p.id) + '\')">Send as task</button> ';
+      if (!p.taskId) actions += '<button type="button" class="dt-primary" onclick="emOpenTaskForm_(\'' + emEsc_(p.id) + '\')">Send as task</button> ';
       actions += '<button type="button" onclick="emProblemFixed_(\'' + emEsc_(p.id) + '\', this)">Mark fixed</button>';
     }
     if (_emSetup.isAdmin) actions += ' <button type="button" class="dt-danger" onclick="emDeleteProblem_(\'' + emEsc_(p.id) + '\', this)">🗑 Delete</button>';
