@@ -1,6 +1,7 @@
 /* Request leave tab — 2026-12-30 (E2 only for now).
  * Line manager: picks one of their own employees, the type of leave, the dates and days (also 2.5 days, or 2 days and 3 hours) / half day / hours,
  * and sends it to HR. The manager's e-signature goes on the paper by itself.
+ * Everyone with Employee, line manager or HR access can ask for their own leave (My leave): then the e-signature goes in the Employee box.
  * HR staff: see the waiting requests with the HR-F-06 paper already filled, and approve (→ director) or reject.
  * Server: empire-api listHrLineRequests / addHrLineRequest / decideHrLineRequest (handlers_hr_line_request.ts).
  *
@@ -22,15 +23,15 @@
   function token() { var f = fn('hrToken_'); return f ? f() : ''; }
   function company() { var f = fn('empireGetCompany'); try { return f ? String(f() || 'E2') : 'E2'; } catch (e) { return 'E2'; } }
   function canSee() {
-    return !!token() && company() !== 'E3' && (role('hrIsHrStaff_') || role('hrIsLine_'));
+    return !!token() && company() !== 'E3' && (role('hrIsHrStaff_') || role('hrIsLine_') || role('hrIsEmployeeWrite_'));
   }
 
   /* ---------- languages: follows Settings → language, like the Bonus tab ---------- */
   var STR = {
     en: {
       tabLine: 'Request leave', tabHr: 'Approve leave', loading: 'Loading…', loadFail: 'Could not load leave requests.', tryAgain: 'Try again',
-      wrong: 'Something went wrong.', helpLine: 'Tap an employee, choose the leave and send it to HR. Your e-signature is added for you.',
-      helpHr: 'Requests from line managers. The paper is already filled in. Approve sends it to the director.',
+      wrong: 'Something went wrong.', helpLine: 'Tap your own name or an employee, choose the leave and send it to HR. Your e-signature is added for you.',
+      helpHr: 'Leave requests sent to HR. The paper is already filled in. Approve sends it on: to the line manager if one must sign, then the director.', helpOwn: 'Tap your name, choose the leave and send it to HR. Your e-signature is added for you.', alertsOwn: 'Get an alert on this device when your request is answered.', err_only_own: 'You can request only your own leave.', myLeave: 'My leave', ownLeave: 'Own leave', nextLine: 'After you approve: {mgr} signs as line manager, then the director.', cfApproveLine: 'Approve the leave of {name} and send it to {mgr}?', approvedLine: 'Approved and sent to {mgr}.', st_pending_line: 'HR approved, waiting for line manager',
       myEmployees: 'My employees', noPeople: 'No employees are assigned to you.', searchPh: 'Search name or code', noMatch: 'No employee matches.',
       daysLeft: 'Days left: {n}', type: 'Type of leave', other: 'What kind of leave?', howLong: 'How long?', unit_days: 'Days', unit_half: 'Half day',
       unit_hours: 'Hours', date: 'Date', from: 'From', to: 'To', days: 'Full days',
@@ -47,12 +48,12 @@
       err_bad_start: 'Choose the start date.', err_bad_end: 'Choose the end date.', err_end_before_start: 'The end date is before the start date.',
       err_bad_days: 'The dates cover {n} day(s), but you asked for more. Change the To date or the number of days.', err_no_full: 'Write how many full days (1 or more), or choose Half day or Hours at the top.', err_bad_part: 'Choose morning or afternoon.', err_bad_hours: 'Choose how many hours.',
       extra: 'Plus part of a day?', ex_none: 'No', ex_half: 'Half day', ex_hours: 'Hours', whichHalf: 'Which half of the day?', am: 'Morning', pm: 'Afternoon', total: 'Total: {n}', oneHalfDay: '1.5 day', dayHours: '{d} and {h}', err_bad_other: 'Write what kind of leave it is.', err_missing_reason: 'Write why you reject it.',
-      err_bad_status: 'This leave request was already decided.', err_not_your_team: 'You can request leave only for your own employees.'
+      err_bad_status: 'This leave request was already decided.', err_not_your_team: 'You can request leave only for yourself and your own employees.'
     },
     ar: {
       tabLine: 'طلب إجازة', tabHr: 'الموافقة على الإجازات', loading: 'جارٍ التحميل…', loadFail: 'تعذّر تحميل طلبات الإجازة.', tryAgain: 'حاول مرة أخرى',
-      wrong: 'حدث خطأ.', helpLine: 'اضغط على الموظف، اختر الإجازة وأرسلها إلى الموارد البشرية. يُضاف توقيعك تلقائياً.',
-      helpHr: 'طلبات من المدراء المباشرين. الورقة معبأة مسبقاً. الموافقة ترسلها إلى المدير.',
+      wrong: 'حدث خطأ.', helpLine: 'اضغط على اسمك أو على موظف، اختر الإجازة وأرسلها إلى الموارد البشرية. يُضاف توقيعك تلقائياً.',
+      helpHr: 'طلبات الإجازة المرسلة إلى الموارد البشرية. الورقة معبأة مسبقاً. الموافقة ترسلها إلى المدير المباشر إذا كان توقيعه مطلوباً، ثم إلى المدير.', helpOwn: 'اضغط على اسمك، اختر الإجازة وأرسلها إلى الموارد البشرية. يُضاف توقيعك تلقائياً.', alertsOwn: 'استلم تنبيهاً على هذا الجهاز عند الرد على طلبك.', err_only_own: 'يمكنك طلب إجازتك فقط.', myLeave: 'إجازتي', ownLeave: 'إجازة شخصية', nextLine: 'بعد موافقتك: يوقّع {mgr} كمدير مباشر، ثم المدير.', cfApproveLine: 'الموافقة على إجازة {name} وإرسالها إلى {mgr}؟', approvedLine: 'تمت الموافقة وأُرسلت إلى {mgr}.', st_pending_line: 'وافقت الموارد البشرية، بانتظار المدير المباشر',
       myEmployees: 'موظفيّ', noPeople: 'لا يوجد موظفون تابعون لك.', searchPh: 'ابحث بالاسم أو الرمز', noMatch: 'لا يوجد موظف مطابق.',
       daysLeft: 'الأيام المتبقية: {n}', type: 'نوع الإجازة', other: 'ما نوع الإجازة؟', howLong: 'كم المدة؟', unit_days: 'أيام', unit_half: 'نصف يوم',
       unit_hours: 'ساعات', date: 'التاريخ', from: 'من', to: 'إلى', days: 'أيام كاملة',
@@ -69,12 +70,12 @@
       err_bad_start: 'اختر تاريخ البداية.', err_bad_end: 'اختر تاريخ النهاية.', err_end_before_start: 'تاريخ النهاية قبل تاريخ البداية.',
       err_bad_days: 'التاريخان يغطيان {n} يوم فقط، وطلبت أكثر. غيّر تاريخ النهاية أو عدد الأيام.', err_no_full: 'اكتب عدد الأيام الكاملة (1 أو أكثر)، أو اختر نصف يوم أو ساعات في الأعلى.', err_bad_part: 'اختر صباحاً أو بعد الظهر.', err_bad_hours: 'اختر عدد الساعات.',
       extra: 'مع جزء من يوم؟', ex_none: 'لا', ex_half: 'نصف يوم', ex_hours: 'ساعات', whichHalf: 'أي نصف من اليوم؟', am: 'صباحاً', pm: 'بعد الظهر', total: 'المجموع: {n}', oneHalfDay: 'يوم ونصف', dayHours: '{d} و{h}', err_bad_other: 'اكتب نوع الإجازة.', err_missing_reason: 'اكتب سبب الرفض.',
-      err_bad_status: 'تم البت في هذا الطلب من قبل.', err_not_your_team: 'يمكنك طلب إجازة لموظفيك فقط.'
+      err_bad_status: 'تم البت في هذا الطلب من قبل.', err_not_your_team: 'يمكنك طلب إجازة لنفسك ولموظفيك فقط.'
     },
     ckb: {
       tabLine: 'داواکردنی مۆڵەت', tabHr: 'پەسەندکردنی مۆڵەت', loading: 'باردەکرێت…', loadFail: 'داواکارییەکانی مۆڵەت بارنەکران.', tryAgain: 'دووبارە هەوڵ بدەوە',
-      wrong: 'هەڵەیەک ڕوویدا.', helpLine: 'کارمەندێک هەڵبژێرە، مۆڵەتەکە دیاری بکە و بینێرە بۆ HR. واژۆکەت خۆکارانە زیاد دەکرێت.',
-      helpHr: 'داواکاری بەڕێوەبەرانی ڕاستەوخۆ. فۆڕمەکە پڕکراوەتەوە. پەسەندکردن دەینێرێت بۆ بەڕێوەبەر.',
+      wrong: 'هەڵەیەک ڕوویدا.', helpLine: 'ناوی خۆت یان کارمەندێک هەڵبژێرە، مۆڵەتەکە دیاری بکە و بینێرە بۆ HR. واژۆکەت خۆکارانە زیاد دەکرێت.',
+      helpHr: 'داواکارییەکانی مۆڵەت کە بۆ HR نێردراون. کاغەزەکە پێشتر پڕکراوەتەوە. پەسەندکردن دەینێرێت بۆ بەڕێوەبەری ڕاستەوخۆ ئەگەر واژۆی پێویست بێت، پاشان بۆ بەڕێوەبەر.', helpOwn: 'ناوی خۆت هەڵبژێرە، مۆڵەتەکە دیاری بکە و بینێرە بۆ HR. واژۆکەت خۆکارانە زیاد دەکرێت.', alertsOwn: 'کاتێک وەڵامی داواکارییەکەت دەدرێتەوە، ئاگادارکردنەوە لەم ئامێرە وەربگرە.', err_only_own: 'تەنها داوای مۆڵەتی خۆت دەتوانیت بکەیت.', myLeave: 'مۆڵەتی خۆم', ownLeave: 'مۆڵەتی خۆی', nextLine: 'دوای پەسەندکردنت: {mgr} وەک بەڕێوەبەری ڕاستەوخۆ واژۆ دەکات، پاشان بەڕێوەبەر.', cfApproveLine: 'مۆڵەتی {name} پەسەند بکرێت و بنێردرێت بۆ {mgr}؟', approvedLine: 'پەسەندکرا و نێردرا بۆ {mgr}.', st_pending_line: 'HR پەسەندی کرد، چاوەڕوانی بەڕێوەبەری ڕاستەوخۆ',
       myEmployees: 'کارمەندەکانم', noPeople: 'هیچ کارمەندێک بۆ تۆ دیاری نەکراوە.', searchPh: 'گەڕان بە ناو یان کۆد', noMatch: 'هیچ کارمەندێک نەدۆزرایەوە.',
       daysLeft: 'ڕۆژی ماوە: {n}', type: 'جۆری مۆڵەت', other: 'چ جۆرە مۆڵەتێکە؟', howLong: 'بۆ چەند کات؟', unit_days: 'ڕۆژ', unit_half: 'نیو ڕۆژ',
       unit_hours: 'کاتژمێر', date: 'بەروار', from: 'لە', to: 'بۆ', days: 'ڕۆژی تەواو',
@@ -91,7 +92,7 @@
       err_bad_start: 'بەرواری دەستپێک هەڵبژێرە.', err_bad_end: 'بەرواری کۆتایی هەڵبژێرە.', err_end_before_start: 'بەرواری کۆتایی پێش بەرواری دەستپێکە.',
       err_bad_days: 'بەروارەکان تەنها {n} ڕۆژن، بەڵام زیاترت داوا کردووە. بەرواری کۆتایی یان ژمارەی ڕۆژەکان بگۆڕە.', err_no_full: 'ژمارەی ڕۆژی تەواو بنووسە (1 یان زیاتر)، یان لە سەرەوە نیو ڕۆژ یان کاتژمێر هەڵبژێرە.', err_bad_part: 'بەیانی یان دوای نیوەڕۆ هەڵبژێرە.', err_bad_hours: 'ژمارەی کاتژمێرەکان هەڵبژێرە.',
       extra: 'لەگەڵ بەشێک لە ڕۆژێک؟', ex_none: 'نەخێر', ex_half: 'نیو ڕۆژ', ex_hours: 'کاتژمێر', whichHalf: 'کام نیوەی ڕۆژ؟', am: 'بەیانی', pm: 'دوای نیوەڕۆ', total: 'کۆی گشتی: {n}', oneHalfDay: '1.5 ڕۆژ', dayHours: '{d} و {h}', err_bad_other: 'جۆری مۆڵەتەکە بنووسە.', err_missing_reason: 'هۆکاری ڕەتکردنەوە بنووسە.',
-      err_bad_status: 'پێشتر بڕیار لەسەر ئەم داواکارییە دراوە.', err_not_your_team: 'تەنها بۆ کارمەندەکانی خۆت دەتوانیت داوای مۆڵەت بکەیت.'
+      err_bad_status: 'پێشتر بڕیار لەسەر ئەم داواکارییە دراوە.', err_not_your_team: 'تەنها بۆ خۆت و کارمەندەکانت دەتوانیت داوای مۆڵەت بکەیت.'
     }
   };
   function lang() {
@@ -327,14 +328,17 @@
     var near = !_s.msgOk && (_s.open || _s.reject);
     _s.near = near ? msg : '';
     if (near) msg = '';
-    if (d.isStaff) h += '<p class="hr-tab-help">' + esc(T('helpHr')) + '</p>' + alertBar();
-    else h += '<p class="hr-tab-help">' + esc(T('helpLine')) + '</p>';
+    h += '<p class="hr-tab-help">' + esc(T(d.isStaff ? 'helpHr' : d.isLine ? 'helpLine' : 'helpOwn')) + '</p>';
+    if (d.isStaff || !d.isLine) h += alertBar(d.isStaff ? 'alerts' : 'alertsOwn');
     h += msg;
     if (d.isStaff) h += hrCard(d);
     if (d.canRequest) {
       if (!d.onList) h += '<p class="la-msg">' + esc(T('err_not_on_list')) + '</p>';
       else if (!d.hasSignature) h += '<p class="la-msg">' + esc(T('err_missing_signature')) + '</p>';
-      else if (!d.isStaff || (d.people || []).length) h += askCard(d);
+      else {
+        if (d.self) h += '<div class="la-card"><h3>' + esc(T('myLeave')) + '</h3>' + personRow(d, d.self) + '</div>';
+        if (d.isLine && (!d.isStaff || (d.people || []).length)) h += askCard(d);
+      }
       if (!d.isStaff || (d.mine || []).length) h += mineCard(d);
     }
     host.innerHTML = h;
@@ -351,14 +355,18 @@
     var q = _s.search.trim().toLowerCase();
     var shown = people.filter(function (p) { return !q || (p.name + ' ' + p.code + ' ' + p.job).toLowerCase().indexOf(q) !== -1; });
     if (!shown.length) h += '<p>' + esc(T('noMatch')) + '</p>';
-    shown.forEach(function (p) {
-      var on = _s.open === p.code;
-      var left = p.daysBalance == null ? '' : T('daysLeft', { n: typeof window.hrDaysWords === 'function' ? window.hrDaysWords(p.daysBalance) : p.daysBalance });
-      h += '<button type="button" class="la-person' + (on ? ' on' : '') + '" aria-expanded="' + on + '" data-la="pick" data-code="' + esc(p.code) + '"><span><strong>' + esc(p.name) + '</strong><small>' +
-        esc([p.code, p.job, left].filter(Boolean).join(' · ')) + '</small></span><span class="la-plus">' + (on ? '−' : '+') + '</span></button>';
-      if (on) h += askForm(d);
-    });
+    shown.forEach(function (p) { h += personRow(d, p); });
     return h + '</div>';
+  }
+
+  function personRow(d, p) {
+    var h = '';
+    var on = _s.open === p.code;
+    var left = p.daysBalance == null ? '' : T('daysLeft', { n: typeof window.hrDaysWords === 'function' ? window.hrDaysWords(p.daysBalance) : p.daysBalance });
+    h += '<button type="button" class="la-person' + (on ? ' on' : '') + '" aria-expanded="' + on + '" data-la="pick" data-code="' + esc(p.code) + '"><span><strong>' + esc(p.name) + '</strong><small>' +
+      esc([p.code, p.job, left].filter(Boolean).join(' · ')) + '</small></span><span class="la-plus">' + (on ? '−' : '+') + '</span></button>';
+    if (on) h += askForm(d);
+    return h;
   }
 
   function askForm(d) {
@@ -394,8 +402,10 @@
       '<button type="button" class="la-btn" data-la="close">' + esc(T('cancel')) + '</button></div></div>';
   }
 
+  function isOwn(r) { var e = r.entitlements; return !!(e && e.__lineReq && e.__lineReq.self); }
   function stateOf(r) {
     if (r.status === 'pending_hr') return ['', 'st_pending_hr'];
+    if (r.status === 'pending_line') return ['director', 'st_pending_line'];
     if (r.status === 'pending_director') return ['director', 'st_pending_director'];
     if (r.status === 'rejected') return ['no', r.directorStatus === 'rejected' ? 'st_rejected_dir' : 'st_rejected_hr'];
     return ['done', 'st_done'];
@@ -426,7 +436,8 @@
     d.waiting.forEach(function (r) {
       var id = ' data-id="' + esc(r.id) + '"';
       var shown = _s.paper === r.id;
-      h += reqTop(r) + '<div class="la-line">' + esc(T('by', { name: r.lineManagerName })) + '</div>';
+      h += reqTop(r) + (isOwn(r) ? '<div class="la-line"><strong>' + esc(T('ownLeave')) + '</strong></div>' + (r.nextLine ? '<div class="la-line">' + esc(T('nextLine', { mgr: r.nextLine })) + '</div>' : '')
+        : '<div class="la-line">' + esc(T('by', { name: r.lineManagerName })) + '</div>');
       if (_s.reject && _s.reject.id === r.id) {
         h += '<textarea class="la-in" style="margin-top:10px" rows="2" maxlength="300" data-la-in="reason" aria-label="' + esc(T('whyPh')) + '" placeholder="' + esc(T('whyPh')) + '">' + esc(_s.reject.reason) + '</textarea>' + _s.near +
           '<div class="la-acts"><button type="button" class="la-btn no grow" data-la="rejectGo"' + id + dis + '>' + esc(T('rejectGo')) + '</button>' +
@@ -449,11 +460,11 @@
     if (box && row && build) box.appendChild(build(row));
   }
 
-  /* HR computers are not registered for alerts by the leave page (it asks line managers only). */
+  /* The leave page itself asks only line managers to allow alerts: HR staff and employees do it here. */
   function canAlert() { return typeof Notification !== 'undefined' && 'PushManager' in window && !!fn('hrPushSave_'); }
-  function alertBar() {
+  function alertBar(text) {
     if (!canAlert() || Notification.permission !== 'default') return '';
-    return '<div class="la-acts" style="margin:0 0 12px;align-items:center"><span class="la-line" style="margin:0">' + esc(T('alerts')) + '</span>' +
+    return '<div class="la-acts" style="margin:0 0 12px;align-items:center"><span class="la-line" style="margin:0">' + esc(T(text)) + '</span>' +
       '<button type="button" class="la-btn" data-la="allow">' + esc(T('allow')) + '</button></div>';
   }
 
@@ -536,7 +547,7 @@
       var f = _s.form;
       var bad = formError(f);
       if (bad) { say(T(bad, { n: span(f.startDate, f.endDate) }), false); return; }
-      var p = _s.data.people.filter(function (x) { return x.code === _s.open; })[0];
+      var p = [_s.data.self].concat(_s.data.people).filter(function (x) { return x && x.code === _s.open; })[0];
       var len = formAmount(f);
       var when = whenText({ startDate: f.startDate, endDate: f.unit === 'days' ? f.endDate : f.startDate });
       if (!confirm(T('cfSend') + '\n\n' + p.name + '\n' + typeText(f.leaveType) + ' · ' + len + '\n' + when)) return;
@@ -551,7 +562,9 @@
     } else if (what === 'paper') { _s.paper = _s.paper === id ? '' : id; render(); }
     else if (what === 'approve') {
       var r = waitingById(id);
-      if (r && confirm(T('cfApprove', { name: r.empName }))) run({ action: 'decideHrLineRequest', id: id, decision: 'approve' }, T('approved'), decided(id));
+      if (r && confirm(T(r.nextLine ? 'cfApproveLine' : 'cfApprove', { name: r.empName, mgr: r.nextLine }))) {
+        run({ action: 'decideHrLineRequest', id: id, decision: 'approve' }, T(r.nextLine ? 'approvedLine' : 'approved', { mgr: r.nextLine }), decided(id));
+      }
     } else if (what === 'reject') { _s.reject = { id: id, reason: '' }; _s.msg = ''; render(); }
     else if (what === 'rejectClose') { _s.reject = null; _s.msg = ''; render(); }
     else if (what === 'rejectGo') {
@@ -623,8 +636,9 @@
   function tick() {
     syncNav();
     hookRefresh();
-    if (!canSee() || !role('hrIsHrStaff_')) return;
+    if (!canSee() || (role('hrIsLine_') && !role('hrIsHrStaff_'))) return;
     if (!_pushSaved && canAlert() && Notification.permission === 'granted') { _pushSaved = true; fn('hrPushSave_')(true); }
+    if (!role('hrIsHrStaff_')) return;
     // Count on the HR button, checked now and then.
     if (!isActive() && !document.hidden && Date.now() - _lastCheck > 120000) { _lastCheck = Date.now(); load(true); }
   }
