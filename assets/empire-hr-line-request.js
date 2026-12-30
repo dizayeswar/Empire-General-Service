@@ -11,7 +11,7 @@
 
   var PANE_ID = 'leaveask';
   var BTN_ID = 'tabBtnLeaveAsk';
-  var HOURS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5];
+  var HOURS = [1, 2, 3, 4, 5, 6, 7];
   var _s = { data: null, loading: false, busy: false, open: '', form: null, search: '', paper: null, reject: null, msg: '', msgOk: false };
 
   function esc(s) {

@@ -28,9 +28,10 @@ export function withDayWord(daysOut: unknown): string {
   if (m) return m[1] + " and " + m[2];
   return /^\d+(\.\d+)?$/.test(s) ? dayWords(Number(s)) : s;
 }
+/** Whole hours only, 1 to 7 (user, 2026-12-30). */
 function hoursOf(raw: unknown): number | null {
   const h = Number(raw);
-  return h >= 1 && h < HOURS_PER_DAY && h * 2 === Math.round(h * 2) ? h : null;
+  return h >= 1 && h < HOURS_PER_DAY && h === Math.round(h) ? h : null;
 }
 function hourWords(h: number): string {
   return h + (h === 1 ? " hour" : " hours");
@@ -43,7 +44,7 @@ export function daysAndHours(text: unknown): number | null {
   const m = String(text ?? "").trim().toLowerCase().match(/^(\d+) days? and (\d+(?:\.\d+)?) hours?$/);
   return m ? Math.round((Number(m[1]) + hoursAsDays(Number(m[2]))) * 10) / 10 : null;
 }
-const BAD_HOURS = { ok: false as const, error: "bad_hours", message: "Choose between 1 and 7.5 hours." };
+const BAD_HOURS = { ok: false as const, error: "bad_hours", message: "Choose whole hours, from 1 to 7." };
 const BAD_PART = {
   ok: false as const,
   error: "bad_part",
