@@ -326,11 +326,12 @@
   function loadCalendar() {
     if (window.__hrCalLoaded || !document.querySelector('.side-nav') || !document.getElementById('hrTeamHost')) return;
     var s = document.createElement('script');
-    s.src = 'assets/empire-hr-calendar.js?v=2026-11-30-attendance2';
+    s.src = 'assets/empire-hr-calendar.js?v=2026-12-30-days-hours';
     document.body.appendChild(s);
   }
 
   function boot() {
+    if (typeof window.hrInstallDaysWords_ === 'function') window.hrInstallDaysWords_();
     addBadges();
     hookPrint();
     swapAll(document);
@@ -388,6 +389,66 @@
   if (document.getElementById('hrLineRequestScript')) return;
   var s = document.createElement('script');
   s.id = 'hrLineRequestScript';
-  s.src = 'assets/empire-hr-line-request.js?v=2026-12-30-line-request-2';
+  s.src = 'assets/empire-hr-line-request.js?v=2026-12-30-line-request-5';
   (document.head || document.documentElement).appendChild(s);
+})();
+
+/* Days left in days and hours (2026-12-30, E2 + E3): 17.75 is shown as "17 days and 6 hours" (8 hours = 1 day).
+ * The HR-F-06 files are locked, so their two small number functions are replaced from here when the page starts,
+ * and the Edit employee box gets the exact number (the page itself would round it to one decimal). */
+(function () {
+  var W = {
+    en: { d: '{n} days', d1: '1 day', h: '{n} hours', h1: '1 hour', and: '{d} and {h}', minus: 'minus {t}' },
+    ar: { d: '{n} يوم', d1: 'يوم واحد', h: '{n} ساعات', h1: 'ساعة واحدة', and: '{d} و{h}', minus: 'ناقص {t}' },
+    ckb: { d: '{n} ڕۆژ', d1: '1 ڕۆژ', h: '{n} کاتژمێر', h1: '1 کاتژمێر', and: '{d} و {h}', minus: 'سالب {t}' }
+  };
+  window.hrDaysWords = function (n, lang) {
+    if (n == null || n === '' || !isFinite(Number(n))) return '—';
+    if (!lang) { try { lang = window.hrFieldLang(); } catch (e) {} }
+    var w = W[lang] || W.en;
+    var total = Math.round(Math.abs(Number(n)) * 8);
+    var d = Math.floor(total / 8), h = total % 8;
+    var dt = d === 1 ? w.d1 : w.d.replace('{n}', d);
+    var ht = h === 1 ? w.h1 : w.h.replace('{n}', h);
+    var t = !h ? dt : !d ? ht : w.and.replace('{d}', dt).replace('{h}', ht);
+    return Number(n) < 0 && total ? w.minus.replace('{t}', t) : t;
+  };
+
+  function hint(input) {
+    var p = document.getElementById('hrDaysHint');
+    if (!p) {
+      p = document.createElement('p');
+      p.id = 'hrDaysHint';
+      p.style.cssText = 'margin:4px 0 10px;font-size:12px;color:var(--text-soft);';
+      input.insertAdjacentElement('afterend', p);
+      input.addEventListener('input', function () { hint(input); });
+      input.addEventListener('change', function () {
+        // "17 days 6 hours" typed in words becomes 17.75, the number the page saves.
+        var m = input.value.trim().match(/^(-|minus )?\s*(\d+)\s*d[a-z]*[\s,]*(?:and\s+)?(?:([0-7])\s*h[a-z]*)?$/i);
+        if (m) input.value = String((m[1] ? -1 : 1) * (Number(m[2]) + Number(m[3] || 0) / 8));
+        hint(input);
+      });
+    }
+    var v = input.value.trim();
+    p.textContent = (v && isFinite(Number(v)) ? '= ' + window.hrDaysWords(v, 'en') + '. ' : '') + 'You can type 17.75 or 17 days 6 hours.';
+  }
+
+  window.hrInstallDaysWords_ = function () {
+    if (typeof window.hrFmtDays_ === 'function') window.hrFmtDays_ = function (n) { return window.hrDaysWords(n); };
+    if (typeof window.hrReportDays_ === 'function') window.hrReportDays_ = function (n) { return window.hrDaysWords(n, 'en'); };
+    var edit = window.hrEditEmployee_;
+    if (typeof edit !== 'function' || edit.__days) return;
+    var wrapped = function (code) {
+      var out = edit.apply(this, arguments);
+      var input = document.getElementById('hrEmpEditDays');
+      if (!input) return out;
+      var list = typeof _hrEmployees !== 'undefined' && Array.isArray(_hrEmployees) ? _hrEmployees : [];
+      var p = code ? list.filter(function (x) { return String(x.code) === String(code); })[0] : null;
+      input.value = p && p.daysBalance != null && p.daysBalance !== '' ? String(p.daysBalance) : '';
+      hint(input);
+      return out;
+    };
+    wrapped.__days = true;
+    window.hrEditEmployee_ = wrapped;
+  };
 })();

@@ -121,6 +121,8 @@
     if (w) w.remove();
   }
 
+  function daysText(n) { return typeof window.hrDaysWords === 'function' ? window.hrDaysWords(n, 'en') : n + ' days'; }
+
   function btnCss(primary) {
     return 'border:1px solid ' + (primary ? '#8d015d' : '#e6cddc') + ';background:' + (primary ? '#8d015d' : '#faf6f8') +
       ';color:' + (primary ? '#fff' : '#8d015d') + ';border-radius:50px;padding:6px 14px;font-weight:700;cursor:pointer;' +
@@ -156,7 +158,7 @@
     }
 
     h += '<div style="color:#5b6478;font-size:13px;margin:-4px 0 12px;">' + esc([p.code, p.job, p.department].filter(Boolean).join(' · ')) +
-      (p.daysBalance != null ? ' · <strong style="color:#232a3d;">' + esc(p.daysBalance) + ' days left</strong>' : '') + '</div>';
+      (p.daysBalance != null ? ' · <strong style="color:#232a3d;">' + esc(daysText(p.daysBalance)) + ' left</strong>' : '') + '</div>';
 
     // month header
     h += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
@@ -248,7 +250,7 @@
       }).join('') + '</div>';
     }
     h += '<p style="margin:12px 0 0;color:#5b6478;font-size:13px;">Approved leave in ' + state.year + ': <strong style="color:#232a3d;">' +
-      (Math.round(yearDays * 10) / 10) + ' day' + (yearDays === 1 ? '' : 's') + '</strong> · Only papers the director confirmed are shown.</p>';
+      daysText(yearDays) + '</strong> · Only papers the director confirmed are shown.</p>';
 
     card.innerHTML = h;
   }
