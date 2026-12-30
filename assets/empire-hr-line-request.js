@@ -1,5 +1,5 @@
 /* Request leave tab — 2026-12-30 (E2 only for now).
- * Line manager: picks one of their own employees, the type of leave, the dates and full days / half day / hours,
+ * Line manager: picks one of their own employees, the type of leave, the dates and days (also 2.5 days, or 2 days and 3 hours) / half day / hours,
  * and sends it to HR. The manager's e-signature goes on the paper by itself.
  * HR staff: see the waiting requests with the HR-F-06 paper already filled, and approve (→ director) or reject.
  * Server: empire-api listHrLineRequests / addHrLineRequest / decideHrLineRequest (handlers_hr_line_request.ts).
@@ -32,9 +32,9 @@
       wrong: 'Something went wrong.', helpLine: 'Tap an employee, choose the leave and send it to HR. Your e-signature is added for you.',
       helpHr: 'Requests from line managers. The paper is already filled in. Approve sends it to the director.',
       myEmployees: 'My employees', noPeople: 'No employees are assigned to you.', searchPh: 'Search name or code', noMatch: 'No employee matches.',
-      daysLeft: 'Days left: {n}', type: 'Type of leave', other: 'What kind of leave?', howLong: 'How long?', unit_days: 'Full days', unit_half: 'Half day',
-      unit_hours: 'Hours', date: 'Date', from: 'From', to: 'To', days: 'Number of days',
-      daysHint: 'Every day between the two dates is counted. Lower it if some are days off.', hours: 'How many hours?', hoursHint: '8 hours = 1 day',
+      daysLeft: 'Days left: {n}', type: 'Type of leave', other: 'What kind of leave?', howLong: 'How long?', unit_days: 'Days', unit_half: 'Half day',
+      unit_hours: 'Hours', date: 'Date', from: 'From', to: 'To', days: 'Full days',
+      daysHint: 'Every day between the two dates is counted. Lower the full days if some are days off.', hours: 'How many hours?', hoursHint: '8 hours = 1 day',
       send: 'Send to HR', sending: 'Sending…', cancel: 'Cancel', cfSend: 'Send this leave request to HR?', sent: 'Sent to HR.',
       myRequests: 'My requests', none: 'No requests yet.', waitingHr: 'Requests waiting for HR', noneWaiting: 'No requests are waiting.',
       st_pending_hr: 'Waiting for HR', st_pending_director: 'HR approved, waiting for director', st_done: 'Director confirmed',
@@ -45,7 +45,8 @@
       err_not_on_list: 'Your login is not on the Employees list, so your employees cannot be shown. Ask HR.',
       err_missing_signature: 'Your e-signature is not on this account yet. Ask admin to upload it on Users.',
       err_bad_start: 'Choose the start date.', err_bad_end: 'Choose the end date.', err_end_before_start: 'The end date is before the start date.',
-      err_bad_days: 'The number of days does not match the dates.', err_bad_other: 'Write what kind of leave it is.', err_missing_reason: 'Write why you reject it.',
+      err_bad_days: 'The dates cover {n} day(s), but you asked for more. Change the To date or the number of days.', err_no_full: 'Write how many full days (1 or more), or choose Half day or Hours at the top.', err_bad_part: 'Choose morning or afternoon.', err_bad_hours: 'Choose how many hours.',
+      extra: 'Plus part of a day?', ex_none: 'No', ex_half: 'Half day', ex_hours: 'Hours', whichHalf: 'Which half of the day?', am: 'Morning', pm: 'Afternoon', total: 'Total: {n}', oneHalfDay: '1.5 day', dayHours: '{d} and {h}', err_bad_other: 'Write what kind of leave it is.', err_missing_reason: 'Write why you reject it.',
       err_bad_status: 'This leave request was already decided.', err_not_your_team: 'You can request leave only for your own employees.'
     },
     ar: {
@@ -53,8 +54,8 @@
       wrong: 'حدث خطأ.', helpLine: 'اضغط على الموظف، اختر الإجازة وأرسلها إلى الموارد البشرية. يُضاف توقيعك تلقائياً.',
       helpHr: 'طلبات من المدراء المباشرين. الورقة معبأة مسبقاً. الموافقة ترسلها إلى المدير.',
       myEmployees: 'موظفيّ', noPeople: 'لا يوجد موظفون تابعون لك.', searchPh: 'ابحث بالاسم أو الرمز', noMatch: 'لا يوجد موظف مطابق.',
-      daysLeft: 'الأيام المتبقية: {n}', type: 'نوع الإجازة', other: 'ما نوع الإجازة؟', howLong: 'كم المدة؟', unit_days: 'أيام كاملة', unit_half: 'نصف يوم',
-      unit_hours: 'ساعات', date: 'التاريخ', from: 'من', to: 'إلى', days: 'عدد الأيام',
+      daysLeft: 'الأيام المتبقية: {n}', type: 'نوع الإجازة', other: 'ما نوع الإجازة؟', howLong: 'كم المدة؟', unit_days: 'أيام', unit_half: 'نصف يوم',
+      unit_hours: 'ساعات', date: 'التاريخ', from: 'من', to: 'إلى', days: 'أيام كاملة',
       daysHint: 'تُحسب كل الأيام بين التاريخين. قلّل العدد إذا كان بينها أيام عطلة.', hours: 'كم ساعة؟', hoursHint: '8 ساعات = يوم واحد',
       send: 'إرسال إلى الموارد البشرية', sending: 'جارٍ الإرسال…', cancel: 'إلغاء', cfSend: 'إرسال طلب الإجازة هذا إلى الموارد البشرية؟', sent: 'أُرسل إلى الموارد البشرية.',
       myRequests: 'طلباتي', none: 'لا توجد طلبات بعد.', waitingHr: 'طلبات بانتظار الموارد البشرية', noneWaiting: 'لا توجد طلبات بالانتظار.',
@@ -66,7 +67,8 @@
       err_not_on_list: 'حسابك غير موجود في قائمة الموظفين، لذلك لا يمكن عرض موظفيك. راجع الموارد البشرية.',
       err_missing_signature: 'توقيعك الإلكتروني غير موجود في هذا الحساب بعد. اطلب من المسؤول رفعه.',
       err_bad_start: 'اختر تاريخ البداية.', err_bad_end: 'اختر تاريخ النهاية.', err_end_before_start: 'تاريخ النهاية قبل تاريخ البداية.',
-      err_bad_days: 'عدد الأيام لا يطابق التاريخين.', err_bad_other: 'اكتب نوع الإجازة.', err_missing_reason: 'اكتب سبب الرفض.',
+      err_bad_days: 'التاريخان يغطيان {n} يوم فقط، وطلبت أكثر. غيّر تاريخ النهاية أو عدد الأيام.', err_no_full: 'اكتب عدد الأيام الكاملة (1 أو أكثر)، أو اختر نصف يوم أو ساعات في الأعلى.', err_bad_part: 'اختر صباحاً أو بعد الظهر.', err_bad_hours: 'اختر عدد الساعات.',
+      extra: 'مع جزء من يوم؟', ex_none: 'لا', ex_half: 'نصف يوم', ex_hours: 'ساعات', whichHalf: 'أي نصف من اليوم؟', am: 'صباحاً', pm: 'بعد الظهر', total: 'المجموع: {n}', oneHalfDay: 'يوم ونصف', dayHours: '{d} و{h}', err_bad_other: 'اكتب نوع الإجازة.', err_missing_reason: 'اكتب سبب الرفض.',
       err_bad_status: 'تم البت في هذا الطلب من قبل.', err_not_your_team: 'يمكنك طلب إجازة لموظفيك فقط.'
     },
     ckb: {
@@ -74,8 +76,8 @@
       wrong: 'هەڵەیەک ڕوویدا.', helpLine: 'کارمەندێک هەڵبژێرە، مۆڵەتەکە دیاری بکە و بینێرە بۆ HR. واژۆکەت خۆکارانە زیاد دەکرێت.',
       helpHr: 'داواکاری بەڕێوەبەرانی ڕاستەوخۆ. فۆڕمەکە پڕکراوەتەوە. پەسەندکردن دەینێرێت بۆ بەڕێوەبەر.',
       myEmployees: 'کارمەندەکانم', noPeople: 'هیچ کارمەندێک بۆ تۆ دیاری نەکراوە.', searchPh: 'گەڕان بە ناو یان کۆد', noMatch: 'هیچ کارمەندێک نەدۆزرایەوە.',
-      daysLeft: 'ڕۆژی ماوە: {n}', type: 'جۆری مۆڵەت', other: 'چ جۆرە مۆڵەتێکە؟', howLong: 'بۆ چەند کات؟', unit_days: 'ڕۆژی تەواو', unit_half: 'نیو ڕۆژ',
-      unit_hours: 'کاتژمێر', date: 'بەروار', from: 'لە', to: 'بۆ', days: 'ژمارەی ڕۆژەکان',
+      daysLeft: 'ڕۆژی ماوە: {n}', type: 'جۆری مۆڵەت', other: 'چ جۆرە مۆڵەتێکە؟', howLong: 'بۆ چەند کات؟', unit_days: 'ڕۆژ', unit_half: 'نیو ڕۆژ',
+      unit_hours: 'کاتژمێر', date: 'بەروار', from: 'لە', to: 'بۆ', days: 'ڕۆژی تەواو',
       daysHint: 'هەموو ڕۆژەکانی نێوان دوو بەروارەکە دەژمێردرێن. ئەگەر پشوویان تێدایە کەمی بکەوە.', hours: 'چەند کاتژمێر؟', hoursHint: '8 کاتژمێر = 1 ڕۆژ',
       send: 'ناردن بۆ HR', sending: 'دەنێردرێت…', cancel: 'پاشگەزبوونەوە', cfSend: 'ئەم داواکاری مۆڵەتە بنێردرێت بۆ HR؟', sent: 'نێردرا بۆ HR.',
       myRequests: 'داواکارییەکانم', none: 'هێشتا هیچ داواکارییەک نییە.', waitingHr: 'داواکارییەکانی چاوەڕوانی HR', noneWaiting: 'هیچ داواکارییەک چاوەڕوان نییە.',
@@ -87,7 +89,8 @@
       err_not_on_list: 'هەژمارەکەت لە لیستی کارمەندان نییە، بۆیە کارمەندەکانت پیشان نادرێن. پرسیار لە HR بکە.',
       err_missing_signature: 'واژۆی ئەلیکترۆنیت هێشتا لەم هەژمارەدا نییە. داوا لە ئەدمین بکە بایبکات.',
       err_bad_start: 'بەرواری دەستپێک هەڵبژێرە.', err_bad_end: 'بەرواری کۆتایی هەڵبژێرە.', err_end_before_start: 'بەرواری کۆتایی پێش بەرواری دەستپێکە.',
-      err_bad_days: 'ژمارەی ڕۆژەکان لەگەڵ بەروارەکان ناگونجێت.', err_bad_other: 'جۆری مۆڵەتەکە بنووسە.', err_missing_reason: 'هۆکاری ڕەتکردنەوە بنووسە.',
+      err_bad_days: 'بەروارەکان تەنها {n} ڕۆژن، بەڵام زیاترت داوا کردووە. بەرواری کۆتایی یان ژمارەی ڕۆژەکان بگۆڕە.', err_no_full: 'ژمارەی ڕۆژی تەواو بنووسە (1 یان زیاتر)، یان لە سەرەوە نیو ڕۆژ یان کاتژمێر هەڵبژێرە.', err_bad_part: 'بەیانی یان دوای نیوەڕۆ هەڵبژێرە.', err_bad_hours: 'ژمارەی کاتژمێرەکان هەڵبژێرە.',
+      extra: 'لەگەڵ بەشێک لە ڕۆژێک؟', ex_none: 'نەخێر', ex_half: 'نیو ڕۆژ', ex_hours: 'کاتژمێر', whichHalf: 'کام نیوەی ڕۆژ؟', am: 'بەیانی', pm: 'دوای نیوەڕۆ', total: 'کۆی گشتی: {n}', oneHalfDay: '1.5 ڕۆژ', dayHours: '{d} و {h}', err_bad_other: 'جۆری مۆڵەتەکە بنووسە.', err_missing_reason: 'هۆکاری ڕەتکردنەوە بنووسە.',
       err_bad_status: 'پێشتر بڕیار لەسەر ئەم داواکارییە دراوە.', err_not_your_team: 'تەنها بۆ کارمەندەکانی خۆت دەتوانیت داوای مۆڵەت بکەیت.'
     }
   };
@@ -121,12 +124,38 @@
     var x = Date.parse(a + 'T00:00:00Z'), y = Date.parse(b + 'T00:00:00Z');
     return isNaN(x) || isNaN(y) ? 0 : Math.round((y - x) / 86400000) + 1;
   }
+  function dayText(n) { n = Number(n); return n === 1 ? T('oneDay') : n === 1.5 ? T('oneHalfDay') : T('nDays', { n: n }); }
+  function hourText(n) { return Number(n) === 1 ? T('oneHour') : T('nHours', { n: Number(n) }); }
+  /* The box on the paper is English; this shows the same amount in the user's language. */
   function amountText(daysOut) {
     var s = String(daysOut || '');
-    if (/^half/i.test(s)) return T('halfDay');
-    var h = s.match(/\(([\d.]+) hours?\)/);
-    if (h) return Number(h[1]) === 1 ? T('oneHour') : T('nHours', { n: h[1] });
-    return s === '1' ? T('oneDay') : T('nDays', { n: s });
+    var part = /morning/.test(s) ? ' (' + T('am') + ')' : /afternoon/.test(s) ? ' (' + T('pm') + ')' : '';
+    if (/^half/i.test(s)) return T('halfDay') + part;
+    var m = s.match(/\((\d+) days? ([\d.]+) hours?\)/);
+    if (m) return T('dayHours', { d: dayText(m[1]), h: hourText(m[2]) });
+    m = s.match(/\(([\d.]+) hours?\)/);
+    if (m) return hourText(m[1]);
+    m = s.match(/^[\d.]+/);
+    return m ? dayText(m[0]) + part : s;
+  }
+  /* What the form asks for, in the same words as amountText. */
+  function formAmount(f) {
+    var part = f.part ? ' (' + T(f.part) + ')' : '';
+    if (f.unit === 'half') return T('halfDay') + part;
+    if (f.unit === 'hours') return hourText(f.hours);
+    var n = Number(f.days) || 0;
+    if (f.extra === 'half') return dayText(n + 0.5) + part;
+    if (f.extra === 'hours') return T('dayHours', { d: dayText(n), h: hourText(f.hours) });
+    return dayText(n);
+  }
+  function addDay(iso) { return new Date(Date.parse(iso + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10); }
+  /* Full days follow the dates; the half day or hours use one of the dates. */
+  function fitDays(f) {
+    if (!f.startDate || !f.endDate) return;
+    var room = f.extra === 'none' ? 0 : 1;
+    if (room && span(f.startDate, f.endDate) === 1) f.endDate = addDay(f.startDate);
+    var n = span(f.startDate, f.endDate);
+    if (n > 0) f.days = String(n - room);
   }
   function whenText(r) {
     var a = niceDate(r.startDate);
@@ -151,8 +180,9 @@
       P + '.la-form{border:1px solid #8d015d;border-top:0;border-radius:0 0 10px 10px;margin:0 0 8px;padding:14px 12px 12px;background:#fff}' +
       P + '.la-form label,' + P + '.la-lab{display:block;font-size:13px;font-weight:600;color:#444;margin:0 0 10px}' +
       P + '.la-in{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border:1px solid #ccc;border-radius:10px;font:inherit;font-size:16px;font-weight:400;background:#fff;color:#222}' +
-      P + 'select.la-in{appearance:auto;-webkit-appearance:auto;height:46px}' + P + 'input[type=date].la-in{padding:10px 8px;font-size:15px;min-width:0}' +
-      P + '.la-two{display:flex;gap:8px}' + P + '.la-two label{flex:1;min-width:0}' +
+      P + 'select.la-in{appearance:auto;-webkit-appearance:auto;height:46px}' + P + 'input[type=date].la-in{appearance:none;-webkit-appearance:none;padding:10px 8px;font-size:15px;min-width:0;max-width:100%;min-height:46px}' +
+      P + '.la-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}' + '@media (max-width:480px){' + P + '.la-two{grid-template-columns:minmax(0,1fr)}}' +
+      P + '.la-total{font-weight:700;color:#3b0a2c;margin:0 0 6px}' +
       P + '.la-hint{font-size:12px;color:#666;margin:-6px 0 10px}' +
       P + '.la-seg{display:flex;border:1px solid #ccc;border-radius:10px;overflow:hidden;margin-top:4px}' +
       P + '.la-seg button{all:unset;box-sizing:border-box;flex:1;cursor:pointer;padding:10px 6px;text-align:center;font-weight:600;color:#555}' +
@@ -293,6 +323,10 @@
     }
     var d = _s.data;
     var h = '';
+    // On a phone the top of the page is out of sight: an error is shown next to the button that was pressed.
+    var near = !_s.msgOk && (_s.open || _s.reject);
+    _s.near = near ? msg : '';
+    if (near) msg = '';
     if (d.isStaff) h += '<p class="hr-tab-help">' + esc(T('helpHr')) + '</p>' + alertBar();
     else h += '<p class="hr-tab-help">' + esc(T('helpLine')) + '</p>';
     h += msg;
@@ -336,22 +370,27 @@
       return '<option value="' + esc(t) + '"' + (t === f.leaveType ? ' selected' : '') + '>' + esc(typeText(t)) + '</option>';
     }).join('') + '</select></label>';
     if (f.leaveType === 'Other') h += '<label>' + esc(T('other')) + '<input class="la-in" maxlength="80" data-la-in="leaveOther" value="' + esc(f.leaveOther) + '"></label>';
-    h += '<div class="la-lab">' + esc(T('howLong')) + '<div class="la-seg">' + ['days', 'half', 'hours'].map(function (u) {
-      return '<button type="button" data-la="unit" data-u="' + u + '" aria-pressed="' + (f.unit === u) + '" class="' + (f.unit === u ? 'on' : '') + '">' + esc(T('unit_' + u)) + '</button>';
-    }).join('') + '</div></div>';
+    var seg = function (label, what, opts, now) {
+      return '<div class="la-lab">' + esc(T(label)) + '<div class="la-seg">' + opts.map(function (o) {
+        return '<button type="button" data-la="' + what + '" data-u="' + o[0] + '" aria-pressed="' + (now === o[0]) + '" class="' + (now === o[0] ? 'on' : '') + '">' + esc(T(o[1])) + '</button>';
+      }).join('') + '</div></div>';
+    };
+    var half = seg('whichHalf', 'part', [['am', 'am'], ['pm', 'pm']], f.part);
+    var hours = '<label>' + esc(T('hours')) + '<select class="la-in" data-la-in="hours">' + HOURS.map(function (n) {
+      return '<option' + (String(n) === String(f.hours) ? ' selected' : '') + '>' + n + '</option>';
+    }).join('') + '</select></label><p class="la-hint">' + esc(T('hoursHint')) + '</p>';
+    h += seg('howLong', 'unit', [['days', 'unit_days'], ['half', 'unit_half'], ['hours', 'unit_hours']], f.unit);
     if (f.unit === 'days') {
       h += '<div class="la-two">' + date('startDate', 'from') + date('endDate', 'to', f.startDate) + '</div>' +
-        '<label>' + esc(T('days')) + '<input type="number" class="la-in" min="0.5" step="0.5" max="' + span(f.startDate, f.endDate) + '" inputmode="decimal" data-la-in="days" value="' + esc(f.days) + '"></label>' +
-        '<p class="la-hint">' + esc(T('daysHint')) + '</p>';
+        '<label>' + esc(T('days')) + '<input type="number" class="la-in" min="1" step="0.5" inputmode="decimal" data-la-in="days" value="' + esc(f.days) + '"></label>' +
+        '<p class="la-hint">' + esc(T('daysHint')) + '</p>' +
+        seg('extra', 'extra', [['none', 'ex_none'], ['half', 'ex_half'], ['hours', 'ex_hours']], f.extra) +
+        (f.extra === 'half' ? half : f.extra === 'hours' ? hours : '') +
+        '<p class="la-total" role="status">' + esc(T('total', { n: formAmount(f) })) + '</p>';
     } else {
-      h += date('startDate', 'date');
-      if (f.unit === 'hours') {
-        h += '<label>' + esc(T('hours')) + '<select class="la-in" data-la-in="hours">' + HOURS.map(function (n) {
-          return '<option' + (String(n) === String(f.hours) ? ' selected' : '') + '>' + n + '</option>';
-        }).join('') + '</select></label><p class="la-hint">' + esc(T('hoursHint')) + '</p>';
-      }
+      h += date('startDate', 'date') + (f.unit === 'half' ? half : hours);
     }
-    return h + '<div class="la-acts"><button type="button" class="la-btn pri grow" data-la="send"' + (_s.busy ? ' disabled' : '') + '>' + esc(T(_s.busy ? 'sending' : 'send')) + '</button>' +
+    return h + (_s.reject ? '' : _s.near) + '<div class="la-acts"><button type="button" class="la-btn pri grow" data-la="send"' + (_s.busy ? ' disabled' : '') + '>' + esc(T(_s.busy ? 'sending' : 'send')) + '</button>' +
       '<button type="button" class="la-btn" data-la="close">' + esc(T('cancel')) + '</button></div></div>';
   }
 
@@ -389,7 +428,7 @@
       var shown = _s.paper === r.id;
       h += reqTop(r) + '<div class="la-line">' + esc(T('by', { name: r.lineManagerName })) + '</div>';
       if (_s.reject && _s.reject.id === r.id) {
-        h += '<textarea class="la-in" style="margin-top:10px" rows="2" maxlength="300" data-la-in="reason" aria-label="' + esc(T('whyPh')) + '" placeholder="' + esc(T('whyPh')) + '">' + esc(_s.reject.reason) + '</textarea>' +
+        h += '<textarea class="la-in" style="margin-top:10px" rows="2" maxlength="300" data-la-in="reason" aria-label="' + esc(T('whyPh')) + '" placeholder="' + esc(T('whyPh')) + '">' + esc(_s.reject.reason) + '</textarea>' + _s.near +
           '<div class="la-acts"><button type="button" class="la-btn no grow" data-la="rejectGo"' + id + dis + '>' + esc(T('rejectGo')) + '</button>' +
           '<button type="button" class="la-btn" data-la="rejectClose"' + dis + '>' + esc(T('back')) + '</button></div>';
       } else {
@@ -460,12 +499,15 @@
   function formError(f) {
     if (f.leaveType === 'Other' && !f.leaveOther.trim()) return 'err_bad_other';
     if (!f.startDate) return 'err_bad_start';
-    if (f.unit !== 'days') return '';
+    if (f.unit === 'half') return f.part ? '' : 'err_bad_part';
+    if (f.unit === 'hours') return '';
     if (!f.endDate) return 'err_bad_end';
     var n = span(f.startDate, f.endDate);
     if (n < 1) return 'err_end_before_start';
     var days = Number(f.days);
-    return !(days >= 0.5) || days > n || days * 2 !== Math.round(days * 2) ? 'err_bad_days' : '';
+    if (!(days >= 1) || days !== Math.round(days)) return 'err_no_full';
+    if (days + (f.extra === 'none' ? 0 : 1) > n) return 'err_bad_days';
+    return f.extra === 'half' && !f.part ? 'err_bad_part' : '';
   }
 
   document.addEventListener('click', function (ev) {
@@ -478,21 +520,29 @@
     else if (what === 'pick') {
       var code = t.getAttribute('data-code');
       _s.open = _s.open === code ? '' : code;
-      _s.form = { id: newId(), leaveType: 'Annual Leave', leaveOther: '', unit: 'days', startDate: today(), endDate: today(), days: '1', hours: '2' };
+      _s.form = { id: newId(), leaveType: 'Annual Leave', leaveOther: '', unit: 'days', extra: 'none', part: '', startDate: today(), endDate: today(), days: '1', hours: '2' };
       _s.msg = '';
       render();
-    } else if (what === 'unit') { _s.form.unit = t.getAttribute('data-u'); render(); }
+    } else if (what === 'unit') { _s.form.unit = t.getAttribute('data-u'); _s.msg = ''; render(); }
+    else if (what === 'part') { _s.form.part = t.getAttribute('data-u'); _s.msg = ''; render(); }
+    else if (what === 'extra') {
+      var had = _s.form.extra !== 'none';
+      _s.form.extra = t.getAttribute('data-u');
+      if (had !== (_s.form.extra !== 'none')) fitDays(_s.form);
+      _s.msg = '';
+      render();
+    }
     else if (what === 'send') {
       var f = _s.form;
       var bad = formError(f);
-      if (bad) { say(T(bad), false); return; }
+      if (bad) { say(T(bad, { n: span(f.startDate, f.endDate) }), false); return; }
       var p = _s.data.people.filter(function (x) { return x.code === _s.open; })[0];
-      var len = f.unit === 'half' ? T('halfDay') : f.unit === 'hours' ? amountText('x (' + f.hours + ' hours)') : amountText(String(Number(f.days)));
+      var len = formAmount(f);
       var when = whenText({ startDate: f.startDate, endDate: f.unit === 'days' ? f.endDate : f.startDate });
       if (!confirm(T('cfSend') + '\n\n' + p.name + '\n' + typeText(f.leaveType) + ' · ' + len + '\n' + when)) return;
       run({
         action: 'addHrLineRequest', requestId: f.id, empCode: p.code, leaveType: f.leaveType, leaveOther: f.leaveOther,
-        unit: f.unit, startDate: f.startDate, endDate: f.endDate, days: f.days, hours: f.hours
+        unit: f.unit, startDate: f.startDate, endDate: f.endDate, days: f.days, hours: f.hours, extra: f.extra, part: f.part
       }, T('sent'), function (d) {
         _s.open = '';
         _s.data.mine = [d.row].concat(_s.data.mine.filter(function (r) { return r.id !== d.row.id; }));
@@ -533,11 +583,22 @@
     }
     if (!_s.form) return;
     _s.form[k] = t.value;
+    _s.msg = ''; // the old error no longer fits what is typed
+    var old = document.querySelector('#' + PANE_ID + ' .la-form .la-msg');
+    if (old) old.remove();
+    var total = document.querySelector('#' + PANE_ID + ' .la-total');
+    if (total) total.textContent = T('total', { n: formAmount(_s.form) });
     if (ev.type !== 'change') return;
+    // "2.5" typed as full days means 2 full days and a half day.
+    if (k === 'days' && Number(t.value) > 1 && Number(t.value) % 1 === 0.5) {
+      _s.form.days = String(Math.floor(Number(t.value)));
+      _s.form.extra = 'half';
+      render();
+      return;
+    }
     if (k === 'startDate' || k === 'endDate') {
       if (k === 'startDate' && _s.form.startDate > _s.form.endDate) _s.form.endDate = _s.form.startDate;
-      var n = span(_s.form.startDate, _s.form.endDate);
-      if (n > 0) _s.form.days = String(n);
+      fitDays(_s.form);
       render();
     } else if (k === 'leaveType') render();
   }
