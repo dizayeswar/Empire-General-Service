@@ -133,7 +133,7 @@
     if (/^half/i.test(s)) return T('halfDay') + part;
     var m = s.match(/(\d+) days? (?:and )?([\d.]+) hours?/);
     if (m) return T('dayHours', { d: dayText(m[1]), h: hourText(m[2]) });
-    m = s.match(/\(([\d.]+) hours?\)/);
+    m = s.match(/([\d.]+) hours?/);
     if (m) return hourText(m[1]);
     m = s.match(/^[\d.]+/);
     return m ? dayText(m[0]) + part : s;
@@ -353,7 +353,7 @@
     if (!shown.length) h += '<p>' + esc(T('noMatch')) + '</p>';
     shown.forEach(function (p) {
       var on = _s.open === p.code;
-      var left = p.daysBalance == null ? '' : T('daysLeft', { n: p.daysBalance });
+      var left = p.daysBalance == null ? '' : T('daysLeft', { n: typeof window.hrDaysWords === 'function' ? window.hrDaysWords(p.daysBalance) : p.daysBalance });
       h += '<button type="button" class="la-person' + (on ? ' on' : '') + '" aria-expanded="' + on + '" data-la="pick" data-code="' + esc(p.code) + '"><span><strong>' + esc(p.name) + '</strong><small>' +
         esc([p.code, p.job, left].filter(Boolean).join(' · ')) + '</small></span><span class="la-plus">' + (on ? '−' : '+') + '</span></button>';
       if (on) h += askForm(d);

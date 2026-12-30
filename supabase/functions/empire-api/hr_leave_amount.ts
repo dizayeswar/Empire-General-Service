@@ -1,8 +1,7 @@
 /** How long a line manager's leave request is, checked and written for the "days out" box of the paper:
- *    "1 day", "3 days", "Half day (morning)", "2.5 days (half day: afternoon)",
- *    "0.3 day (2 hours)", "2 days and 3 hours".
- *  The days-left code (parseLeaveDays) reads the FIRST number as days ("2 hours" alone would take 2 days), so the
- *  total in days comes first. Only "2 days and 3 hours" is read whole, by daysAndHours below (= 2.4 days). A working day is 8 hours, and days left are kept to one decimal. */
+ *    "1 day", "3 days", "Half day (morning)", "2.5 days (half day: afternoon)", "2 hours", "2 days and 3 hours".
+ *  leaveDaysOf reads those words back as days. A working day is 8 hours. Days are kept exact
+ *  (2 hours = 0.25) and shown as "17 days and 6 hours" (user, 2026-12-30). */
 export const HOURS_PER_DAY = 8;
 
 type Amount =
@@ -21,12 +20,46 @@ function dayNumber(raw: unknown): number | null {
 export function dayWords(n: number): string {
   return n + (n < 2 ? " day" : " days");
 }
-/** Requests sent with the first wordings of 2026-12-30, "1" or "5.3 days (5 days 2.5 hours)": write them the new way. */
+/** Requests sent with the first wordings of 2026-12-30, "1", "0.3 day (2 hours)" or "5.3 days (5 days 2.5 hours)":
+ *  write them the new way. Any other text stays as it is. */
 export function withDayWord(daysOut: unknown): string {
   const s = String(daysOut ?? "").trim();
-  const m = s.match(/^[\d.]+ days? \((\d+ days?) ([\d.]+ hours?)\)$/);
-  if (m) return m[1] + " and " + m[2];
+  const m = s.match(/^[\d.]+ days? \((?:(\d+ days?) )?([\d.]+ hours?)\)$/);
+  if (m) return m[1] ? m[1] + " and " + m[2] : m[2];
   return /^\d+(\.\d+)?$/.test(s) ? dayWords(Number(s)) : s;
+}
+/** Exact enough for hours (1 hour = 0.125) without long tails like 17.749999. */
+export function roundDays(n: number): number {
+  return Math.round(n * 10000) / 10000;
+}
+/** The days a paper takes. 0 when the text has no number. */
+export function leaveDaysOf(daysOut: unknown): number {
+  const s = withDayWord(daysOut).toLowerCase();
+  if (/^half\b/.test(s)) return 0.5;
+  const m = s.match(/^(?:(\d+) days? and )?(\d+(?:\.\d+)?) hours?$/);
+  if (m) return roundDays(Number(m[1] || 0) + Number(m[2]) / HOURS_PER_DAY);
+  const d = s.match(/\d+(?:\.\d+)?/);
+  return d ? roundDays(Number(d[0])) : 0;
+}
+/** What papers took before 2026-12-31: the first number, to one decimal ("2 hours" took 2 days).
+ *  Only for giving back days of a paper with no saved __daysTaken. */
+export function leaveDaysOldRule(daysOut: unknown): number {
+  const s = String(daysOut || "").trim().toLowerCase();
+  if (/^half\b/.test(s)) return 0.5;
+  const d = s.match(/\d+(?:\.\d+)?/);
+  return d ? Math.round(Number(d[0]) * 10) / 10 : 0;
+}
+/** 17.75 → "17 days and 6 hours". An old balance like 17.3 shows the nearest hour. */
+export function daysLeftWords(n: number | null | undefined): string {
+  if (n == null) return "";
+  const total = Math.round(Math.abs(n) * HOURS_PER_DAY);
+  const d = Math.floor(total / HOURS_PER_DAY);
+  const h = total % HOURS_PER_DAY;
+  const text = h ? (d ? dayCount(d) + " and " : "") + hourWords(h) : dayCount(d);
+  return (n < 0 && total ? "minus " : "") + text;
+}
+function dayCount(d: number): string {
+  return d + (d === 1 ? " day" : " days");
 }
 /** Whole hours only, 1 to 7 (user, 2026-12-30). */
 function hoursOf(raw: unknown): number | null {
@@ -35,14 +68,6 @@ function hoursOf(raw: unknown): number | null {
 }
 function hourWords(h: number): string {
   return h + (h === 1 ? " hour" : " hours");
-}
-function hoursAsDays(h: number): number {
-  return Math.round((h / HOURS_PER_DAY) * 10) / 10;
-}
-/** "5 days and 2.5 hours" → 5.3 days; null for any other text. */
-export function daysAndHours(text: unknown): number | null {
-  const m = String(text ?? "").trim().toLowerCase().match(/^(\d+) days? and (\d+(?:\.\d+)?) hours?$/);
-  return m ? Math.round((Number(m[1]) + hoursAsDays(Number(m[2]))) * 10) / 10 : null;
 }
 const BAD_HOURS = { ok: false as const, error: "bad_hours", message: "Choose whole hours, from 1 to 7." };
 const BAD_PART = {
@@ -64,8 +89,7 @@ export function leaveAmountText(body: Record<string, unknown>): Amount {
   if (unit === "hours") {
     const h = hoursOf(body.hours);
     if (h == null) return BAD_HOURS;
-    const days = hoursAsDays(h);
-    return { ok: true, start, end: start, text: dayWords(days) + " (" + hourWords(h) + ")", days };
+    return { ok: true, start, end: start, text: hourWords(h), days: h / HOURS_PER_DAY };
   }
   if (unit !== "days") return { ok: false, error: "bad_unit", message: "Choose full days, half day or hours." };
   const end = String(body.endDate ?? "").trim();
@@ -89,6 +113,5 @@ export function leaveAmountText(body: Record<string, unknown>): Amount {
   if (extra !== "hours") return { ok: false, error: "bad_unit", message: "Choose half day or hours." };
   const h = hoursOf(body.hours);
   if (h == null) return BAD_HOURS;
-  const days = Math.round((n + hoursAsDays(h)) * 10) / 10;
-  return { ok: true, start, end, text: dayWords(n) + " and " + hourWords(h), days };
+  return { ok: true, start, end, text: dayWords(n) + " and " + hourWords(h), days: n + h / HOURS_PER_DAY };
 }

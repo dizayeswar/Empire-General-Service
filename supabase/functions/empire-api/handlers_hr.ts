@@ -13,7 +13,7 @@ import {
   normalizeWorkerId,
   parseModuleAccess,
 } from "./helpers.ts";
-import { daysAndHours } from "./hr_leave_amount.ts";
+import { daysLeftWords, leaveDaysOf, leaveDaysOldRule, roundDays } from "./hr_leave_amount.ts";
 
 export const LEAVE_TYPES = [
   "Lateness",
@@ -1216,6 +1216,7 @@ export async function handleAddHrLeaveRequest(body: Record<string, unknown>, aut
   };
   const held = parseEntitlements(fields.entitlements) as Record<string, unknown>;
   held.__daysCharged = false;
+  delete held.__daysTaken;
   row.entitlements = entitlementsJson(held);
   const { error } = await sb().from("hr_leave_requests").insert(row);
   if (error) throw error;
@@ -1240,18 +1241,22 @@ export async function handleUpdateHrLeaveRequest(body: Record<string, unknown>, 
   const oldEnts = parseEntitlements(ex.entitlements) as Record<string, unknown>;
   const newEnts = parseEntitlements(fields.entitlements) as Record<string, unknown>;
   if (Object.prototype.hasOwnProperty.call(oldEnts, "__daysCharged")) newEnts.__daysCharged = oldEnts.__daysCharged;
+  // Same words in the days box: this paper keeps the days it already took.
+  const sameDays = String(fields.days_out || "").trim() === String(ex.days_out || "").trim();
+  const newDays = sameDays ? takenDays(ex) : leaveDaysOf(fields.days_out);
+  delete newEnts.__daysTaken;
+  if (leaveDaysCharged(ex)) newEnts.__daysTaken = newDays;
   fields.entitlements = entitlementsJson(newEnts);
   const patch = { ...fields, updated_at: isoNow() };
   const { error } = await sb().from("hr_leave_requests").update(patch).eq("id", id);
   if (error) throw error;
   if (leaveDaysCharged(ex)) {
     const oldCode = String(ex.emp_code || "").trim();
-    const oldDays = parseLeaveDays(ex.days_out);
-    const newDays = parseLeaveDays(fields.days_out);
+    const oldDays = takenDays(ex);
     const by = String(auth.username || "");
     const note = "Leave paper " + paperLabel(ex) + " edited";
     if (oldCode && oldCode === fields.emp_code) {
-      await applyLeaveDays(fields.emp_code, Math.round((newDays - oldDays) * 10) / 10, by, note);
+      await applyLeaveDays(fields.emp_code, newDays - oldDays, by, note);
     } else {
       if (oldCode) await applyLeaveDays(oldCode, -oldDays, by, note);
       await applyLeaveDays(fields.emp_code, newDays, by, note);
@@ -1284,7 +1289,7 @@ export async function handleDeleteHrLeaveRequest(body: Record<string, unknown>, 
   if (error) throw error;
   await logPaperDeleted(String(auth.username || ""), ex);
   if (leaveDaysCharged(ex)) {
-    await applyLeaveDays(String(ex.emp_code || "").trim(), -parseLeaveDays(ex.days_out), String(auth.username || ""), "Leave paper " + paperLabel(ex) + " deleted");
+    await applyLeaveDays(String(ex.emp_code || "").trim(), -takenDays(ex), String(auth.username || ""), "Leave paper " + paperLabel(ex) + " deleted");
   }
   return { ok: true, success: true, id, trashed: true };
 }
@@ -1920,7 +1925,7 @@ export async function handleRejectHrLeaveRequest(body: Record<string, unknown>, 
   const { data: rejected, error } = await sb().from("hr_leave_requests").update(patch).eq("id", id).eq("status", "pending_director").select("id");
   if (error) throw error;
   if (restoreDays && rejected && rejected.length) {
-    await applyLeaveDays(String(ex.emp_code || "").trim(), -parseLeaveDays(ex.days_out), String(auth.username || ""), "Director rejected paper " + paperLabel(ex));
+    await applyLeaveDays(String(ex.emp_code || "").trim(), -takenDays(ex), String(auth.username || ""), "Director rejected paper " + paperLabel(ex));
   }
   return { ok: true, success: true, id, row: rowToApi({ ...ex, ...patch }, { slim: true }) };
 }
@@ -2159,23 +2164,17 @@ function cleanIsoDate(raw: unknown): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
 }
 
-function parseLeaveDays(raw: unknown): number {
-  const s = String(raw || "").trim().toLowerCase();
-  if (!s) return 0;
-  if (/^half\b/.test(s)) return 0.5;
-  const both = daysAndHours(s);
-  if (both != null) return both;
-  const m = s.match(/\d+(?:\.\d+)?/);
-  if (!m) return 0;
-  const n = Number(m[0]);
-  return Number.isFinite(n) ? Math.round(n * 10) / 10 : 0;
+/** Days this paper really took from days left (saved when it was confirmed; older papers: the old rule). */
+function takenDays(ex: Record<string, unknown>): number {
+  const taken = (parseEntitlements(ex.entitlements) as Record<string, unknown>).__daysTaken;
+  return typeof taken === "number" && Number.isFinite(taken) ? taken : leaveDaysOldRule(ex.days_out);
 }
 
 function parseDaysBalance(raw: unknown): number | null {
   if (raw == null || String(raw).trim() === "") return null;
   const n = Number(String(raw).trim());
   if (!Number.isFinite(n)) return null;
-  return Math.round(n * 10) / 10;
+  return roundDays(n);
 }
 
 function cleanPersonText(raw: unknown): string {
@@ -2250,9 +2249,10 @@ function leaveDaysCharged(ex: Record<string, unknown>): boolean {
   return true;
 }
 
-function markDaysCharged(entitlements: unknown): string {
+function markDaysCharged(entitlements: unknown, days?: number): string {
   const ents = parseEntitlements(entitlements) as Record<string, unknown>;
   ents.__daysCharged = true;
+  if (days != null) ents.__daysTaken = days;
   return entitlementsJson(ents);
 }
 
@@ -2262,7 +2262,7 @@ type DaysCharge = { code: string; days: number; note: string };
  * (Doing it per paper in parallel let the writes overwrite each other and lose deductions.)
  * Each paper still gets its own "Days left" line in the Report. */
 async function applyLeaveDaysBatch(charges: DaysCharge[], by = "") {
-  const list = charges.filter((c) => c.code && Math.round(Number(c.days) * 10) / 10);
+  const list = charges.filter((c) => c.code && roundDays(Number(c.days)));
   if (!list.length) return;
   const people = await readHrEmployees();
   const logs: Array<{ person: HrPerson; from: number; to: number; note: string }> = [];
@@ -2270,13 +2270,13 @@ async function applyLeaveDaysBatch(charges: DaysCharge[], by = "") {
     const person = people.find((row) => row.code === c.code && row.active);
     if (!person || person.daysBalance == null) continue;
     const from = person.daysBalance;
-    person.daysBalance = Math.round((person.daysBalance - Math.round(Number(c.days) * 10) / 10) * 10) / 10;
+    person.daysBalance = roundDays(person.daysBalance - Number(c.days));
     logs.push({ person: { ...person }, from, to: person.daysBalance, note: c.note });
   }
   if (!logs.length) return;
   await writeHrEmployees(people);
   await Promise.all(logs.map((l) =>
-    logEmployeeChange(by, "days", l.person, [{ field: "Days left", from: String(l.from), to: String(l.to) }], l.note)
+    logEmployeeChange(by, "days", l.person, [{ field: "Days left", from: daysLeftWords(l.from), to: daysLeftWords(l.to) }], l.note)
   ));
 }
 
@@ -2287,7 +2287,8 @@ async function saveDirectorConfirm_(
   deferDays?: DaysCharge[],
 ): Promise<boolean> {
   const charge = !leaveDaysCharged(ex);
-  patch.entitlements = markDaysCharged(patch.entitlements);
+  const days = leaveDaysOf(ex.days_out);
+  patch.entitlements = markDaysCharged(patch.entitlements, charge ? days : undefined);
   const id = String(ex.id || "").trim();
   const { data, error } = await sb()
     .from("hr_leave_requests")
@@ -2298,7 +2299,7 @@ async function saveDirectorConfirm_(
   if (error) throw error;
   const saved = Array.isArray(data) && data.length > 0;
   if (saved && charge) {
-    const c = { code: String(ex.emp_code || "").trim(), days: parseLeaveDays(ex.days_out), note: "Director confirmed paper " + paperLabel(ex) };
+    const c = { code: String(ex.emp_code || "").trim(), days, note: "Director confirmed paper " + paperLabel(ex) };
     if (deferDays) deferDays.push(c);
     else await applyLeaveDays(c.code, c.days, by, c.note);
   }
@@ -2352,11 +2353,11 @@ async function healUnconfirmedLeaveDays() {
     if (stampErr) throw stampErr;
     if (kept) continue;
     const code = String(row.emp_code || "").trim();
-    const days = parseLeaveDays(row.days_out);
+    const days = leaveDaysOldRule(row.days_out);
     if (!code || !days) continue;
     const person = people.find((p) => p.code === code && p.active);
     if (!person || person.daysBalance == null) continue;
-    person.daysBalance = Math.round((person.daysBalance + days) * 10) / 10;
+    person.daysBalance = roundDays(person.daysBalance + days);
     dirty = true;
   }
   if (dirty) await writeHrEmployees(people);
@@ -2370,15 +2371,15 @@ async function healUnconfirmedLeaveDays() {
 }
 
 async function applyLeaveDays(code: string, delta: number, by = "", note = "") {
-  const days = Math.round(Number(delta) * 10) / 10;
+  const days = roundDays(Number(delta));
   if (!code || !days) return;
   const people = await readHrEmployees();
   const person = people.find((row) => row.code === code && row.active);
   if (!person || person.daysBalance == null) return;
   const before = person.daysBalance;
-  person.daysBalance = Math.round((person.daysBalance - days) * 10) / 10;
+  person.daysBalance = roundDays(person.daysBalance - days);
   await writeHrEmployees(people);
-  await logEmployeeChange(by, "days", person, [{ field: "Days left", from: String(before), to: String(person.daysBalance) }], note);
+  await logEmployeeChange(by, "days", person, [{ field: "Days left", from: daysLeftWords(before), to: daysLeftWords(person.daysBalance) }], note);
 }
 
 function paperLabel(ex: Record<string, unknown>): string {
@@ -2445,7 +2446,7 @@ function diffHrPerson(prev: HrPerson, next: HrPerson, all: HrPerson[]): HrChange
   add("Division", prev.section, next.section);
   add("Section", prev.group, next.group);
   add("Line manager", managerLabel(prev.managerCode, all), managerLabel(next.managerCode, all));
-  add("Days left", prev.daysBalance, next.daysBalance);
+  if (prev.daysBalance !== next.daysBalance) add("Days left", daysLeftWords(prev.daysBalance), daysLeftWords(next.daysBalance));
   add("Joining date", prev.joiningDate || "", next.joiningDate || "");
   return out;
 }
@@ -2584,7 +2585,7 @@ export async function handleGetHrLeaveCalendar(body: Record<string, unknown>, au
     start: fmtDate(r.start_date),
     end: fmtDate(r.end_date) || fmtDate(r.start_date),
     daysText: String(r.days_out || "").trim(),
-    days: parseLeaveDays(r.days_out),
+    days: leaveDaysOf(r.days_out),
     status: String(r.status || ""),
   }));
   return {
@@ -2966,6 +2967,8 @@ export async function handleSaveHrEmployee(body: Record<string, unknown>, auth: 
   const prev = idx >= 0 ? { ...people[idx] } : null;
   // The Edit form does not send a joining date: keep the saved one unless a new one is sent.
   if (body.joiningDate === undefined && prev) next.joiningDate = prev.joiningDate || "";
+  // A page opened before 2026-12-31 shows and sends days left with one decimal (17.8 for 17.75): that is not an edit.
+  if (prev && prev.daysBalance != null && next.daysBalance === Math.round(prev.daysBalance * 10) / 10) next.daysBalance = prev.daysBalance;
   if (idx >= 0) people[idx] = next;
   else people.push(next);
   if (prevCode !== next.code) {
@@ -3096,7 +3099,7 @@ export async function handleGetHrReport(auth: AuthOk) {
       leaveType: r.leave_type,
       leaveOther: r.leave_other,
       startDate: fmtDate(r.start_date),
-      days: parseLeaveDays(r.days_out),
+      days: leaveDaysOf(r.days_out),
       status: r.status,
       createdBy: r.created_by,
       createdAt: r.created_at,
