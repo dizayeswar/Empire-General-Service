@@ -3,6 +3,8 @@
  * and sends it to HR. The manager's e-signature goes on the paper by itself.
  * Everyone with Employee, line manager or HR access can ask for their own leave (My leave): then the e-signature goes in the Employee box.
  * HR staff: see the waiting requests with the HR-F-06 paper already filled, and approve (→ director) or reject.
+ * Managers and employees: this tab replaces their "Leave requests" tab (2026-12-30). Papers that still need their signature show
+ * as a card on top, and every request they sent is in Archive with its status (HR, line manager, director, confirmed).
  * Server: empire-api listHrLineRequests / addHrLineRequest / decideHrLineRequest (handlers_hr_line_request.ts).
  *
  * The HR-F-06 files are locked, so this file adds its own menu button and page at run time, like the Bonus tab.
@@ -26,12 +28,15 @@
     return !!token() && company() !== 'E3' && (role('hrIsHrStaff_') || role('hrIsLine_') || role('hrIsEmployeeWrite_'));
   }
 
+  /* Managers and employees: Request leave takes the place of Leave requests. HR staff and the director keep their tabs. */
+  function isField() { return canSee() && !role('hrIsHrStaff_') && !role('hrIsDirector_'); }
+
   /* ---------- languages: follows Settings → language, like the Bonus tab ---------- */
   var STR = {
     en: {
       tabLine: 'Request leave', tabHr: 'Approve leave', loading: 'Loading…', loadFail: 'Could not load leave requests.', tryAgain: 'Try again',
       wrong: 'Something went wrong.', helpLine: 'Tap your own name or an employee, choose the leave and send it to HR. Your e-signature is added for you.',
-      helpHr: 'Leave requests sent to HR. The paper is already filled in. Approve sends it on: to the line manager if one must sign, then the director.', helpOwn: 'Tap your name, choose the leave and send it to HR. Your e-signature is added for you.', alertsOwn: 'Get an alert on this device when your request is answered.', err_only_own: 'You can request only your own leave.', myLeave: 'My leave', ownLeave: 'Own leave', nextLine: 'After you approve: {mgr} signs as line manager, then the director.', cfApproveLine: 'Approve the leave of {name} and send it to {mgr}?', approvedLine: 'Approved and sent to {mgr}.', st_pending_line: 'HR approved, waiting for line manager',
+      helpHr: 'Leave requests sent to HR. The paper is already filled in. Approve sends it on: to the line manager if one must sign, then the director.', helpOwn: 'Tap your name, choose the leave and send it to HR. Your e-signature is added for you.', alertsOwn: 'Get an alert on this device when your request is answered.', err_only_own: 'You can request only your own leave.', toSign: 'Waiting for your signature ({n})', toSignHint: 'These papers need your e-signature. Then they go to the director.', openPapers: 'Open and sign', w_hr: 'Waiting for HR', w_line: 'Waiting for line manager', w_director: 'Waiting for director', w_no: 'Rejected', w_rej_hr: 'Rejected by HR', w_rej_dir: 'Rejected by director', archHelp: 'Every leave request you sent and every paper you signed, with where it is now: HR, line manager, director, or confirmed.', archEmpty: 'No leave requests or signed papers yet.', sentArch: 'Sent to HR. Follow it in Archive.', myLeave: 'My leave', ownLeave: 'Own leave', nextLine: 'After you approve: {mgr} signs as line manager, then the director.', cfApproveLine: 'Approve the leave of {name} and send it to {mgr}?', approvedLine: 'Approved and sent to {mgr}.', st_pending_line: 'HR approved, waiting for line manager',
       myEmployees: 'My employees', noPeople: 'No employees are assigned to you.', searchPh: 'Search name or code', noMatch: 'No employee matches.',
       daysLeft: 'Days left: {n}', type: 'Type of leave', other: 'What kind of leave?', howLong: 'How long?', unit_days: 'Days', unit_half: 'Half day',
       unit_hours: 'Hours', date: 'Date', from: 'From', to: 'To', days: 'Full days',
@@ -53,7 +58,7 @@
     ar: {
       tabLine: 'طلب إجازة', tabHr: 'الموافقة على الإجازات', loading: 'جارٍ التحميل…', loadFail: 'تعذّر تحميل طلبات الإجازة.', tryAgain: 'حاول مرة أخرى',
       wrong: 'حدث خطأ.', helpLine: 'اضغط على اسمك أو على موظف، اختر الإجازة وأرسلها إلى الموارد البشرية. يُضاف توقيعك تلقائياً.',
-      helpHr: 'طلبات الإجازة المرسلة إلى الموارد البشرية. الورقة معبأة مسبقاً. الموافقة ترسلها إلى المدير المباشر إذا كان توقيعه مطلوباً، ثم إلى المدير.', helpOwn: 'اضغط على اسمك، اختر الإجازة وأرسلها إلى الموارد البشرية. يُضاف توقيعك تلقائياً.', alertsOwn: 'استلم تنبيهاً على هذا الجهاز عند الرد على طلبك.', err_only_own: 'يمكنك طلب إجازتك فقط.', myLeave: 'إجازتي', ownLeave: 'إجازة شخصية', nextLine: 'بعد موافقتك: يوقّع {mgr} كمدير مباشر، ثم المدير.', cfApproveLine: 'الموافقة على إجازة {name} وإرسالها إلى {mgr}؟', approvedLine: 'تمت الموافقة وأُرسلت إلى {mgr}.', st_pending_line: 'وافقت الموارد البشرية، بانتظار المدير المباشر',
+      helpHr: 'طلبات الإجازة المرسلة إلى الموارد البشرية. الورقة معبأة مسبقاً. الموافقة ترسلها إلى المدير المباشر إذا كان توقيعه مطلوباً، ثم إلى المدير.', helpOwn: 'اضغط على اسمك، اختر الإجازة وأرسلها إلى الموارد البشرية. يُضاف توقيعك تلقائياً.', alertsOwn: 'استلم تنبيهاً على هذا الجهاز عند الرد على طلبك.', err_only_own: 'يمكنك طلب إجازتك فقط.', toSign: 'بانتظار توقيعك ({n})', toSignHint: 'هذه الأوراق تحتاج إلى توقيعك، ثم تذهب إلى المدير.', openPapers: 'فتح وتوقيع', w_hr: 'بانتظار الموارد البشرية', w_line: 'بانتظار المدير المباشر', w_director: 'بانتظار المدير', w_no: 'مرفوض', w_rej_hr: 'رفضته الموارد البشرية', w_rej_dir: 'رفضه المدير', archHelp: 'كل طلب إجازة أرسلته وكل ورقة وقّعتها، مع مكانها الآن: الموارد البشرية، المدير المباشر، المدير، أو مؤكدة.', archEmpty: 'لا توجد طلبات إجازة أو أوراق موقّعة بعد.', sentArch: 'أُرسل إلى الموارد البشرية. تابعه في الأرشيف.', myLeave: 'إجازتي', ownLeave: 'إجازة شخصية', nextLine: 'بعد موافقتك: يوقّع {mgr} كمدير مباشر، ثم المدير.', cfApproveLine: 'الموافقة على إجازة {name} وإرسالها إلى {mgr}؟', approvedLine: 'تمت الموافقة وأُرسلت إلى {mgr}.', st_pending_line: 'وافقت الموارد البشرية، بانتظار المدير المباشر',
       myEmployees: 'موظفيّ', noPeople: 'لا يوجد موظفون تابعون لك.', searchPh: 'ابحث بالاسم أو الرمز', noMatch: 'لا يوجد موظف مطابق.',
       daysLeft: 'الأيام المتبقية: {n}', type: 'نوع الإجازة', other: 'ما نوع الإجازة؟', howLong: 'كم المدة؟', unit_days: 'أيام', unit_half: 'نصف يوم',
       unit_hours: 'ساعات', date: 'التاريخ', from: 'من', to: 'إلى', days: 'أيام كاملة',
@@ -75,7 +80,7 @@
     ckb: {
       tabLine: 'داواکردنی مۆڵەت', tabHr: 'پەسەندکردنی مۆڵەت', loading: 'باردەکرێت…', loadFail: 'داواکارییەکانی مۆڵەت بارنەکران.', tryAgain: 'دووبارە هەوڵ بدەوە',
       wrong: 'هەڵەیەک ڕوویدا.', helpLine: 'ناوی خۆت یان کارمەندێک هەڵبژێرە، مۆڵەتەکە دیاری بکە و بینێرە بۆ HR. واژۆکەت خۆکارانە زیاد دەکرێت.',
-      helpHr: 'داواکارییەکانی مۆڵەت کە بۆ HR نێردراون. کاغەزەکە پێشتر پڕکراوەتەوە. پەسەندکردن دەینێرێت بۆ بەڕێوەبەری ڕاستەوخۆ ئەگەر واژۆی پێویست بێت، پاشان بۆ بەڕێوەبەر.', helpOwn: 'ناوی خۆت هەڵبژێرە، مۆڵەتەکە دیاری بکە و بینێرە بۆ HR. واژۆکەت خۆکارانە زیاد دەکرێت.', alertsOwn: 'کاتێک وەڵامی داواکارییەکەت دەدرێتەوە، ئاگادارکردنەوە لەم ئامێرە وەربگرە.', err_only_own: 'تەنها داوای مۆڵەتی خۆت دەتوانیت بکەیت.', myLeave: 'مۆڵەتی خۆم', ownLeave: 'مۆڵەتی خۆی', nextLine: 'دوای پەسەندکردنت: {mgr} وەک بەڕێوەبەری ڕاستەوخۆ واژۆ دەکات، پاشان بەڕێوەبەر.', cfApproveLine: 'مۆڵەتی {name} پەسەند بکرێت و بنێردرێت بۆ {mgr}؟', approvedLine: 'پەسەندکرا و نێردرا بۆ {mgr}.', st_pending_line: 'HR پەسەندی کرد، چاوەڕوانی بەڕێوەبەری ڕاستەوخۆ',
+      helpHr: 'داواکارییەکانی مۆڵەت کە بۆ HR نێردراون. کاغەزەکە پێشتر پڕکراوەتەوە. پەسەندکردن دەینێرێت بۆ بەڕێوەبەری ڕاستەوخۆ ئەگەر واژۆی پێویست بێت، پاشان بۆ بەڕێوەبەر.', helpOwn: 'ناوی خۆت هەڵبژێرە، مۆڵەتەکە دیاری بکە و بینێرە بۆ HR. واژۆکەت خۆکارانە زیاد دەکرێت.', alertsOwn: 'کاتێک وەڵامی داواکارییەکەت دەدرێتەوە، ئاگادارکردنەوە لەم ئامێرە وەربگرە.', err_only_own: 'تەنها داوای مۆڵەتی خۆت دەتوانیت بکەیت.', toSign: 'چاوەڕوانی واژۆی تۆیە ({n})', toSignHint: 'ئەم کاغەزانە پێویستیان بە واژۆی تۆیە، پاشان دەچن بۆ بەڕێوەبەر.', openPapers: 'بیکەرەوە و واژۆ بکە', w_hr: 'چاوەڕوانی HR', w_line: 'چاوەڕوانی بەڕێوەبەری ڕاستەوخۆ', w_director: 'چاوەڕوانی بەڕێوەبەر', w_no: 'ڕەتکراوە', w_rej_hr: 'HR ڕەتی کردەوە', w_rej_dir: 'بەڕێوەبەر ڕەتی کردەوە', archHelp: 'هەموو ئەو داواکاری مۆڵەتانەی ناردووتن و ئەو کاغەزانەی واژۆت کردوون، لەگەڵ شوێنی ئێستایان: HR، بەڕێوەبەری ڕاستەوخۆ، بەڕێوەبەر، یان پەسەندکراو.', archEmpty: 'هێشتا هیچ داواکاری مۆڵەت یان کاغەزی واژۆکراو نییە.', sentArch: 'نێردرا بۆ HR. لە ئەرشیف بەدوایدا بچۆ.', myLeave: 'مۆڵەتی خۆم', ownLeave: 'مۆڵەتی خۆی', nextLine: 'دوای پەسەندکردنت: {mgr} وەک بەڕێوەبەری ڕاستەوخۆ واژۆ دەکات، پاشان بەڕێوەبەر.', cfApproveLine: 'مۆڵەتی {name} پەسەند بکرێت و بنێردرێت بۆ {mgr}؟', approvedLine: 'پەسەندکرا و نێردرا بۆ {mgr}.', st_pending_line: 'HR پەسەندی کرد، چاوەڕوانی بەڕێوەبەری ڕاستەوخۆ',
       myEmployees: 'کارمەندەکانم', noPeople: 'هیچ کارمەندێک بۆ تۆ دیاری نەکراوە.', searchPh: 'گەڕان بە ناو یان کۆد', noMatch: 'هیچ کارمەندێک نەدۆزرایەوە.',
       daysLeft: 'ڕۆژی ماوە: {n}', type: 'جۆری مۆڵەت', other: 'چ جۆرە مۆڵەتێکە؟', howLong: 'بۆ چەند کات؟', unit_days: 'ڕۆژ', unit_half: 'نیو ڕۆژ',
       unit_hours: 'کاتژمێر', date: 'بەروار', from: 'لە', to: 'بۆ', days: 'ڕۆژی تەواو',
@@ -205,7 +210,11 @@
       P + '.la-paper{overflow:auto;margin-top:10px;border:1px solid #ddd;border-radius:8px;background:#f3f3f3;padding:8px}' +
       '#' + BTN_ID + ' .la-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;' +
       'border-radius:999px;background:#c0392b;color:#fff;font-size:11px;font-weight:700;margin-inline-start:6px;box-sizing:border-box}' +
-      '#' + BTN_ID + ' .la-count[hidden]{display:none}';
+      '#' + BTN_ID + ' .la-count[hidden]{display:none}' +
+      'body.la-first #tabBtnList{display:none!important}' +
+      '@media (max-width:900px){body.la-first.hr-field-nav .hr-nav-sub,body.la-first.hr-field-nav .hr-nav-sub[hidden]{flex:1 1 0%}' +
+      'body.la-first.hr-field-nav #' + BTN_ID + '{position:relative}' +
+      'body.la-first.hr-field-nav #' + BTN_ID + ' .la-count{position:absolute;top:2px;inset-inline-end:6px;margin:0}}';
     document.head.appendChild(s);
   })();
 
@@ -247,12 +256,136 @@
     var want = canSee() ? '' : 'none';
     if (btn.style.display !== want) btn.style.display = want;
     if (want === 'none') pane.classList.remove('active');
+    syncField(btn);
     var key = lang() + '|' + tabName();
     if (key === _label) return;
     _label = key;
     btn.querySelector('.lbl').textContent = tabName();
     pane.querySelector('.la-title').textContent = tabName();
     if (_s.data) render();
+  }
+
+  /* ---------- managers and employees: first tab, papers to sign, Archive ---------- */
+  var _showList = false; // the old list is open only to sign papers
+  var _signN = 0;
+  function rowsOf() { return Array.isArray(window._hrRows) ? window._hrRows : []; }
+  function toSign() {
+    var f = fn('hrPaperList_');
+    try { return f && isField() ? f().length : 0; } catch (e) { return 0; }
+  }
+  function paneOn(id) { var el = document.getElementById(id); return !!(el && el.classList.contains('active')); }
+  function syncField(btn) {
+    var on = isField();
+    document.body.classList.toggle('la-first', on);
+    if (!on) return;
+    hookField();
+    var nav = btn.parentNode;
+    if (nav.firstElementChild !== btn) nav.insertBefore(btn, nav.firstElementChild);
+    if (paneOn('list') && !_showList && !window._hrListEditing) open();
+    var n = toSign();
+    if (n !== _signN) {
+      _signN = n;
+      badge();
+      if (isActive() && !_s.open && !_s.busy) render();
+    }
+    syncArchive();
+  }
+
+  /* Where a paper is now: the filter value, and the words on its card. */
+  function placeOf(r) {
+    var s = String(r.status || '');
+    if (s === 'pending_line') return 'line';
+    if (s === 'pending_director') return 'director';
+    if (s === 'rejected') return 'no';
+    return s === 'completed' || s === 'processed' || s === 'director_approved' ? 'confirmed' : 'hr';
+  }
+  /* Requests the normal list does not have yet, because HR has not answered them. */
+  function onlyMine() {
+    var have = {};
+    rowsOf().forEach(function (r) { have[String(r.id)] = true; });
+    return ((_s.data && _s.data.mine) || []).filter(function (r) { return !have[String(r.id)]; });
+  }
+  function archiveRows() {
+    var signed = fn('hrUserSignedPaper_'), at = fn('hrUserSignedAt_');
+    var want = (document.getElementById('hrSignedFilter') || {}).value || '';
+    var q = String((document.getElementById('hrSignedSearch') || {}).value || '').trim().toLowerCase();
+    var day = function (r) { return String(r.createdAt || at(r) || r.updatedAt || ''); };
+    return onlyMine().concat(rowsOf().filter(signed)).filter(function (r) {
+      if (want && placeOf(r) !== want) return false;
+      return !q || [r.num, r.empName, r.empCode, r.empDepartment, r.empJobTitle, r.leaveType, typeText(r.leaveType), r.daysOut, r.replacement,
+        window.hrSignedDirectorState_(r).label].join(' ').toLowerCase().indexOf(q) !== -1;
+    }).sort(function (a, b) { return (Number(b.num) || 0) - (Number(a.num) || 0) || (day(a) < day(b) ? 1 : -1); });
+  }
+  var _archKey = '';
+  function syncArchive() {
+    var sel = document.getElementById('hrSignedFilter');
+    if (!sel || _archKey === lang()) return;
+    _archKey = lang();
+    var keep = sel.value;
+    sel.innerHTML = '<option value=""></option><option value="hr">' + esc(T('w_hr')) + '</option><option value="line">' + esc(T('w_line')) +
+      '</option><option value="director">' + esc(T('w_director')) + '</option><option value="confirmed">' + esc(T('st_done')) + '</option><option value="no">' + esc(T('w_no')) + '</option>';
+    sel.options[0].textContent = window.hrT ? window.hrT('all', 'All') : 'All';
+    sel.value = keep;
+    if (sel.selectedIndex < 0) sel.value = '';
+    var help = document.querySelector('#signed .hr-tab-help');
+    if (help) { help.removeAttribute('data-hr-i18n-html'); help.textContent = T('archHelp'); }
+    drawArchive();
+  }
+  function drawArchive() { var f = fn('hrRenderSignedTable_'); if (f && isField()) f(); }
+
+  /* The leave page file is locked, so its functions are wrapped here. Everyone else gets the original. */
+  var _hooked = false;
+  function hookField() {
+    if (_hooked || !fn('hrSwitchTab_') || !fn('hrRenderSignedTable_') || !fn('hrSignedRows_') || !fn('hrSignedDirectorState_')) return;
+    _hooked = true;
+    var go = window.hrSwitchTab_, rows = window.hrSignedRows_, state = window.hrSignedDirectorState_, draw = window.hrRenderSignedTable_;
+    window.hrSwitchTab_ = function (ev, tab) {
+      if (isField()) {
+        if (tab === 'list' && !_showList) { open(); return; }
+        if (tab !== 'list') _showList = false;
+        if (tab === 'signed') load(true);
+      }
+      return go.apply(this, arguments);
+    };
+    window.hrSignedRows_ = function () { return isField() ? archiveRows() : rows.apply(this, arguments); };
+    window.hrSignedDirectorState_ = function (r) {
+      if (!isField()) return state.apply(this, arguments);
+      var p = placeOf(r);
+      if (p === 'confirmed') return { id: 'confirmed', label: T('st_done'), badge: 'completed' };
+      if (p === 'no') return { id: 'rejected', label: T(r.directorStatus === 'rejected' ? 'w_rej_dir' : 'w_rej_hr'), badge: 'rejected' };
+      return { id: 'pending', label: T('w_' + p), badge: p === 'hr' ? 'submitted' : 'pending_' + p };
+    };
+    window.hrRenderSignedTable_ = function () {
+      var out = draw.apply(this, arguments);
+      if (!isField()) return out;
+      var host = document.getElementById('hrSignedHost');
+      if (!host) return out;
+      var list = archiveRows();
+      var inList = {};
+      rowsOf().forEach(function (r) { inList[String(r.id)] = true; });
+      host.querySelectorAll('.hr-signed-card').forEach(function (card, i) {
+        var r = list[i];
+        if (!r) return;
+        // Not approved by HR yet: there is no paper to open or print.
+        var acts = card.querySelector('.hr-row-acts');
+        if (acts && !inList[String(r.id)]) acts.remove();
+        if (r.status === 'rejected' && r.hrComment) {
+          var p = document.createElement('p');
+          p.style.cssText = 'margin:8px 0 0;font-size:14px;color:#b03024';
+          p.textContent = T('reason') + ' ' + r.hrComment;
+          card.appendChild(p);
+        }
+      });
+      var none = host.querySelector('.hr-stage-empty');
+      if (none) none.textContent = (document.getElementById('hrSignedFilter') || {}).value || (document.getElementById('hrSignedSearch') || {}).value ? T('noMatch') : T('archEmpty');
+      return out;
+    };
+    drawArchive();
+  }
+  function signCard() {
+    if (!isField() || !_signN) return '';
+    return '<div class="la-card" style="border-color:#e0a100"><h3>' + esc(T('toSign', { n: _signN })) + '</h3><p class="la-line" style="margin:0 0 10px">' + esc(T('toSignHint')) +
+      '</p><button type="button" class="la-btn pri" data-la="signList">' + esc(T('openPapers')) + '</button></div>';
   }
 
   function isActive() {
@@ -270,6 +403,7 @@
     document.getElementById(BTN_ID).classList.add('active');
     try { window.scrollTo(0, 0); } catch (e) {}
     _s.msg = '';
+    _showList = false;
     load();
   }
 
@@ -301,13 +435,14 @@
       _s.loading = false;
       if (!quiet) render();
       badge();
+      drawArchive();
     });
   }
 
   function badge() {
     var el = document.querySelector('#' + BTN_ID + ' .la-count');
     if (!el) return;
-    var n = ((_s.data && _s.data.waiting) || []).length;
+    var n = isField() ? _signN : ((_s.data && _s.data.waiting) || []).length;
     el.textContent = n > 99 ? '99+' : String(n);
     el.hidden = !n;
   }
@@ -331,6 +466,7 @@
     h += '<p class="hr-tab-help">' + esc(T(d.isStaff ? 'helpHr' : d.isLine ? 'helpLine' : 'helpOwn')) + '</p>';
     if (d.isStaff || !d.isLine) h += alertBar(d.isStaff ? 'alerts' : 'alertsOwn');
     h += msg;
+    h += signCard();
     if (d.isStaff) h += hrCard(d);
     if (d.canRequest) {
       if (!d.onList) h += '<p class="la-msg">' + esc(T('err_not_on_list')) + '</p>';
@@ -339,7 +475,7 @@
         if (d.self) h += '<div class="la-card"><h3>' + esc(T('myLeave')) + '</h3>' + personRow(d, d.self) + '</div>';
         if (d.isLine && (!d.isStaff || (d.people || []).length)) h += askCard(d);
       }
-      if (!d.isStaff || (d.mine || []).length) h += mineCard(d);
+      if (!isField() && (d.mine || []).length) h += mineCard(d); // managers and employees: in Archive
     }
     host.innerHTML = h;
     drawPaper();
@@ -554,12 +690,14 @@
       run({
         action: 'addHrLineRequest', requestId: f.id, empCode: p.code, leaveType: f.leaveType, leaveOther: f.leaveOther,
         unit: f.unit, startDate: f.startDate, endDate: f.endDate, days: f.days, hours: f.hours, extra: f.extra, part: f.part
-      }, T('sent'), function (d) {
+      }, T(isField() ? 'sentArch' : 'sent'), function (d) {
         _s.open = '';
         _s.data.mine = [d.row].concat(_s.data.mine.filter(function (r) { return r.id !== d.row.id; }));
+        drawArchive();
         if (_s.data.isStaff) setTimeout(load, 0);
       });
-    } else if (what === 'paper') { _s.paper = _s.paper === id ? '' : id; render(); }
+    } else if (what === 'signList') { _showList = true; window.hrSwitchTab_(null, 'list'); document.getElementById(BTN_ID).classList.add('active'); }
+    else if (what === 'paper') { _s.paper = _s.paper === id ? '' : id; render(); }
     else if (what === 'approve') {
       var r = waitingById(id);
       if (r && confirm(T(r.nextLine ? 'cfApproveLine' : 'cfApprove', { name: r.empName, mgr: r.nextLine }))) {
@@ -624,6 +762,7 @@
     if (!r || r.__la) return;
     var wrapped = function () {
       if (isActive()) load();
+      else if (isField()) load(true);
       return r.apply(this, arguments);
     };
     wrapped.__la = true;
