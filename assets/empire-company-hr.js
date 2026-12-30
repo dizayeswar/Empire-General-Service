@@ -389,7 +389,7 @@
   if (document.getElementById('hrLineRequestScript')) return;
   var s = document.createElement('script');
   s.id = 'hrLineRequestScript';
-  s.src = 'assets/empire-hr-line-request.js?v=2026-12-30-line-request-5';
+  s.src = 'assets/empire-hr-line-request.js?v=2026-12-30-line-request-6';
   (document.head || document.documentElement).appendChild(s);
 })();
 

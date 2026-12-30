@@ -602,7 +602,7 @@ async function loadUsernames(): Promise<Array<{ username: string }>> {
   return (data || []).map((r) => ({ username: normalizeWorkerId(r.username) })).filter((r) => !!r.username);
 }
 
-async function grantHrLineAccess(username: string) {
+export async function grantHrLineAccess(username: string) {
   const u = await getUser(username);
   if (!u) return;
   const access = parseModuleAccess(u.module_access);
@@ -632,7 +632,7 @@ function wantsSkipLine(body: Record<string, unknown>): boolean {
   return s === "true" || s === "1" || s === "director";
 }
 
-async function resolveAssignee(body: Record<string, unknown>) {
+export async function resolveAssignee(body: Record<string, unknown>) {
   const rawName = String(body.lineManagerName || body.lineManager || body.assignTo || "").trim();
   const wantedName = rosterEntry(rawName) || rawName;
   const wantedUser = normalizeWorkerId(body.lineManagerUser || body.assignee || "");

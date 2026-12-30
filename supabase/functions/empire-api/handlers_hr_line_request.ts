@@ -3,9 +3,11 @@
  * Employees list and carries the manager's e-signature (Line Manager box). It waits for HR as "pending_hr":
  *   HR approves → pending_director (the manager does not sign again), then the normal director step.
  *   HR rejects  → rejected, with the reason in the paper's HR comment.
+ * A line manager can also ask for their OWN leave: the e-signature goes in the Employee box, and when HR approves,
+ * the normal rule decides: to their own line manager when the Employees list has one, otherwise to the director.
  * A pending_hr paper is kept out of the normal lists (handleGetHrLeaveRequests) until HR approves it, so the old
  * "confirm / assign line manager" buttons can never act on it. Days left change only at the director's confirm.
- * E2 only for now. The Employee box stays empty. */
+ * E2 only for now. On a paper for an employee the Employee box stays empty. */
 
 import { AuthOk, getUser } from "./auth.ts";
 import { isoNow, sb } from "./db.ts";
@@ -15,11 +17,13 @@ import { isAdminAccount, moduleLevel, normalizeRole, normalizeWorkerId, parseMod
 import {
   entitlementsJson,
   findPersonForAccount,
+  grantHrLineAccess,
   type HrPerson,
   LEAVE_TYPES,
   nextLeaveNo,
   parseEntitlements,
   readHrEmployees,
+  resolveAssignee,
   rowToApi,
 } from "./handlers_hr.ts";
 import { leaveAmountText, withDayWord } from "./hr_leave_amount.ts";
@@ -50,6 +54,18 @@ function teamOf(people: HrPerson[], me: HrPerson | null): HrPerson[] {
     .filter((p) => p.active && p.route === "line" && p.managerCode === me.code && p.code !== me.code)
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** The active line manager this person's leave goes to; null = straight to the director. */
+function managerOf(people: HrPerson[], code: unknown): HrPerson | null {
+  const p = people.find((x) => x.active && x.code === String(code || ""));
+  if (!p || p.route !== "line") return null;
+  return people.find((x) => x.active && x.code === p.managerCode && x.code !== p.code) || null;
+}
+/** A line manager's request for their own leave. */
+function isOwn(r: Record<string, unknown>): boolean {
+  return ((parseEntitlements(r.entitlements) as Record<string, unknown>).__lineReq as Record<string, unknown> | undefined)?.self === true;
+}
+const forPage = (p: HrPerson) => ({ code: p.code, name: p.name, job: p.job, department: p.department, daysBalance: p.daysBalance });
 
 /** HR staff of this company (admins only when nobody else has the HR role). */
 async function hrUsernames(): Promise<string[]> {
@@ -82,7 +98,7 @@ export async function handleListHrLineRequests(_body: Record<string, unknown>, a
     return { ok: true, success: true, enabled: false, isStaff: staff, canRequest: false, people: [], mine: [], waiting: [] };
   }
   const me = normalizeWorkerId(auth.username);
-  const people = line ? await readHrEmployees() : [];
+  const people = await readHrEmployees();
   const person = line ? findPersonForAccount(people, auth.username) : null;
 
   let mine: Record<string, unknown>[] = [];
@@ -114,15 +130,14 @@ export async function handleListHrLineRequests(_body: Record<string, unknown>, a
     onList: !line || !!person,
     hasSignature,
     leaveTypes: LEAVE_TYPES,
-    people: teamOf(people, person).map((p) => ({
-      code: p.code,
-      name: p.name,
-      job: p.job,
-      department: p.department,
-      daysBalance: p.daysBalance,
-    })),
+    self: person && person.active ? forPage(person) : null,
+    people: teamOf(people, person).map(forPage),
     mine: mine.map((r) => rowToApi(r, { slim: true })),
-    waiting: waiting.map((r) => rowToApi({ ...r, days_out: withDayWord(r.days_out) })),
+    waiting: waiting.map((r) => ({
+      ...rowToApi({ ...r, days_out: withDayWord(r.days_out) }),
+      // Own leave of someone who has a line manager: that manager signs after HR, then the director.
+      nextLine: isOwn(r) ? managerOf(people, r.emp_code)?.name || "" : "",
+    })),
   };
 }
 
@@ -140,8 +155,10 @@ export async function handleAddHrLineRequest(body: Record<string, unknown>, auth
   const people = await readHrEmployees();
   const person = findPersonForAccount(people, auth.username);
   if (!person) return fail("not_on_list", "Your login is not on the Employees list. Ask HR.");
-  const emp = teamOf(people, person).find((p) => p.code === cleanText(body.empCode, 40));
-  if (!emp) return fail("not_your_team", "You can request leave only for your own employees.");
+  const code = cleanText(body.empCode, 40);
+  const own = person.active && code === person.code;
+  const emp = own ? person : teamOf(people, person).find((p) => p.code === code);
+  if (!emp) return fail("not_your_team", "You can request leave only for yourself and your own employees.");
 
   const me = normalizeWorkerId(auth.username);
   const account = await getUser(auth.username);
@@ -174,14 +191,18 @@ export async function handleAddHrLineRequest(body: Record<string, unknown>, auth
     days_out: amount.text,
     leave_type: leaveType,
     leave_other: leaveOther,
-    line_manager_name: person.name,
-    line_manager_signed_at: now.slice(0, 10),
-    line_manager_status: "approved",
+    ...(own ? { emp_signed_at: now.slice(0, 10) } : {
+      line_manager_name: person.name,
+      line_manager_signed_at: now.slice(0, 10),
+      line_manager_status: "approved",
+    }),
     entitlements: entitlementsJson({
-      __sigs: { line: signature },
-      __signers: { line: me },
-      __assign: { username: me, name: person.name },
-      __lineReq: { by: me, name: person.name, at: now },
+      ...(own ? { __sigs: { emp: signature }, __signers: { emp: me } } : {
+        __sigs: { line: signature },
+        __signers: { line: me },
+        __assign: { username: me, name: person.name },
+      }),
+      __lineReq: { by: me, name: person.name, at: now, self: own },
       __daysCharged: false,
     }),
     status: "pending_hr",
@@ -214,11 +235,24 @@ export async function handleDecideHrLineRequest(body: Record<string, unknown>, a
   const now = isoNow();
   const ents = parseEntitlements(ex.entitlements) as Record<string, unknown>;
   ents.__hrReview = { by: me, at: now, decision };
+  let status = decision === "approve" ? "pending_director" : "rejected";
+  let manager = { username: "", name: "" };
+  if (decision === "approve" && isOwn(ex)) {
+    const mgr = managerOf(await readHrEmployees(), ex.emp_code);
+    if (mgr) {
+      const to = await resolveAssignee({ lineManagerName: mgr.name });
+      if (!to.ok) return fail("missing_assignee", to.message);
+      manager = { username: to.username, name: to.name };
+      status = "pending_line";
+      ents.__assign = manager;
+    } else ents.__assign = { skipLine: true };
+  }
   const patch: Record<string, unknown> = {
-    status: decision === "approve" ? "pending_director" : "rejected",
+    status,
     entitlements: entitlementsJson(ents),
     updated_at: now,
   };
+  if (manager.username) Object.assign(patch, { line_manager_name: manager.name, line_manager_signed_at: "", line_manager_status: "" });
   if (decision === "reject") patch.hr_comment = reason;
   else patch.days_out = withDayWord(ex.days_out);
   // Only the first decision wins (two people, two taps).
@@ -226,6 +260,10 @@ export async function handleDecideHrLineRequest(body: Record<string, unknown>, a
   if (error) throw error;
   const saved = (data || [])[0] as Record<string, unknown> | undefined;
   if (!saved) return fail("bad_status", "This leave request was already decided.");
+  if (manager.username) {
+    try { await grantHrLineAccess(manager.username); } catch (_e) { /* the account may not exist yet */ }
+    await alertTo([manager.username], "Leave paper assigned", saved, "line_assigned");
+  }
   const by = normalizeWorkerId((ents.__lineReq as Record<string, unknown> | undefined)?.by);
   await alertTo(
     [by].filter((u) => u && u !== me),
