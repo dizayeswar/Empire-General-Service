@@ -131,7 +131,7 @@
     var s = String(daysOut || '');
     var part = /morning/.test(s) ? ' (' + T('am') + ')' : /afternoon/.test(s) ? ' (' + T('pm') + ')' : '';
     if (/^half/i.test(s)) return T('halfDay') + part;
-    var m = s.match(/\((\d+) days? ([\d.]+) hours?\)/);
+    var m = s.match(/(\d+) days? (?:and )?([\d.]+) hours?/);
     if (m) return T('dayHours', { d: dayText(m[1]), h: hourText(m[2]) });
     m = s.match(/\(([\d.]+) hours?\)/);
     if (m) return hourText(m[1]);

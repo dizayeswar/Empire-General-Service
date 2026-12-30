@@ -13,6 +13,7 @@ import {
   normalizeWorkerId,
   parseModuleAccess,
 } from "./helpers.ts";
+import { daysAndHours } from "./hr_leave_amount.ts";
 
 export const LEAVE_TYPES = [
   "Lateness",
@@ -2162,6 +2163,8 @@ function parseLeaveDays(raw: unknown): number {
   const s = String(raw || "").trim().toLowerCase();
   if (!s) return 0;
   if (/^half\b/.test(s)) return 0.5;
+  const both = daysAndHours(s);
+  if (both != null) return both;
   const m = s.match(/\d+(?:\.\d+)?/);
   if (!m) return 0;
   const n = Number(m[0]);

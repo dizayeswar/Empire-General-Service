@@ -87,7 +87,7 @@ Deno.serve((req) => runWithUserAgent(req.headers.get("user-agent") || "", () => 
 async function handleRequest(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-30-leave-part-days"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-30-leave-days-and-hours"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 

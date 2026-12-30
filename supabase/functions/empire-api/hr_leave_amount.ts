@@ -1,8 +1,8 @@
 /** How long a line manager's leave request is, checked and written for the "days out" box of the paper:
  *    "1 day", "3 days", "Half day (morning)", "2.5 days (half day: afternoon)",
- *    "0.3 day (2 hours)", "2.4 days (2 days 3 hours)".
- *  The days-left code reads the FIRST number as days ("2 hours" alone would take 2 days), so the total in
- *  days always comes first. A working day is 8 hours, and days left are kept to one decimal. */
+ *    "0.3 day (2 hours)", "2 days and 3 hours".
+ *  The days-left code (parseLeaveDays) reads the FIRST number as days ("2 hours" alone would take 2 days), so the
+ *  total in days comes first. Only "2 days and 3 hours" is read whole, by daysAndHours below (= 2.4 days). A working day is 8 hours, and days left are kept to one decimal. */
 export const HOURS_PER_DAY = 8;
 
 type Amount =
@@ -21,9 +21,11 @@ function dayNumber(raw: unknown): number | null {
 export function dayWords(n: number): string {
   return n + (n < 2 ? " day" : " days");
 }
-/** Requests sent before 2026-12-31 have a bare number in the box ("1"): write it with the word. */
+/** Requests sent with the first wordings of 2026-12-30, "1" or "5.3 days (5 days 2.5 hours)": write them the new way. */
 export function withDayWord(daysOut: unknown): string {
   const s = String(daysOut ?? "").trim();
+  const m = s.match(/^[\d.]+ days? \((\d+ days?) ([\d.]+ hours?)\)$/);
+  if (m) return m[1] + " and " + m[2];
   return /^\d+(\.\d+)?$/.test(s) ? dayWords(Number(s)) : s;
 }
 function hoursOf(raw: unknown): number | null {
@@ -35,6 +37,11 @@ function hourWords(h: number): string {
 }
 function hoursAsDays(h: number): number {
   return Math.round((h / HOURS_PER_DAY) * 10) / 10;
+}
+/** "5 days and 2.5 hours" → 5.3 days; null for any other text. */
+export function daysAndHours(text: unknown): number | null {
+  const m = String(text ?? "").trim().toLowerCase().match(/^(\d+) days? and (\d+(?:\.\d+)?) hours?$/);
+  return m ? Math.round((Number(m[1]) + hoursAsDays(Number(m[2]))) * 10) / 10 : null;
 }
 const BAD_HOURS = { ok: false as const, error: "bad_hours", message: "Choose between 1 and 7.5 hours." };
 const BAD_PART = {
@@ -82,5 +89,5 @@ export function leaveAmountText(body: Record<string, unknown>): Amount {
   const h = hoursOf(body.hours);
   if (h == null) return BAD_HOURS;
   const days = Math.round((n + hoursAsDays(h)) * 10) / 10;
-  return { ok: true, start, end, text: dayWords(days) + " (" + dayWords(n) + " " + hourWords(h) + ")", days };
+  return { ok: true, start, end, text: dayWords(n) + " and " + hourWords(h), days };
 }
