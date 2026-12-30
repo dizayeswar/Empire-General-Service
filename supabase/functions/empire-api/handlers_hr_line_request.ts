@@ -4,7 +4,8 @@
  *   HR approves → pending_director (the manager does not sign again), then the normal director step.
  *   HR rejects  → rejected, with the reason in the paper's HR comment.
  * Anyone who works on the leave page (line manager, Employee access, HR staff) can also ask for their OWN leave: the e-signature goes in the Employee box, and when HR approves,
- * the normal rule decides: to their own line manager when the Employees list has one, otherwise to the director.
+ * it goes to the director. A line manager's own paper never needs another line manager. An employee whose Employees
+ * list entry has a line manager still gets that manager's signature first, like the papers HR makes.
  * A pending_hr paper is kept out of the normal lists (handleGetHrLeaveRequests) until HR approves it, so the old
  * "confirm / assign line manager" buttons can never act on it. Days left change only at the director's confirm.
  * E2 only for now. On a paper for an employee the Employee box stays empty. */
@@ -59,8 +60,11 @@ function teamOf(people: HrPerson[], me: HrPerson | null): HrPerson[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** The active line manager this person's leave goes to; null = straight to the director. */
-function managerOf(people: HrPerson[], code: unknown): HrPerson | null {
+/** Who signs as line manager after HR approves an own-leave paper; null = straight to the director. */
+function nextManager(people: HrPerson[], r: Record<string, unknown>): HrPerson | null {
+  const req = (parseEntitlements(r.entitlements) as Record<string, unknown>).__lineReq as Record<string, unknown> | undefined;
+  if (!isOwn(r) || req?.direct === true) return null;
+  const code = r.emp_code;
   const p = people.find((x) => x.active && x.code === String(code || ""));
   if (!p || p.route !== "line") return null;
   return people.find((x) => x.active && x.code === p.managerCode && x.code !== p.code) || null;
@@ -143,7 +147,7 @@ export async function handleListHrLineRequests(_body: Record<string, unknown>, a
     waiting: waiting.map((r) => ({
       ...rowToApi({ ...r, days_out: withDayWord(r.days_out) }),
       // Own leave of someone who has a line manager: that manager signs after HR, then the director.
-      nextLine: isOwn(r) ? managerOf(people, r.emp_code)?.name || "" : "",
+      nextLine: nextManager(people, r)?.name || "",
     })),
   };
 }
@@ -213,7 +217,7 @@ export async function handleAddHrLineRequest(body: Record<string, unknown>, auth
         __signers: { line: me },
         __assign: { username: me, name: person.name },
       }),
-      __lineReq: { by: me, name: person.name, at: now, self: own },
+      __lineReq: { by: me, name: person.name, at: now, self: own, direct: own && isLine(auth) },
       __daysCharged: false,
     }),
     status: "pending_hr",
@@ -249,7 +253,7 @@ export async function handleDecideHrLineRequest(body: Record<string, unknown>, a
   let status = decision === "approve" ? "pending_director" : "rejected";
   let manager = { username: "", name: "" };
   if (decision === "approve" && isOwn(ex)) {
-    const mgr = managerOf(await readHrEmployees(), ex.emp_code);
+    const mgr = nextManager(await readHrEmployees(), ex);
     if (mgr) {
       const to = await resolveAssignee({ lineManagerName: mgr.name });
       if (!to.ok) return fail("missing_assignee", to.message);
