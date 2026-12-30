@@ -1,7 +1,7 @@
 /* Request leave tab — 2026-12-30 (E2 only for now).
  * Line manager: picks one of their own employees, the type of leave, the dates and days (also 2.5 days, or 2 days and 3 hours) / half day / hours,
  * and sends it to HR. The manager's e-signature goes on the paper by itself.
- * The manager can also pick themselves (My leave): then the e-signature goes in the Employee box.
+ * Everyone with Employee, line manager or HR access can ask for their own leave (My leave): then the e-signature goes in the Employee box.
  * HR staff: see the waiting requests with the HR-F-06 paper already filled, and approve (→ director) or reject.
  * Server: empire-api listHrLineRequests / addHrLineRequest / decideHrLineRequest (handlers_hr_line_request.ts).
  *
@@ -23,7 +23,7 @@
   function token() { var f = fn('hrToken_'); return f ? f() : ''; }
   function company() { var f = fn('empireGetCompany'); try { return f ? String(f() || 'E2') : 'E2'; } catch (e) { return 'E2'; } }
   function canSee() {
-    return !!token() && company() !== 'E3' && (role('hrIsHrStaff_') || role('hrIsLine_'));
+    return !!token() && company() !== 'E3' && (role('hrIsHrStaff_') || role('hrIsLine_') || role('hrIsEmployeeWrite_'));
   }
 
   /* ---------- languages: follows Settings → language, like the Bonus tab ---------- */
@@ -31,7 +31,7 @@
     en: {
       tabLine: 'Request leave', tabHr: 'Approve leave', loading: 'Loading…', loadFail: 'Could not load leave requests.', tryAgain: 'Try again',
       wrong: 'Something went wrong.', helpLine: 'Tap your own name or an employee, choose the leave and send it to HR. Your e-signature is added for you.',
-      helpHr: 'Requests from line managers. The paper is already filled in. Approve sends it to the director.', myLeave: 'My leave', ownLeave: 'Own leave', nextLine: 'After you approve: {mgr} signs as line manager, then the director.', cfApproveLine: 'Approve the leave of {name} and send it to {mgr}?', approvedLine: 'Approved and sent to {mgr}.', st_pending_line: 'HR approved, waiting for line manager',
+      helpHr: 'Leave requests sent to HR. The paper is already filled in. Approve sends it on: to the line manager if one must sign, then the director.', helpOwn: 'Tap your name, choose the leave and send it to HR. Your e-signature is added for you.', alertsOwn: 'Get an alert on this device when your request is answered.', err_only_own: 'You can request only your own leave.', myLeave: 'My leave', ownLeave: 'Own leave', nextLine: 'After you approve: {mgr} signs as line manager, then the director.', cfApproveLine: 'Approve the leave of {name} and send it to {mgr}?', approvedLine: 'Approved and sent to {mgr}.', st_pending_line: 'HR approved, waiting for line manager',
       myEmployees: 'My employees', noPeople: 'No employees are assigned to you.', searchPh: 'Search name or code', noMatch: 'No employee matches.',
       daysLeft: 'Days left: {n}', type: 'Type of leave', other: 'What kind of leave?', howLong: 'How long?', unit_days: 'Days', unit_half: 'Half day',
       unit_hours: 'Hours', date: 'Date', from: 'From', to: 'To', days: 'Full days',
@@ -53,7 +53,7 @@
     ar: {
       tabLine: 'طلب إجازة', tabHr: 'الموافقة على الإجازات', loading: 'جارٍ التحميل…', loadFail: 'تعذّر تحميل طلبات الإجازة.', tryAgain: 'حاول مرة أخرى',
       wrong: 'حدث خطأ.', helpLine: 'اضغط على اسمك أو على موظف، اختر الإجازة وأرسلها إلى الموارد البشرية. يُضاف توقيعك تلقائياً.',
-      helpHr: 'طلبات من المدراء المباشرين. الورقة معبأة مسبقاً. الموافقة ترسلها إلى المدير.', myLeave: 'إجازتي', ownLeave: 'إجازة شخصية', nextLine: 'بعد موافقتك: يوقّع {mgr} كمدير مباشر، ثم المدير.', cfApproveLine: 'الموافقة على إجازة {name} وإرسالها إلى {mgr}؟', approvedLine: 'تمت الموافقة وأُرسلت إلى {mgr}.', st_pending_line: 'وافقت الموارد البشرية، بانتظار المدير المباشر',
+      helpHr: 'طلبات الإجازة المرسلة إلى الموارد البشرية. الورقة معبأة مسبقاً. الموافقة ترسلها إلى المدير المباشر إذا كان توقيعه مطلوباً، ثم إلى المدير.', helpOwn: 'اضغط على اسمك، اختر الإجازة وأرسلها إلى الموارد البشرية. يُضاف توقيعك تلقائياً.', alertsOwn: 'استلم تنبيهاً على هذا الجهاز عند الرد على طلبك.', err_only_own: 'يمكنك طلب إجازتك فقط.', myLeave: 'إجازتي', ownLeave: 'إجازة شخصية', nextLine: 'بعد موافقتك: يوقّع {mgr} كمدير مباشر، ثم المدير.', cfApproveLine: 'الموافقة على إجازة {name} وإرسالها إلى {mgr}؟', approvedLine: 'تمت الموافقة وأُرسلت إلى {mgr}.', st_pending_line: 'وافقت الموارد البشرية، بانتظار المدير المباشر',
       myEmployees: 'موظفيّ', noPeople: 'لا يوجد موظفون تابعون لك.', searchPh: 'ابحث بالاسم أو الرمز', noMatch: 'لا يوجد موظف مطابق.',
       daysLeft: 'الأيام المتبقية: {n}', type: 'نوع الإجازة', other: 'ما نوع الإجازة؟', howLong: 'كم المدة؟', unit_days: 'أيام', unit_half: 'نصف يوم',
       unit_hours: 'ساعات', date: 'التاريخ', from: 'من', to: 'إلى', days: 'أيام كاملة',
@@ -75,7 +75,7 @@
     ckb: {
       tabLine: 'داواکردنی مۆڵەت', tabHr: 'پەسەندکردنی مۆڵەت', loading: 'باردەکرێت…', loadFail: 'داواکارییەکانی مۆڵەت بارنەکران.', tryAgain: 'دووبارە هەوڵ بدەوە',
       wrong: 'هەڵەیەک ڕوویدا.', helpLine: 'ناوی خۆت یان کارمەندێک هەڵبژێرە، مۆڵەتەکە دیاری بکە و بینێرە بۆ HR. واژۆکەت خۆکارانە زیاد دەکرێت.',
-      helpHr: 'داواکاری بەڕێوەبەرانی ڕاستەوخۆ. فۆڕمەکە پڕکراوەتەوە. پەسەندکردن دەینێرێت بۆ بەڕێوەبەر.', myLeave: 'مۆڵەتی خۆم', ownLeave: 'مۆڵەتی خۆی', nextLine: 'دوای پەسەندکردنت: {mgr} وەک بەڕێوەبەری ڕاستەوخۆ واژۆ دەکات، پاشان بەڕێوەبەر.', cfApproveLine: 'مۆڵەتی {name} پەسەند بکرێت و بنێردرێت بۆ {mgr}؟', approvedLine: 'پەسەندکرا و نێردرا بۆ {mgr}.', st_pending_line: 'HR پەسەندی کرد، چاوەڕوانی بەڕێوەبەری ڕاستەوخۆ',
+      helpHr: 'داواکارییەکانی مۆڵەت کە بۆ HR نێردراون. کاغەزەکە پێشتر پڕکراوەتەوە. پەسەندکردن دەینێرێت بۆ بەڕێوەبەری ڕاستەوخۆ ئەگەر واژۆی پێویست بێت، پاشان بۆ بەڕێوەبەر.', helpOwn: 'ناوی خۆت هەڵبژێرە، مۆڵەتەکە دیاری بکە و بینێرە بۆ HR. واژۆکەت خۆکارانە زیاد دەکرێت.', alertsOwn: 'کاتێک وەڵامی داواکارییەکەت دەدرێتەوە، ئاگادارکردنەوە لەم ئامێرە وەربگرە.', err_only_own: 'تەنها داوای مۆڵەتی خۆت دەتوانیت بکەیت.', myLeave: 'مۆڵەتی خۆم', ownLeave: 'مۆڵەتی خۆی', nextLine: 'دوای پەسەندکردنت: {mgr} وەک بەڕێوەبەری ڕاستەوخۆ واژۆ دەکات، پاشان بەڕێوەبەر.', cfApproveLine: 'مۆڵەتی {name} پەسەند بکرێت و بنێردرێت بۆ {mgr}؟', approvedLine: 'پەسەندکرا و نێردرا بۆ {mgr}.', st_pending_line: 'HR پەسەندی کرد، چاوەڕوانی بەڕێوەبەری ڕاستەوخۆ',
       myEmployees: 'کارمەندەکانم', noPeople: 'هیچ کارمەندێک بۆ تۆ دیاری نەکراوە.', searchPh: 'گەڕان بە ناو یان کۆد', noMatch: 'هیچ کارمەندێک نەدۆزرایەوە.',
       daysLeft: 'ڕۆژی ماوە: {n}', type: 'جۆری مۆڵەت', other: 'چ جۆرە مۆڵەتێکە؟', howLong: 'بۆ چەند کات؟', unit_days: 'ڕۆژ', unit_half: 'نیو ڕۆژ',
       unit_hours: 'کاتژمێر', date: 'بەروار', from: 'لە', to: 'بۆ', days: 'ڕۆژی تەواو',
@@ -328,8 +328,8 @@
     var near = !_s.msgOk && (_s.open || _s.reject);
     _s.near = near ? msg : '';
     if (near) msg = '';
-    if (d.isStaff) h += '<p class="hr-tab-help">' + esc(T('helpHr')) + '</p>' + alertBar();
-    else h += '<p class="hr-tab-help">' + esc(T('helpLine')) + '</p>';
+    h += '<p class="hr-tab-help">' + esc(T(d.isStaff ? 'helpHr' : d.isLine ? 'helpLine' : 'helpOwn')) + '</p>';
+    if (d.isStaff || !d.isLine) h += alertBar(d.isStaff ? 'alerts' : 'alertsOwn');
     h += msg;
     if (d.isStaff) h += hrCard(d);
     if (d.canRequest) {
@@ -337,7 +337,7 @@
       else if (!d.hasSignature) h += '<p class="la-msg">' + esc(T('err_missing_signature')) + '</p>';
       else {
         if (d.self) h += '<div class="la-card"><h3>' + esc(T('myLeave')) + '</h3>' + personRow(d, d.self) + '</div>';
-        if (!d.isStaff || (d.people || []).length) h += askCard(d);
+        if (d.isLine && (!d.isStaff || (d.people || []).length)) h += askCard(d);
       }
       if (!d.isStaff || (d.mine || []).length) h += mineCard(d);
     }
@@ -460,11 +460,11 @@
     if (box && row && build) box.appendChild(build(row));
   }
 
-  /* HR computers are not registered for alerts by the leave page (it asks line managers only). */
+  /* The leave page itself asks only line managers to allow alerts: HR staff and employees do it here. */
   function canAlert() { return typeof Notification !== 'undefined' && 'PushManager' in window && !!fn('hrPushSave_'); }
-  function alertBar() {
+  function alertBar(text) {
     if (!canAlert() || Notification.permission !== 'default') return '';
-    return '<div class="la-acts" style="margin:0 0 12px;align-items:center"><span class="la-line" style="margin:0">' + esc(T('alerts')) + '</span>' +
+    return '<div class="la-acts" style="margin:0 0 12px;align-items:center"><span class="la-line" style="margin:0">' + esc(T(text)) + '</span>' +
       '<button type="button" class="la-btn" data-la="allow">' + esc(T('allow')) + '</button></div>';
   }
 
@@ -636,8 +636,9 @@
   function tick() {
     syncNav();
     hookRefresh();
-    if (!canSee() || !role('hrIsHrStaff_')) return;
+    if (!canSee() || (role('hrIsLine_') && !role('hrIsHrStaff_'))) return;
     if (!_pushSaved && canAlert() && Notification.permission === 'granted') { _pushSaved = true; fn('hrPushSave_')(true); }
+    if (!role('hrIsHrStaff_')) return;
     // Count on the HR button, checked now and then.
     if (!isActive() && !document.hidden && Date.now() - _lastCheck > 120000) { _lastCheck = Date.now(); load(true); }
   }

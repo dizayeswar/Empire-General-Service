@@ -3,7 +3,7 @@
  * Employees list and carries the manager's e-signature (Line Manager box). It waits for HR as "pending_hr":
  *   HR approves → pending_director (the manager does not sign again), then the normal director step.
  *   HR rejects  → rejected, with the reason in the paper's HR comment.
- * A line manager can also ask for their OWN leave: the e-signature goes in the Employee box, and when HR approves,
+ * Anyone who works on the leave page (line manager, Employee access, HR staff) can also ask for their OWN leave: the e-signature goes in the Employee box, and when HR approves,
  * the normal rule decides: to their own line manager when the Employees list has one, otherwise to the director.
  * A pending_hr paper is kept out of the normal lists (handleGetHrLeaveRequests) until HR approves it, so the old
  * "confirm / assign line manager" buttons can never act on it. Days left change only at the director's confirm.
@@ -42,6 +42,10 @@ function isStaff(auth: AuthOk): boolean {
 function isLine(auth: AuthOk): boolean {
   return moduleLevel(auth.moduleAccess, "hr_line") !== "none";
 }
+/** Own leave: line managers, HR staff and accounts with Employee access (the ones that stamp the Employee box). */
+function canAskOwn(auth: AuthOk): boolean {
+  return isLine(auth) || isStaff(auth) || moduleLevel(auth.moduleAccess, "hr_emp") === "write";
+}
 function fail(error: string, message: string) {
   return { ok: false, success: false, error, message };
 }
@@ -61,7 +65,7 @@ function managerOf(people: HrPerson[], code: unknown): HrPerson | null {
   if (!p || p.route !== "line") return null;
   return people.find((x) => x.active && x.code === p.managerCode && x.code !== p.code) || null;
 }
-/** A line manager's request for their own leave. */
+/** A request for the person's own leave. */
 function isOwn(r: Record<string, unknown>): boolean {
   return ((parseEntitlements(r.entitlements) as Record<string, unknown>).__lineReq as Record<string, unknown> | undefined)?.self === true;
 }
@@ -93,17 +97,19 @@ async function alertTo(to: string[], title: string, row: Record<string, unknown>
 export async function handleListHrLineRequests(_body: Record<string, unknown>, auth: AuthOk) {
   const staff = isStaff(auth);
   const line = isLine(auth);
-  if (!staff && !line) return fail("not_allowed", "Not allowed.");
+  if (!canAskOwn(auth)) return fail("not_allowed", "Not allowed.");
   if (currentCompany() !== "E2") {
-    return { ok: true, success: true, enabled: false, isStaff: staff, canRequest: false, people: [], mine: [], waiting: [] };
+    return { ok: true, success: true, enabled: false, isStaff: staff, isLine: line, canRequest: false, people: [], mine: [], waiting: [] };
   }
   const me = normalizeWorkerId(auth.username);
   const people = await readHrEmployees();
-  const person = line ? findPersonForAccount(people, auth.username) : null;
+  const person = findPersonForAccount(people, auth.username);
+  // HR staff who are not on the Employees list only approve.
+  const canRequest = !staff || line || !!person;
 
   let mine: Record<string, unknown>[] = [];
   let hasSignature = true;
-  if (line) {
+  if (canRequest) {
     const [rows, account] = await Promise.all([
       sb().from(TABLE).select(COLS).eq("company", currentCompany()).eq("created_by", me + BY_SUFFIX)
         .order("num", { ascending: false }).limit(100),
@@ -126,12 +132,13 @@ export async function handleListHrLineRequests(_body: Record<string, unknown>, a
     success: true,
     enabled: true,
     isStaff: staff,
-    canRequest: line,
-    onList: !line || !!person,
+    isLine: line,
+    canRequest,
+    onList: !canRequest || !!person,
     hasSignature,
     leaveTypes: LEAVE_TYPES,
     self: person && person.active ? forPage(person) : null,
-    people: teamOf(people, person).map(forPage),
+    people: line ? teamOf(people, person).map(forPage) : [],
     mine: mine.map((r) => rowToApi(r, { slim: true })),
     waiting: waiting.map((r) => ({
       ...rowToApi({ ...r, days_out: withDayWord(r.days_out) }),
@@ -142,8 +149,8 @@ export async function handleListHrLineRequests(_body: Record<string, unknown>, a
 }
 
 export async function handleAddHrLineRequest(body: Record<string, unknown>, auth: AuthOk) {
-  if (!isLine(auth)) return fail("not_allowed", "Only line managers can request leave for their employees.");
-  if (currentCompany() !== "E2") return fail("wrong_company", "Leave requests by line managers are only for E2 for now.");
+  if (!canAskOwn(auth)) return fail("not_allowed", "This account cannot request leave.");
+  if (currentCompany() !== "E2") return fail("wrong_company", "Leave requests from this page are only for E2 for now.");
 
   const leaveType = LEAVE_TYPES.find((t) => t === String(body.leaveType || ""));
   if (!leaveType) return fail("bad_type", "Choose the type of leave.");
@@ -157,8 +164,12 @@ export async function handleAddHrLineRequest(body: Record<string, unknown>, auth
   if (!person) return fail("not_on_list", "Your login is not on the Employees list. Ask HR.");
   const code = cleanText(body.empCode, 40);
   const own = person.active && code === person.code;
-  const emp = own ? person : teamOf(people, person).find((p) => p.code === code);
-  if (!emp) return fail("not_your_team", "You can request leave only for yourself and your own employees.");
+  const emp = own ? person : isLine(auth) ? teamOf(people, person).find((p) => p.code === code) : undefined;
+  if (!emp) {
+    return isLine(auth)
+      ? fail("not_your_team", "You can request leave only for yourself and your own employees.")
+      : fail("only_own", "You can request only your own leave.");
+  }
 
   const me = normalizeWorkerId(auth.username);
   const account = await getUser(auth.username);
