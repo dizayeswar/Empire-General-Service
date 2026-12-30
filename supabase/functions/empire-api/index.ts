@@ -4,6 +4,7 @@ import {
   enrichAuthRole,
   handleGetPerms,
   handleLogin,
+  handleLogout,
   verifyPassword,
   verifyToken,
   verifyTokenSession,
@@ -30,6 +31,7 @@ import * as e3m from "./handlers_e3m.ts";
 import * as corridor from "./handlers_corridor.ts";
 import * as portalSync from "./handlers_portal_sync.ts";
 import { pickCompany, runWithCompany } from "./company.ts";
+import { runWithUserAgent } from "./devices.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -80,10 +82,12 @@ function json(obj: unknown, status = 200) {
   });
 }
 
-Deno.serve(async (req) => {
+Deno.serve((req) => runWithUserAgent(req.headers.get("user-agent") || "", () => handleRequest(req)));
+
+async function handleRequest(req: Request): Promise<Response> {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method === "GET") {
-    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-30-hr-line-request"});
+    return json({ ok: true, msg: "Empire API running (Supabase)", version: "2026-12-30-login-devices"});
   }
   if (req.method !== "POST") return json({ ok: false, error: "Method not allowed" }, 405);
 
@@ -97,6 +101,7 @@ Deno.serve(async (req) => {
     if (action === "debugWorkerPush") return json(await misc.handleDebugWorkerPush());
     if (action === "getChargingBotEnabled") return json(await charging.handleGetChargingBotEnabled());
     if (action === "login" || action === "verifyLogin") return json(await handleLogin(body));
+    if (action === "logout") return json(await handleLogout(body));
     if (action === "verifyPassword") return json(await verifyPassword(body));
     if (action === "sessionPing") {
       const ping = await verifyTokenSession(String(body.token || ""));
@@ -613,7 +618,7 @@ Deno.serve(async (req) => {
     console.error("empire-api error:", message);
     return json({ ok: false, error: message });
   }
-});
+}
 
 /** Supabase errors are plain objects, not Error, so String() gives "[object Object]". */
 function errorText(err: unknown): string {

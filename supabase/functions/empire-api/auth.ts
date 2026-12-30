@@ -20,6 +20,7 @@ import {
   type ModuleAccessMap,
 } from "./helpers.ts";
 import { companiesForUser, type Company } from "./company.ts";
+import { currentDevice, SEEN_EVERY_MS } from "./devices.ts";
 
 export type AuthOk = {
   ok: true;
@@ -184,15 +185,28 @@ export async function handleLogin(body: Record<string, unknown>) {
   }
 
   const token = crypto.randomUUID();
-  const { error } = await sb().from("sessions").insert({
+  const now = Date.now();
+  const sessionRow = {
     token,
     username,
     dept: userDept,
-    created_at: Date.now(),
+    created_at: now,
     role: rp.role,
     pw_digest: "",
+  };
+  const dev = currentDevice();
+  const { error: devError } = await sb().from("sessions").insert({
+    ...sessionRow,
+    device_kind: dev?.kind || "",
+    device_label: dev?.label || "",
+    login_at: now,
+    last_seen: now,
   });
-  if (error) throw error;
+  if (devError) {
+    // Device details must never stop a login (for example before their SQL has run).
+    const { error } = await sb().from("sessions").insert(sessionRow);
+    if (error) throw error;
+  }
 
   const electricalHide = String(user.hide_electrical || "");
   const electricalPerms = { ...rp.perms };
@@ -269,6 +283,28 @@ function sessionCreatedMs(raw: unknown): number {
   return n;
 }
 
+/** Users page: remember the device and the last use of this login. Not awaited, and never fails the request. */
+function noteSessionDevice(row: Record<string, unknown>) {
+  if (!("last_seen" in row)) return; // its SQL has not run yet
+  const now = Date.now();
+  if (row.device_kind && now - (Number(row.last_seen) || 0) < SEEN_EVERY_MS) return;
+  const dev = currentDevice();
+  if (!dev) return;
+  sb().from("sessions")
+    .update({ device_kind: dev.kind, device_label: dev.label, last_seen: now })
+    .eq("token", String(row.token))
+    .then(() => {}, () => {});
+}
+
+/** Logout button: end this one login on the server too. Other devices stay logged in. */
+export async function handleLogout(body: Record<string, unknown>) {
+  const token = String(body.token || "");
+  if (!token) return { ok: false, error: "No token" };
+  const { error } = await sb().from("sessions").delete().eq("token", token);
+  if (error) throw error;
+  return { ok: true };
+}
+
 export async function verifyTokenSession(token: string): Promise<AuthOk | AuthFail> {
   if (!token) return { ok: false, error: "No token" };
   const { data, error } = await sb().from("sessions").select("*").eq("token", token).maybeSingle();
@@ -285,6 +321,7 @@ export async function verifyTokenSession(token: string): Promise<AuthOk | AuthFa
   if (age > 12 * 60 * 60 * 1000) {
     sb().from("sessions").update({ created_at: Date.now() }).eq("token", token).then(() => {}).catch(() => {});
   }
+  noteSessionDevice(data as Record<string, unknown>);
   const user = await getAuthUser(String(data.username));
   const access = user ? resolveModuleAccessForUser(user as Record<string, unknown>) : undefined;
   const derived = access

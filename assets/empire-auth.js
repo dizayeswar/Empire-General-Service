@@ -672,8 +672,25 @@ function empireOnLoginPage() {
   return !file || file === 'index.html';
 }
 
+/** Tell the server this device logged out, so Users does not keep counting it. Never blocks the logout. */
+function empireAuthServerLogout_() {
+  try {
+    var tk = empireGetToken();
+    var url = (typeof EMPIRE_API_ENDPOINT !== 'undefined' && EMPIRE_API_ENDPOINT)
+      ? EMPIRE_API_ENDPOINT
+      : (typeof GOOGLE_SCRIPT_URL !== 'undefined' ? GOOGLE_SCRIPT_URL : '');
+    if (!tk || !url) return;
+    fetch(url, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'logout', token: tk }),
+      keepalive: true
+    }).catch(function () {});
+  } catch (e) {}
+}
+
 function empireAuthLogout(opts) {
   opts = opts || {};
+  empireAuthServerLogout_();
   empireClearSession();
   if (opts.extraKeys) {
     opts.extraKeys.forEach(function (k) {

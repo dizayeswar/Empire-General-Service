@@ -1,6 +1,6 @@
 import bcrypt from "https://esm.sh/bcryptjs@2.4.3";
 import { AuthOk } from "./auth.ts";
-import { BCRYPT_ROUNDS } from "./config.ts";
+import { BCRYPT_ROUNDS, TOKEN_TTL_MS } from "./config.ts";
 import { sb, isoNow } from "./db.ts";
 import {
   normalizeDeptField,
@@ -155,9 +155,40 @@ function missingSignatureRoleColumn(error: { message?: string } | null | undefin
   return String(error?.message || "").toLowerCase().includes("signature_role");
 }
 
+type LoginDevice = { kind: string; label: string; loginAt: number; lastSeen: number };
+
+/** Every login still valid, per username. No tokens. null = device columns missing (SQL not run) or read failed. */
+async function readLoginDevices(): Promise<Map<string, LoginDevice[]> | null> {
+  const out = new Map<string, LoginDevice[]>();
+  const size = 1000;
+  for (let from = 0; ; from += size) {
+    const { data, error } = await sb().from("sessions")
+      .select("username,device_kind,device_label,login_at,last_seen")
+      .gte("created_at", Date.now() - TOKEN_TTL_MS)
+      .order("token")
+      .range(from, from + size - 1);
+    if (error) return null;
+    for (const r of data || []) {
+      const u = String(r.username || "");
+      const list = out.get(u) || [];
+      list.push({
+        kind: String(r.device_kind || ""),
+        label: String(r.device_label || ""),
+        loginAt: Number(r.login_at) || 0,
+        lastSeen: Number(r.last_seen) || 0,
+      });
+      out.set(u, list);
+    }
+    if ((data || []).length < size) break;
+  }
+  for (const list of out.values()) list.sort((a, b) => b.lastSeen - a.lastSeen);
+  return out;
+}
+
 export async function handleListUsers(auth: AuthOk) {
   const denied = requireAdmin(auth);
   if (denied) return denied;
+  const devicesP = readLoginDevices().catch(() => null);
   const cols =
     "username,dept,role,hide,projects,trade,hide_electrical,warehouse_sig_sections,module_access,signature,signature_role,companies,updated_at";
   // emp_code_e3 (E3 employee code) is read when the column exists; before its SQL runs the list still loads.
@@ -182,7 +213,15 @@ export async function handleListUsers(auth: AuthOk) {
     error = retry.error;
   }
   if (error) throw error;
-  return { ok: true, users: (data || []).map((r) => publicUser(r as Record<string, unknown>)) };
+  const devices = await devicesP;
+  return {
+    ok: true,
+    hasDevices: !!devices,
+    users: (data || []).map((r) => {
+      const u = publicUser(r as Record<string, unknown>);
+      return { ...u, devices: devices?.get(u.username) || [] };
+    }),
+  };
 }
 
 export async function handleCreateUser(body: Record<string, unknown>, auth: AuthOk) {
