@@ -1,0 +1,573 @@
+/* Request leave tab — 2026-12-30 (E2 only for now).
+ * Line manager: picks one of their own employees, the type of leave, the dates and full days / half day / hours,
+ * and sends it to HR. The manager's e-signature goes on the paper by itself.
+ * HR staff: see the waiting requests with the HR-F-06 paper already filled, and approve (→ director) or reject.
+ * Server: empire-api listHrLineRequests / addHrLineRequest / decideHrLineRequest (handlers_hr_line_request.ts).
+ *
+ * The HR-F-06 files are locked, so this file adds its own menu button and page at run time, like the Bonus tab.
+ * It is loaded by empire-company-hr.js. The paper picture is drawn by the page's own hrBuildBakedSavedPaper_. */
+(function () {
+  'use strict';
+
+  var PANE_ID = 'leaveask';
+  var BTN_ID = 'tabBtnLeaveAsk';
+  var HOURS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5];
+  var _s = { data: null, loading: false, busy: false, open: '', form: null, search: '', paper: null, reject: null, msg: '', msgOk: false };
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function fn(name) { return typeof window[name] === 'function' ? window[name] : null; }
+  function role(name) { var f = fn(name); try { return f ? !!f() : false; } catch (e) { return false; } }
+  function token() { var f = fn('hrToken_'); return f ? f() : ''; }
+  function company() { var f = fn('empireGetCompany'); try { return f ? String(f() || 'E2') : 'E2'; } catch (e) { return 'E2'; } }
+  function canSee() {
+    return !!token() && company() !== 'E3' && (role('hrIsHrStaff_') || role('hrIsLine_'));
+  }
+
+  /* ---------- languages: follows Settings → language, like the Bonus tab ---------- */
+  var STR = {
+    en: {
+      tabLine: 'Request leave', tabHr: 'Approve leave', loading: 'Loading…', loadFail: 'Could not load leave requests.', tryAgain: 'Try again',
+      wrong: 'Something went wrong.', helpLine: 'Tap an employee, choose the leave and send it to HR. Your e-signature is added for you.',
+      helpHr: 'Requests from line managers. The paper is already filled in. Approve sends it to the director.',
+      myEmployees: 'My employees', noPeople: 'No employees are assigned to you.', searchPh: 'Search name or code', noMatch: 'No employee matches.',
+      daysLeft: 'Days left: {n}', type: 'Type of leave', other: 'What kind of leave?', howLong: 'How long?', unit_days: 'Full days', unit_half: 'Half day',
+      unit_hours: 'Hours', date: 'Date', from: 'From', to: 'To', days: 'Number of days',
+      daysHint: 'Every day between the two dates is counted. Lower it if some are days off.', hours: 'How many hours?', hoursHint: '8 hours = 1 day',
+      send: 'Send to HR', sending: 'Sending…', cancel: 'Cancel', cfSend: 'Send this leave request to HR?', sent: 'Sent to HR.',
+      myRequests: 'My requests', none: 'No requests yet.', waitingHr: 'Requests waiting for HR', noneWaiting: 'No requests are waiting.',
+      st_pending_hr: 'Waiting for HR', st_pending_director: 'HR approved, waiting for director', st_done: 'Director confirmed',
+      st_rejected_hr: 'Rejected by HR', st_rejected_dir: 'Rejected by director', reason: 'Reason:', by: 'Requested by {name}',
+      viewPaper: 'View paper', hidePaper: 'Hide paper', approve: 'Approve', reject: 'Reject', rejectGo: 'Reject request', back: 'Back', whyPh: 'Why? The line manager will see this.',
+      cfApprove: 'Approve the leave of {name} and send it to the director?', approved: 'Approved and sent to the director.', rejected: 'Rejected. The line manager can see the reason.',
+      alerts: 'Get an alert on this device when a request arrives.', allow: 'Allow alerts', halfDay: 'Half day', nDays: '{n} days', oneDay: '1 day', nHours: '{n} hours', oneHour: '1 hour',
+      err_not_on_list: 'Your login is not on the Employees list, so your employees cannot be shown. Ask HR.',
+      err_missing_signature: 'Your e-signature is not on this account yet. Ask admin to upload it on Users.',
+      err_bad_start: 'Choose the start date.', err_bad_end: 'Choose the end date.', err_end_before_start: 'The end date is before the start date.',
+      err_bad_days: 'The number of days does not match the dates.', err_bad_other: 'Write what kind of leave it is.', err_missing_reason: 'Write why you reject it.',
+      err_bad_status: 'This leave request was already decided.', err_not_your_team: 'You can request leave only for your own employees.'
+    },
+    ar: {
+      tabLine: 'طلب إجازة', tabHr: 'الموافقة على الإجازات', loading: 'جارٍ التحميل…', loadFail: 'تعذّر تحميل طلبات الإجازة.', tryAgain: 'حاول مرة أخرى',
+      wrong: 'حدث خطأ.', helpLine: 'اضغط على الموظف، اختر الإجازة وأرسلها إلى الموارد البشرية. يُضاف توقيعك تلقائياً.',
+      helpHr: 'طلبات من المدراء المباشرين. الورقة معبأة مسبقاً. الموافقة ترسلها إلى المدير.',
+      myEmployees: 'موظفيّ', noPeople: 'لا يوجد موظفون تابعون لك.', searchPh: 'ابحث بالاسم أو الرمز', noMatch: 'لا يوجد موظف مطابق.',
+      daysLeft: 'الأيام المتبقية: {n}', type: 'نوع الإجازة', other: 'ما نوع الإجازة؟', howLong: 'كم المدة؟', unit_days: 'أيام كاملة', unit_half: 'نصف يوم',
+      unit_hours: 'ساعات', date: 'التاريخ', from: 'من', to: 'إلى', days: 'عدد الأيام',
+      daysHint: 'تُحسب كل الأيام بين التاريخين. قلّل العدد إذا كان بينها أيام عطلة.', hours: 'كم ساعة؟', hoursHint: '8 ساعات = يوم واحد',
+      send: 'إرسال إلى الموارد البشرية', sending: 'جارٍ الإرسال…', cancel: 'إلغاء', cfSend: 'إرسال طلب الإجازة هذا إلى الموارد البشرية؟', sent: 'أُرسل إلى الموارد البشرية.',
+      myRequests: 'طلباتي', none: 'لا توجد طلبات بعد.', waitingHr: 'طلبات بانتظار الموارد البشرية', noneWaiting: 'لا توجد طلبات بالانتظار.',
+      st_pending_hr: 'بانتظار الموارد البشرية', st_pending_director: 'وافقت الموارد البشرية، بانتظار المدير', st_done: 'أكّده المدير',
+      st_rejected_hr: 'رفضته الموارد البشرية', st_rejected_dir: 'رفضه المدير', reason: 'السبب:', by: 'طلبه {name}',
+      viewPaper: 'عرض الورقة', hidePaper: 'إخفاء الورقة', approve: 'موافقة', reject: 'رفض', rejectGo: 'ارفض الطلب', back: 'رجوع', whyPh: 'لماذا؟ سيرى المدير المباشر هذا.',
+      cfApprove: 'الموافقة على إجازة {name} وإرسالها إلى المدير؟', approved: 'تمت الموافقة وأُرسلت إلى المدير.', rejected: 'تم الرفض. يمكن للمدير المباشر رؤية السبب.',
+      alerts: 'استلم تنبيهاً على هذا الجهاز عند وصول طلب.', allow: 'السماح بالتنبيهات', halfDay: 'نصف يوم', nDays: '{n} أيام', oneDay: 'يوم واحد', nHours: '{n} ساعات', oneHour: 'ساعة واحدة',
+      err_not_on_list: 'حسابك غير موجود في قائمة الموظفين، لذلك لا يمكن عرض موظفيك. راجع الموارد البشرية.',
+      err_missing_signature: 'توقيعك الإلكتروني غير موجود في هذا الحساب بعد. اطلب من المسؤول رفعه.',
+      err_bad_start: 'اختر تاريخ البداية.', err_bad_end: 'اختر تاريخ النهاية.', err_end_before_start: 'تاريخ النهاية قبل تاريخ البداية.',
+      err_bad_days: 'عدد الأيام لا يطابق التاريخين.', err_bad_other: 'اكتب نوع الإجازة.', err_missing_reason: 'اكتب سبب الرفض.',
+      err_bad_status: 'تم البت في هذا الطلب من قبل.', err_not_your_team: 'يمكنك طلب إجازة لموظفيك فقط.'
+    },
+    ckb: {
+      tabLine: 'داواکردنی مۆڵەت', tabHr: 'پەسەندکردنی مۆڵەت', loading: 'باردەکرێت…', loadFail: 'داواکارییەکانی مۆڵەت بارنەکران.', tryAgain: 'دووبارە هەوڵ بدەوە',
+      wrong: 'هەڵەیەک ڕوویدا.', helpLine: 'کارمەندێک هەڵبژێرە، مۆڵەتەکە دیاری بکە و بینێرە بۆ HR. واژۆکەت خۆکارانە زیاد دەکرێت.',
+      helpHr: 'داواکاری بەڕێوەبەرانی ڕاستەوخۆ. فۆڕمەکە پڕکراوەتەوە. پەسەندکردن دەینێرێت بۆ بەڕێوەبەر.',
+      myEmployees: 'کارمەندەکانم', noPeople: 'هیچ کارمەندێک بۆ تۆ دیاری نەکراوە.', searchPh: 'گەڕان بە ناو یان کۆد', noMatch: 'هیچ کارمەندێک نەدۆزرایەوە.',
+      daysLeft: 'ڕۆژی ماوە: {n}', type: 'جۆری مۆڵەت', other: 'چ جۆرە مۆڵەتێکە؟', howLong: 'بۆ چەند کات؟', unit_days: 'ڕۆژی تەواو', unit_half: 'نیو ڕۆژ',
+      unit_hours: 'کاتژمێر', date: 'بەروار', from: 'لە', to: 'بۆ', days: 'ژمارەی ڕۆژەکان',
+      daysHint: 'هەموو ڕۆژەکانی نێوان دوو بەروارەکە دەژمێردرێن. ئەگەر پشوویان تێدایە کەمی بکەوە.', hours: 'چەند کاتژمێر؟', hoursHint: '8 کاتژمێر = 1 ڕۆژ',
+      send: 'ناردن بۆ HR', sending: 'دەنێردرێت…', cancel: 'پاشگەزبوونەوە', cfSend: 'ئەم داواکاری مۆڵەتە بنێردرێت بۆ HR؟', sent: 'نێردرا بۆ HR.',
+      myRequests: 'داواکارییەکانم', none: 'هێشتا هیچ داواکارییەک نییە.', waitingHr: 'داواکارییەکانی چاوەڕوانی HR', noneWaiting: 'هیچ داواکارییەک چاوەڕوان نییە.',
+      st_pending_hr: 'چاوەڕوانی HR', st_pending_director: 'HR پەسەندی کرد، چاوەڕوانی بەڕێوەبەر', st_done: 'بەڕێوەبەر پشتڕاستی کردەوە',
+      st_rejected_hr: 'HR ڕەتی کردەوە', st_rejected_dir: 'بەڕێوەبەر ڕەتی کردەوە', reason: 'هۆکار:', by: 'داواکراوە لەلایەن {name}',
+      viewPaper: 'بینینی فۆڕم', hidePaper: 'شاردنەوەی فۆڕم', approve: 'پەسەندکردن', reject: 'ڕەتکردنەوە', rejectGo: 'داواکارییەکە ڕەت بکەوە', back: 'گەڕانەوە', whyPh: 'بۆچی؟ بەڕێوەبەری ڕاستەوخۆ ئەمە دەبینێت.',
+      cfApprove: 'مۆڵەتی {name} پەسەند بکرێت و بنێردرێت بۆ بەڕێوەبەر؟', approved: 'پەسەندکرا و نێردرا بۆ بەڕێوەبەر.', rejected: 'ڕەتکرایەوە. بەڕێوەبەری ڕاستەوخۆ هۆکارەکە دەبینێت.',
+      alerts: 'کاتێک داواکارییەک دێت، ئاگادارکردنەوە لەم ئامێرە وەربگرە.', allow: 'ڕێگەدان بە ئاگادارکردنەوە', halfDay: 'نیو ڕۆژ', nDays: '{n} ڕۆژ', oneDay: '1 ڕۆژ', nHours: '{n} کاتژمێر', oneHour: '1 کاتژمێر',
+      err_not_on_list: 'هەژمارەکەت لە لیستی کارمەندان نییە، بۆیە کارمەندەکانت پیشان نادرێن. پرسیار لە HR بکە.',
+      err_missing_signature: 'واژۆی ئەلیکترۆنیت هێشتا لەم هەژمارەدا نییە. داوا لە ئەدمین بکە بایبکات.',
+      err_bad_start: 'بەرواری دەستپێک هەڵبژێرە.', err_bad_end: 'بەرواری کۆتایی هەڵبژێرە.', err_end_before_start: 'بەرواری کۆتایی پێش بەرواری دەستپێکە.',
+      err_bad_days: 'ژمارەی ڕۆژەکان لەگەڵ بەروارەکان ناگونجێت.', err_bad_other: 'جۆری مۆڵەتەکە بنووسە.', err_missing_reason: 'هۆکاری ڕەتکردنەوە بنووسە.',
+      err_bad_status: 'پێشتر بڕیار لەسەر ئەم داواکارییە دراوە.', err_not_your_team: 'تەنها بۆ کارمەندەکانی خۆت دەتوانیت داوای مۆڵەت بکەیت.'
+    }
+  };
+  function lang() {
+    var f = fn('hrFieldLang');
+    var l = '';
+    try { l = f ? String(f() || '') : ''; } catch (e) {}
+    return STR[l] ? l : 'en';
+  }
+  function T(key, params, fallback) {
+    var s = STR[lang()][key];
+    if (s == null) s = STR.en[key];
+    if (s == null) s = fallback != null ? fallback : key;
+    return String(s).replace(/\{(\w+)\}/g, function (m, k) { return params && params[k] != null ? params[k] : m; });
+  }
+  function typeText(t) { var f = fn('hrLeaveTypeText_'); return f ? f(t) : t; }
+  function tabName() { return T(role('hrIsHrStaff_') ? 'tabHr' : 'tabLine'); }
+
+  /* ---------- dates ---------- */
+  function niceDate(iso) {
+    var p = String(iso || '').slice(0, 10).split('-');
+    if (p.length !== 3) return String(iso || '');
+    if (lang() !== 'en') return Number(p[2]) + '/' + Number(p[1]) + '/' + p[0];
+    return Number(p[2]) + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(p[1]) - 1] + ' ' + p[0];
+  }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function span(a, b) {
+    var x = Date.parse(a + 'T00:00:00Z'), y = Date.parse(b + 'T00:00:00Z');
+    return isNaN(x) || isNaN(y) ? 0 : Math.round((y - x) / 86400000) + 1;
+  }
+  function amountText(daysOut) {
+    var s = String(daysOut || '');
+    if (/^half/i.test(s)) return T('halfDay');
+    var h = s.match(/\(([\d.]+) hours?\)/);
+    if (h) return Number(h[1]) === 1 ? T('oneHour') : T('nHours', { n: h[1] });
+    return s === '1' ? T('oneDay') : T('nDays', { n: s });
+  }
+  function whenText(r) {
+    var a = niceDate(r.startDate);
+    return r.endDate && r.endDate !== r.startDate ? a + ' – ' + niceDate(r.endDate) : a;
+  }
+
+  /* ---------- styles ---------- */
+  (function style() {
+    if (document.getElementById('hrLeaveAskStyle')) return;
+    var P = '#' + PANE_ID + ' ';
+    var s = document.createElement('style');
+    s.id = 'hrLeaveAskStyle';
+    s.textContent =
+      P + '.la-card{border:1px solid #eadbe4;border-radius:14px;background:#fff;color:#222;padding:14px;margin:0 0 12px}' +
+      P + '.la-card h3{margin:0 0 10px;font-size:16px;color:#3b0a2c}' +
+      P + '.la-person{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;' +
+      'padding:10px 12px;border:1px solid #eee;border-radius:10px;background:#faf8f9;margin-bottom:6px}' +
+      P + '.la-person.on{border-color:#8d015d;background:#fbf2f7;border-radius:10px 10px 0 0;margin-bottom:0}' +
+      P + '.la-person:focus-visible,' + P + '.la-btn:focus-visible,' + P + '.la-seg button:focus-visible{outline:2px solid #8d015d;outline-offset:2px}' +
+      P + '.la-person small{display:block;color:#666;font-size:12px;margin-top:2px}' +
+      P + '.la-plus{color:#8d015d;font-weight:700;font-size:20px;line-height:1}' +
+      P + '.la-form{border:1px solid #8d015d;border-top:0;border-radius:0 0 10px 10px;margin:0 0 8px;padding:14px 12px 12px;background:#fff}' +
+      P + '.la-form label,' + P + '.la-lab{display:block;font-size:13px;font-weight:600;color:#444;margin:0 0 10px}' +
+      P + '.la-in{display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:10px 12px;border:1px solid #ccc;border-radius:10px;font:inherit;font-size:16px;font-weight:400;background:#fff;color:#222}' +
+      P + 'select.la-in{appearance:auto;-webkit-appearance:auto;height:46px}' + P + 'input[type=date].la-in{padding:10px 8px;font-size:15px;min-width:0}' +
+      P + '.la-two{display:flex;gap:8px}' + P + '.la-two label{flex:1;min-width:0}' +
+      P + '.la-hint{font-size:12px;color:#666;margin:-6px 0 10px}' +
+      P + '.la-seg{display:flex;border:1px solid #ccc;border-radius:10px;overflow:hidden;margin-top:4px}' +
+      P + '.la-seg button{all:unset;box-sizing:border-box;flex:1;cursor:pointer;padding:10px 6px;text-align:center;font-weight:600;color:#555}' +
+      P + '.la-seg button.on{background:#8d015d;color:#fff}' +
+      P + '.la-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}' +
+      P + '.la-btn{all:unset;box-sizing:border-box;cursor:pointer;padding:10px 16px;border-radius:10px;font-weight:600;text-align:center;border:1px solid #ccc;background:#fff;color:#333}' +
+      P + '.la-btn[disabled]{opacity:.5;pointer-events:none}' +
+      P + '.la-btn.pri{background:#8d015d;border-color:#8d015d;color:#fff}' +
+      P + '.la-btn.ok{background:#16794a;border-color:#16794a;color:#fff}' +
+      P + '.la-btn.no{border-color:#c0392b;color:#c0392b}' + P + '.la-btn.grow{flex:1}' +
+      P + '.la-req{border:1px solid #eee;border-inline-start:5px solid #e0a100;border-radius:12px;padding:12px;margin-bottom:10px;background:#fff}' +
+      P + '.la-req.done{border-inline-start-color:#16794a}' + P + '.la-req.director{border-inline-start-color:#185fa5}' + P + '.la-req.no{border-inline-start-color:#c0392b}' +
+      P + '.la-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 8px;align-items:flex-start}' +
+      P + '.la-name{font-weight:700}' + P + '.la-sub{font-size:12px;color:#666;margin-top:2px}' +
+      P + '.la-main{font-size:16px;font-weight:700;color:#3b0a2c;margin:8px 0 2px}' + P + '.la-line{font-size:13px;color:#555;margin-top:4px}' +
+      P + '.la-badge{font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:#fff4d6;color:#7a5600}' +
+      P + '.done .la-badge{background:#e3f5ec;color:#16794a}' + P + '.director .la-badge{background:#e6effa;color:#185fa5}' + P + '.no .la-badge{background:#fde8e6;color:#b03024}' +
+      P + '.la-msg{margin:8px 0;font-size:14px;color:#c0392b}' + P + '.la-msg.ok{color:#16794a}' +
+      P + '.la-paper{overflow:auto;margin-top:10px;border:1px solid #ddd;border-radius:8px;background:#f3f3f3;padding:8px}' +
+      '#' + BTN_ID + ' .la-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;' +
+      'border-radius:999px;background:#c0392b;color:#fff;font-size:11px;font-weight:700;margin-inline-start:6px;box-sizing:border-box}' +
+      '#' + BTN_ID + ' .la-count[hidden]{display:none}';
+    document.head.appendChild(s);
+  })();
+
+  /* ---------- menu button + page ---------- */
+  var ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' +
+    '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18M12 13v5M9.5 15.5h5"/></svg>';
+
+  function ensureDom() {
+    var nav = document.querySelector('.side-nav');
+    var main = document.querySelector('.main-area');
+    if (!nav || !main) return false;
+    if (!document.getElementById(BTN_ID)) {
+      var btn = document.createElement('button');
+      btn.className = 'tab-btn';
+      btn.id = BTN_ID;
+      btn.type = 'button';
+      btn.style.display = 'none';
+      btn.innerHTML = '<span class="nav-icon">' + ICON + '</span><span class="lbl"></span><span class="la-count" hidden></span>';
+      btn.addEventListener('click', open);
+      var before = document.getElementById('tabBtnTeam');
+      if (before && before.parentNode === nav) nav.insertBefore(btn, before);
+      else nav.appendChild(btn);
+    }
+    if (!document.getElementById(PANE_ID)) {
+      var pane = document.createElement('div');
+      pane.id = PANE_ID;
+      pane.className = 'tab-content';
+      pane.innerHTML = '<div class="form-section"><h2 class="la-title"></h2><div id="hrLeaveAskHost"></div></div>';
+      main.appendChild(pane);
+    }
+    return true;
+  }
+
+  var _label = '';
+  function syncNav() {
+    if (!ensureDom()) return;
+    var btn = document.getElementById(BTN_ID);
+    var pane = document.getElementById(PANE_ID);
+    var want = canSee() ? '' : 'none';
+    if (btn.style.display !== want) btn.style.display = want;
+    if (want === 'none') pane.classList.remove('active');
+    var key = lang() + '|' + tabName();
+    if (key === _label) return;
+    _label = key;
+    btn.querySelector('.lbl').textContent = tabName();
+    pane.querySelector('.la-title').textContent = tabName();
+    if (_s.data) render();
+  }
+
+  function isActive() {
+    var pane = document.getElementById(PANE_ID);
+    return !!(pane && pane.classList.contains('active'));
+  }
+
+  function open() {
+    if (!canSee()) return;
+    // Leave the paper editor first, so the form goes back to its own page.
+    var stop = fn('hrSetListEditing_');
+    try { if (stop && window._hrListEditing) stop(false); } catch (e) {}
+    document.querySelectorAll('.tab-content, .tab-btn').forEach(function (el) { el.classList.remove('active'); });
+    document.getElementById(PANE_ID).classList.add('active');
+    document.getElementById(BTN_ID).classList.add('active');
+    try { window.scrollTo(0, 0); } catch (e) {}
+    _s.msg = '';
+    load();
+  }
+
+  /* ---------- data ---------- */
+  function api(body) {
+    body.token = token();
+    var f = fn('fetchJSONRetry');
+    if (!f) return Promise.reject(new Error(T('wrong')));
+    return f(body, 1, 45000).then(function (d) {
+      if (!d || d.ok === false) {
+        var e = new Error(T('err_' + ((d && d.error) || ''), null, (d && d.message) || T('wrong')));
+        e.code = d && d.error;
+        throw e;
+      }
+      return d;
+    });
+  }
+
+  function load(quiet) {
+    if (_s.loading) return;
+    _s.loading = true;
+    if (!quiet) render();
+    api({ action: 'listHrLineRequests' }).then(function (d) {
+      _s.data = d;
+      if (_s.paper === null && (d.waiting || []).length) _s.paper = d.waiting[0].id;
+    }).catch(function (err) {
+      if (!quiet) { _s.msg = err.message || T('loadFail'); _s.msgOk = false; }
+    }).then(function () {
+      _s.loading = false;
+      if (!quiet) render();
+      badge();
+    });
+  }
+
+  function badge() {
+    var el = document.querySelector('#' + BTN_ID + ' .la-count');
+    if (!el) return;
+    var n = ((_s.data && _s.data.waiting) || []).length;
+    el.textContent = n > 99 ? '99+' : String(n);
+    el.hidden = !n;
+  }
+
+  /* ---------- drawing ---------- */
+  function render() {
+    var host = document.getElementById('hrLeaveAskHost');
+    if (!host) return;
+    var msg = _s.msg ? '<p class="la-msg' + (_s.msgOk ? ' ok' : '') + '" role="status">' + esc(_s.msg) + '</p>' : '';
+    if (!_s.data) {
+      host.innerHTML = _s.loading ? '<p>' + esc(T('loading')) + '</p>'
+        : msg + '<button type="button" class="la-btn" data-la="reload">' + esc(T('tryAgain')) + '</button>';
+      return;
+    }
+    var d = _s.data;
+    var h = '';
+    if (d.isStaff) h += '<p class="hr-tab-help">' + esc(T('helpHr')) + '</p>' + alertBar();
+    else h += '<p class="hr-tab-help">' + esc(T('helpLine')) + '</p>';
+    h += msg;
+    if (d.isStaff) h += hrCard(d);
+    if (d.canRequest) {
+      if (!d.onList) h += '<p class="la-msg">' + esc(T('err_not_on_list')) + '</p>';
+      else if (!d.hasSignature) h += '<p class="la-msg">' + esc(T('err_missing_signature')) + '</p>';
+      else if (!d.isStaff || (d.people || []).length) h += askCard(d);
+      if (!d.isStaff || (d.mine || []).length) h += mineCard(d);
+    }
+    host.innerHTML = h;
+    drawPaper();
+  }
+
+  function askCard(d) {
+    var people = d.people || [];
+    var h = '<div class="la-card"><h3>' + esc(T('myEmployees')) + '</h3>';
+    if (!people.length) return h + '<p>' + esc(T('noPeople')) + '</p></div>';
+    if (people.length > 8) {
+      h += '<input type="search" class="la-in la-search" style="margin-bottom:8px" data-la-in="search" aria-label="' + esc(T('searchPh')) + '" placeholder="' + esc(T('searchPh')) + '" value="' + esc(_s.search) + '" autocomplete="off">';
+    }
+    var q = _s.search.trim().toLowerCase();
+    var shown = people.filter(function (p) { return !q || (p.name + ' ' + p.code + ' ' + p.job).toLowerCase().indexOf(q) !== -1; });
+    if (!shown.length) h += '<p>' + esc(T('noMatch')) + '</p>';
+    shown.forEach(function (p) {
+      var on = _s.open === p.code;
+      var left = p.daysBalance == null ? '' : T('daysLeft', { n: p.daysBalance });
+      h += '<button type="button" class="la-person' + (on ? ' on' : '') + '" aria-expanded="' + on + '" data-la="pick" data-code="' + esc(p.code) + '"><span><strong>' + esc(p.name) + '</strong><small>' +
+        esc([p.code, p.job, left].filter(Boolean).join(' · ')) + '</small></span><span class="la-plus">' + (on ? '−' : '+') + '</span></button>';
+      if (on) h += askForm(d);
+    });
+    return h + '</div>';
+  }
+
+  function askForm(d) {
+    var f = _s.form;
+    var date = function (key, label, min) {
+      return '<label>' + esc(T(label)) + '<input type="date" class="la-in" data-la-in="' + key + '" value="' + esc(f[key]) + '"' + (min ? ' min="' + esc(min) + '"' : '') + '></label>';
+    };
+    var h = '<div class="la-form"><label>' + esc(T('type')) + '<select class="la-in" data-la-in="leaveType">' + (d.leaveTypes || []).map(function (t) {
+      return '<option value="' + esc(t) + '"' + (t === f.leaveType ? ' selected' : '') + '>' + esc(typeText(t)) + '</option>';
+    }).join('') + '</select></label>';
+    if (f.leaveType === 'Other') h += '<label>' + esc(T('other')) + '<input class="la-in" maxlength="80" data-la-in="leaveOther" value="' + esc(f.leaveOther) + '"></label>';
+    h += '<div class="la-lab">' + esc(T('howLong')) + '<div class="la-seg">' + ['days', 'half', 'hours'].map(function (u) {
+      return '<button type="button" data-la="unit" data-u="' + u + '" aria-pressed="' + (f.unit === u) + '" class="' + (f.unit === u ? 'on' : '') + '">' + esc(T('unit_' + u)) + '</button>';
+    }).join('') + '</div></div>';
+    if (f.unit === 'days') {
+      h += '<div class="la-two">' + date('startDate', 'from') + date('endDate', 'to', f.startDate) + '</div>' +
+        '<label>' + esc(T('days')) + '<input type="number" class="la-in" min="0.5" step="0.5" max="' + span(f.startDate, f.endDate) + '" inputmode="decimal" data-la-in="days" value="' + esc(f.days) + '"></label>' +
+        '<p class="la-hint">' + esc(T('daysHint')) + '</p>';
+    } else {
+      h += date('startDate', 'date');
+      if (f.unit === 'hours') {
+        h += '<label>' + esc(T('hours')) + '<select class="la-in" data-la-in="hours">' + HOURS.map(function (n) {
+          return '<option' + (String(n) === String(f.hours) ? ' selected' : '') + '>' + n + '</option>';
+        }).join('') + '</select></label><p class="la-hint">' + esc(T('hoursHint')) + '</p>';
+      }
+    }
+    return h + '<div class="la-acts"><button type="button" class="la-btn pri grow" data-la="send"' + (_s.busy ? ' disabled' : '') + '>' + esc(T(_s.busy ? 'sending' : 'send')) + '</button>' +
+      '<button type="button" class="la-btn" data-la="close">' + esc(T('cancel')) + '</button></div></div>';
+  }
+
+  function stateOf(r) {
+    if (r.status === 'pending_hr') return ['', 'st_pending_hr'];
+    if (r.status === 'pending_director') return ['director', 'st_pending_director'];
+    if (r.status === 'rejected') return ['no', r.directorStatus === 'rejected' ? 'st_rejected_dir' : 'st_rejected_hr'];
+    return ['done', 'st_done'];
+  }
+  function reqTop(r) {
+    var st = stateOf(r);
+    return '<div class="la-req ' + st[0] + '"><div class="la-top"><div><div class="la-name">' + esc(r.empName) + '</div><div class="la-sub">' +
+      esc(['#' + r.num, r.empCode, r.empJobTitle].filter(Boolean).join(' · ')) + '</div></div><span class="la-badge">' + esc(T(st[1])) + '</span></div>' +
+      '<div class="la-main"><bdi>' + esc(r.leaveType === 'Other' && r.leaveOther ? r.leaveOther : typeText(r.leaveType)) + '</bdi> · <bdi>' + esc(amountText(r.daysOut)) + '</bdi></div>' +
+      '<div class="la-line">' + esc(whenText(r)) + '</div>';
+  }
+
+  function mineCard(d) {
+    var h = '<div class="la-card"><h3>' + esc(T('myRequests')) + '</h3>';
+    if (!(d.mine || []).length) return h + '<p>' + esc(T('none')) + '</p></div>';
+    d.mine.forEach(function (r) {
+      h += reqTop(r);
+      if (r.status === 'rejected' && r.hrComment) h += '<div class="la-line"><strong>' + esc(T('reason')) + '</strong> ' + esc(r.hrComment) + '</div>';
+      h += '</div>';
+    });
+    return h + '</div>';
+  }
+
+  function hrCard(d) {
+    var h = '<div class="la-card"><h3>' + esc(T('waitingHr')) + '</h3>';
+    if (!(d.waiting || []).length) return h + '<p>' + esc(T('noneWaiting')) + '</p></div>';
+    var dis = _s.busy ? ' disabled' : '';
+    d.waiting.forEach(function (r) {
+      var id = ' data-id="' + esc(r.id) + '"';
+      var shown = _s.paper === r.id;
+      h += reqTop(r) + '<div class="la-line">' + esc(T('by', { name: r.lineManagerName })) + '</div>';
+      if (_s.reject && _s.reject.id === r.id) {
+        h += '<textarea class="la-in" style="margin-top:10px" rows="2" maxlength="300" data-la-in="reason" aria-label="' + esc(T('whyPh')) + '" placeholder="' + esc(T('whyPh')) + '">' + esc(_s.reject.reason) + '</textarea>' +
+          '<div class="la-acts"><button type="button" class="la-btn no grow" data-la="rejectGo"' + id + dis + '>' + esc(T('rejectGo')) + '</button>' +
+          '<button type="button" class="la-btn" data-la="rejectClose"' + dis + '>' + esc(T('back')) + '</button></div>';
+      } else {
+        h += '<div class="la-acts"><button type="button" class="la-btn ok grow" data-la="approve"' + id + dis + '>' + esc(T('approve')) + '</button>' +
+          '<button type="button" class="la-btn no grow" data-la="reject"' + id + dis + '>' + esc(T('reject')) + '</button>' +
+          '<button type="button" class="la-btn" data-la="paper"' + id + '>' + esc(T(shown ? 'hidePaper' : 'viewPaper')) + '</button></div>';
+      }
+      if (shown) h += '<div class="la-paper" id="hrLeaveAskPaper"></div>';
+      h += '</div>';
+    });
+    return h + '</div>';
+  }
+
+  function drawPaper() {
+    var box = document.getElementById('hrLeaveAskPaper');
+    var row = waitingById(_s.paper);
+    var build = fn('hrBuildBakedSavedPaper_');
+    if (box && row && build) box.appendChild(build(row));
+  }
+
+  /* HR computers are not registered for alerts by the leave page (it asks line managers only). */
+  function canAlert() { return typeof Notification !== 'undefined' && 'PushManager' in window && !!fn('hrPushSave_'); }
+  function alertBar() {
+    if (!canAlert() || Notification.permission !== 'default') return '';
+    return '<div class="la-acts" style="margin:0 0 12px;align-items:center"><span class="la-line" style="margin:0">' + esc(T('alerts')) + '</span>' +
+      '<button type="button" class="la-btn" data-la="allow">' + esc(T('allow')) + '</button></div>';
+  }
+
+  /* ---------- actions ---------- */
+  function waitingById(id) {
+    return ((_s.data && _s.data.waiting) || []).filter(function (r) { return r.id === id; })[0] || null;
+  }
+  function newId() {
+    return window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  }
+  function say(text, ok) { _s.msg = text; _s.msgOk = !!ok; render(); }
+  function run(body, okText, after) {
+    if (_s.busy) return;
+    _s.busy = true;
+    _s.msg = '';
+    render();
+    api(body).then(function (d) {
+      after(d);
+      _s.msg = okText;
+      _s.msgOk = true;
+      try { window.scrollTo(0, 0); } catch (e) {}
+    }).catch(function (err) {
+      _s.msg = err.message || T('wrong');
+      _s.msgOk = false;
+      if (err.code === 'bad_status') setTimeout(load, 0); // someone else decided it: show the latest
+    }).then(function () {
+      _s.busy = false;
+      render();
+      badge();
+    });
+  }
+  function decided(id) {
+    return function () {
+      _s.data.waiting = _s.data.waiting.filter(function (r) { return r.id !== id; });
+      _s.reject = null;
+      _s.paper = _s.data.waiting.length ? _s.data.waiting[0].id : null;
+      // The approved paper now belongs to Saved requests.
+      var f = fn('hrLoad_');
+      if (f) f(true);
+    };
+  }
+
+  function formError(f) {
+    if (f.leaveType === 'Other' && !f.leaveOther.trim()) return 'err_bad_other';
+    if (!f.startDate) return 'err_bad_start';
+    if (f.unit !== 'days') return '';
+    if (!f.endDate) return 'err_bad_end';
+    var n = span(f.startDate, f.endDate);
+    if (n < 1) return 'err_end_before_start';
+    var days = Number(f.days);
+    return !(days >= 0.5) || days > n || days * 2 !== Math.round(days * 2) ? 'err_bad_days' : '';
+  }
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target && ev.target.closest ? ev.target.closest('#' + PANE_ID + ' [data-la]') : null;
+    if (!t) return;
+    var what = t.getAttribute('data-la');
+    var id = t.getAttribute('data-id') || '';
+    if (what === 'reload') { _s.msg = ''; load(); }
+    else if (what === 'close') { _s.open = ''; _s.msg = ''; render(); }
+    else if (what === 'pick') {
+      var code = t.getAttribute('data-code');
+      _s.open = _s.open === code ? '' : code;
+      _s.form = { id: newId(), leaveType: 'Annual Leave', leaveOther: '', unit: 'days', startDate: today(), endDate: today(), days: '1', hours: '2' };
+      _s.msg = '';
+      render();
+    } else if (what === 'unit') { _s.form.unit = t.getAttribute('data-u'); render(); }
+    else if (what === 'send') {
+      var f = _s.form;
+      var bad = formError(f);
+      if (bad) { say(T(bad), false); return; }
+      var p = _s.data.people.filter(function (x) { return x.code === _s.open; })[0];
+      var len = f.unit === 'half' ? T('halfDay') : f.unit === 'hours' ? amountText('x (' + f.hours + ' hours)') : amountText(String(Number(f.days)));
+      var when = whenText({ startDate: f.startDate, endDate: f.unit === 'days' ? f.endDate : f.startDate });
+      if (!confirm(T('cfSend') + '\n\n' + p.name + '\n' + typeText(f.leaveType) + ' · ' + len + '\n' + when)) return;
+      run({
+        action: 'addHrLineRequest', requestId: f.id, empCode: p.code, leaveType: f.leaveType, leaveOther: f.leaveOther,
+        unit: f.unit, startDate: f.startDate, endDate: f.endDate, days: f.days, hours: f.hours
+      }, T('sent'), function (d) {
+        _s.open = '';
+        _s.data.mine = [d.row].concat(_s.data.mine.filter(function (r) { return r.id !== d.row.id; }));
+        if (_s.data.isStaff) setTimeout(load, 0);
+      });
+    } else if (what === 'paper') { _s.paper = _s.paper === id ? '' : id; render(); }
+    else if (what === 'approve') {
+      var r = waitingById(id);
+      if (r && confirm(T('cfApprove', { name: r.empName }))) run({ action: 'decideHrLineRequest', id: id, decision: 'approve' }, T('approved'), decided(id));
+    } else if (what === 'reject') { _s.reject = { id: id, reason: '' }; _s.msg = ''; render(); }
+    else if (what === 'rejectClose') { _s.reject = null; _s.msg = ''; render(); }
+    else if (what === 'rejectGo') {
+      if (!_s.reject.reason.trim()) { say(T('err_missing_reason'), false); return; }
+      run({ action: 'decideHrLineRequest', id: id, decision: 'reject', reason: _s.reject.reason }, T('rejected'), decided(id));
+    } else if (what === 'allow') {
+      Notification.requestPermission().then(function (perm) {
+        if (perm === 'granted') fn('hrPushSave_')(true);
+        render();
+      });
+    }
+  });
+
+  /* Typing only remembers the value (keeps the phone keyboard open); a changed date or type redraws. */
+  function onInput(ev) {
+    var t = ev.target;
+    if (!t || !t.closest || !t.closest('#' + PANE_ID)) return;
+    var k = t.getAttribute('data-la-in');
+    if (!k) return;
+    if (k === 'reason') { if (_s.reject) _s.reject.reason = t.value; return; }
+    if (k === 'search') {
+      if (ev.type !== 'input') return;
+      _s.search = t.value;
+      var at = t.selectionStart;
+      render();
+      var s = document.querySelector('#' + PANE_ID + ' .la-search');
+      if (s) { s.focus(); try { s.setSelectionRange(at, at); } catch (e) {} }
+      return;
+    }
+    if (!_s.form) return;
+    _s.form[k] = t.value;
+    if (ev.type !== 'change') return;
+    if (k === 'startDate' || k === 'endDate') {
+      if (k === 'startDate' && _s.form.startDate > _s.form.endDate) _s.form.endDate = _s.form.startDate;
+      var n = span(_s.form.startDate, _s.form.endDate);
+      if (n > 0) _s.form.days = String(n);
+      render();
+    } else if (k === 'leaveType') render();
+  }
+  document.addEventListener('input', onInput);
+  document.addEventListener('change', onInput);
+
+  /* The page's Refresh button also reloads this tab when it is open. */
+  function hookRefresh() {
+    var r = fn('hrRefresh_');
+    if (!r || r.__la) return;
+    var wrapped = function () {
+      if (isActive()) load();
+      return r.apply(this, arguments);
+    };
+    wrapped.__la = true;
+    wrapped.__hb = r.__hb; // the Bonus tab already wrapped it: do not wrap again
+    window.hrRefresh_ = wrapped;
+  }
+
+  var _lastCheck = 0;
+  var _pushSaved = false;
+  function tick() {
+    syncNav();
+    hookRefresh();
+    if (!canSee() || !role('hrIsHrStaff_')) return;
+    if (!_pushSaved && canAlert() && Notification.permission === 'granted') { _pushSaved = true; fn('hrPushSave_')(true); }
+    // Count on the HR button, checked now and then.
+    if (!isActive() && !document.hidden && Date.now() - _lastCheck > 120000) { _lastCheck = Date.now(); load(true); }
+  }
+  function start() { tick(); setInterval(tick, 1000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();

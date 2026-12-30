@@ -380,3 +380,14 @@
   s.src = 'assets/empire-hr-bonus.js?v=2026-12-20-hr-bonus-done';
   (document.head || document.documentElement).appendChild(s);
 })();
+
+/* Request leave tab (2026-12-30): line managers ask for leave for their employees, HR approves or rejects.
+ * Own file (assets/empire-hr-line-request.js), loaded here for the same reason as the Bonus tab. */
+(function () {
+  if (!/hr-leave(\.html)?$/i.test(location.pathname)) return;
+  if (document.getElementById('hrLineRequestScript')) return;
+  var s = document.createElement('script');
+  s.id = 'hrLineRequestScript';
+  s.src = 'assets/empire-hr-line-request.js?v=2026-12-30-line-request';
+  (document.head || document.documentElement).appendChild(s);
+})();
