@@ -66,6 +66,14 @@
     @media (max-width:720px) {
       .admin-user-table { display:block; overflow-x:auto; }
     }
+    /* Logged-in devices */
+    .dev-on { color:#1f9d63; font-weight:700; white-space:nowrap; }
+    .dev-off { color:var(--text-faint); font-weight:600; white-space:nowrap; }
+    .dev-unk { color:#b7791f; font-weight:600; white-space:nowrap; }
+    .dev-cell summary { cursor:pointer; }
+    .dev-list { margin:6px 0 0; padding:0; list-style:none; font-size:12px; line-height:1.4; }
+    .dev-list li { padding:5px 0; border-top:1px solid var(--card-border); white-space:nowrap; }
+    .dev-list small { display:block; color:var(--text-soft); }
     /* E3 employee codes */
     .e3c-sum { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 12px; font-size:13px; }
     .e3c-sum span { padding:4px 10px; border-radius:999px; background:var(--panel); border:1px solid var(--card-border); font-weight:700; }
@@ -250,6 +258,14 @@
         <option value="write">Write only</option>
         <option value="read">Read only</option>
       </select>
+      <select id="loginFilter" class="admin-filter" onchange="renderUsers()" title="Logged in or not">
+        <option value="">Logged in or not</option>
+        <option value="in">Logged in</option>
+        <option value="mobile">Logged in on mobile</option>
+        <option value="pc">Logged in on PC</option>
+        <option value="unknown">Unknown</option>
+        <option value="out">Not logged in</option>
+      </select>
       <button type="button" class="act-btn" onclick="loadUsers(true)">Refresh</button>
     </div>
     <div class="admin-msg" id="listMsg"></div>
@@ -265,6 +281,7 @@
   <script src="assets/empire-sig-clean.js?v=2026-11-09-sig-fullsize"></script>
   <script>
     var allUsers = [];
+    var _hasDevices = false;   // false until the server sends devices
     var editingUsername = null;
     var _expandedGroups = { charging: false, hr_mod: false, warehouse: false };
     var _expandedSubs = { hr_tabs: false };
@@ -1302,13 +1319,53 @@
       });
     }
 
+    /* Logins of one account, counted by device. Unknown = logged in before 2026-12-30 and not opened since. */
+    function deviceCounts(u) {
+      var c = { mobile: 0, pc: 0, other: 0, unknown: 0 };
+      (u.devices || []).forEach(function (d) { c[c.hasOwnProperty(d.kind) ? d.kind : 'unknown']++; });
+      c.known = c.mobile + c.pc + c.other;
+      return c;
+    }
+    function loginState(u) {
+      var c = deviceCounts(u);
+      return c.known ? 'in' : (c.unknown ? 'unknown' : 'out');
+    }
+    function userMatchesLogin(u, f) {
+      if (!f || !_hasDevices) return true;
+      if (f === 'mobile' || f === 'pc') return deviceCounts(u)[f] > 0;
+      return loginState(u) === f;
+    }
+    function devicesHtml(u) {
+      if (!_hasDevices) return '—';
+      var st = loginState(u);
+      if (st === 'out') return '<span class="dev-off">⚪ Not logged in</span>';
+      var c = deviceCounts(u);
+      var bits = [];
+      if (c.mobile) bits.push(c.mobile + (c.mobile === 1 ? ' mobile' : ' mobiles'));
+      if (c.pc) bits.push(c.pc + (c.pc === 1 ? ' PC' : ' PCs'));
+      if (c.other) bits.push(c.other + ' other');
+      if (c.unknown) bits.push(c.unknown + ' unknown');
+      var h = '<details class="dev-cell"><summary class="' + (st === 'in' ? 'dev-on' : 'dev-unk') + '">' +
+        (st === 'in' ? '🟢 ' : '🟡 ') + esc(bits.join(', ')) + '</summary><ul class="dev-list">';
+      (u.devices || []).forEach(function (d) {
+        var icon = d.kind === 'mobile' ? '📱 ' : (d.kind === 'pc' ? '💻 ' : '❔ ');
+        h += '<li>' + icon + esc(d.label || 'Unknown device');
+        h += '<small>' + (d.lastSeen ? 'Last used ' + esc(formatUpdated(d.lastSeen)) : 'Not opened since this was added') + '</small>';
+        if (d.loginAt) h += '<small>Logged in ' + esc(formatUpdated(d.loginAt)) + '</small>';
+        h += '</li>';
+      });
+      return h + '</ul></details>';
+    }
+
     function renderUsers() {
       var host = document.getElementById('usersTableHost');
       fillAccessFilter();
       var q = (document.getElementById('userSearch').value || '').toLowerCase().trim();
       var fKey = document.getElementById('accessFilter').value;
       var fLevel = document.getElementById('accessLevelFilter').value;
+      var fLogin = document.getElementById('loginFilter').value;
       var rows = allUsers.filter(function (u) {
+        if (!userMatchesLogin(u, fLogin)) return false;
         if (fKey && !userMatchesAccess(u, fKey, fLevel)) return false;
         if (!fKey && fLevel) {
           var fa = userAccessFolded(u);
@@ -1320,8 +1377,11 @@
       }).slice().sort(function (a, b) {
         return String(a.username || '').localeCompare(String(b.username || ''));
       });
-      var filtered = !!(q || fKey || fLevel);
-      if (allUsers.length) setMsg('listMsg', filtered ? (rows.length + ' of ' + allUsers.length + ' user(s)') : (allUsers.length + ' user(s)'), true);
+      var filtered = !!(q || fKey || fLevel || fLogin);
+      var tot = { in: 0, unknown: 0, out: 0 };
+      allUsers.forEach(function (u) { tot[loginState(u)]++; });
+      var loginTxt = _hasDevices ? ' · 🟢 ' + tot.in + ' logged in · ⚪ ' + tot.out + ' not logged in' + (tot.unknown ? ' · 🟡 ' + tot.unknown + ' unknown' : '') : '';
+      if (allUsers.length) setMsg('listMsg', (filtered ? (rows.length + ' of ' + allUsers.length + ' user(s)') : (allUsers.length + ' user(s)')) + loginTxt, true);
       if (!rows.length) {
         host.innerHTML = typeof empireEmptyHtml === 'function'
           ? empireEmptyHtml(filtered ? 'No users match' : 'No users yet', filtered ? 'Try another search or access filter.' : 'Create the first account above.')
@@ -1329,7 +1389,7 @@
         return;
       }
       var h = '<div style="overflow-x:auto;"><table class="admin-user-table"><thead><tr>' +
-        '<th>Username</th><th>Access</th><th>Trade</th><th>Updated</th><th>Actions</th>' +
+        '<th>Username</th><th>Logged in</th><th>Access</th><th>Trade</th><th>Updated</th><th>Actions</th>' +
         '</tr></thead><tbody>';
       rows.forEach(function (u) {
         h += '<tr>';
@@ -1337,6 +1397,7 @@
           (u.hasSignature || u.signature ? ' <span class="admin-badge">e-sig' +
             (u.signatureRole ? ' · ' + esc(sigRoleLabel(u.signatureRole)) : '') +
             '</span>' : '') + '</td>';
+        h += '<td>' + devicesHtml(u) + '</td>';
         h += '<td style="max-width:420px;font-size:12px;line-height:1.45;">' +
           '<span class="admin-badge">' + esc(String(u.companies || 'E2').replace(',', ' + ')) + '</span> ' +
           (u.empCodeE2 ? '<span class="admin-badge" title="E2 employee code">🪪 E2 ' + esc(u.empCodeE2) + '</span> ' : '') +
@@ -1550,6 +1611,7 @@
             throw new Error((d && (d.message || d.error)) || 'Could not load users');
           }
           allUsers = Array.isArray(d.users) ? d.users : [];
+          _hasDevices = !!d.hasDevices;
           renderUsers();
           renderSigLib();
         })
