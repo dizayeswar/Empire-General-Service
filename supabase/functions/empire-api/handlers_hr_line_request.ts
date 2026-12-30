@@ -22,7 +22,7 @@ import {
   readHrEmployees,
   rowToApi,
 } from "./handlers_hr.ts";
-import { leaveAmountText } from "./hr_leave_amount.ts";
+import { leaveAmountText, withDayWord } from "./hr_leave_amount.ts";
 
 const TABLE = "hr_leave_requests";
 const PAGE = "hr-leave.html";
@@ -122,7 +122,7 @@ export async function handleListHrLineRequests(_body: Record<string, unknown>, a
       daysBalance: p.daysBalance,
     })),
     mine: mine.map((r) => rowToApi(r, { slim: true })),
-    waiting: waiting.map((r) => rowToApi(r)),
+    waiting: waiting.map((r) => rowToApi({ ...r, days_out: withDayWord(r.days_out) })),
   };
 }
 
@@ -220,6 +220,7 @@ export async function handleDecideHrLineRequest(body: Record<string, unknown>, a
     updated_at: now,
   };
   if (decision === "reject") patch.hr_comment = reason;
+  else patch.days_out = withDayWord(ex.days_out);
   // Only the first decision wins (two people, two taps).
   const { data, error } = await sb().from(TABLE).update(patch).eq("id", id).eq("status", "pending_hr").select("*");
   if (error) throw error;
