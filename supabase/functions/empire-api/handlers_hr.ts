@@ -14,7 +14,7 @@ import {
   parseModuleAccess,
 } from "./helpers.ts";
 
-const LEAVE_TYPES = [
+export const LEAVE_TYPES = [
   "Lateness",
   "Annual Leave",
   "Sick leave",
@@ -284,10 +284,10 @@ function canWrite(auth: AuthOk): boolean {
 
 function isLockedStatus(status: unknown): boolean {
   const s = String(status || "").trim().toLowerCase();
-  return s === "pending_line" || s === "pending_director" || s === "completed" || s === "processed" || s === "director_approved" || s === "rejected";
+  return s === "pending_hr" || s === "pending_line" || s === "pending_director" || s === "completed" || s === "processed" || s === "director_approved" || s === "rejected";
 }
 
-function parseEntitlements(raw: unknown): Record<string, Record<string, string>> {
+export function parseEntitlements(raw: unknown): Record<string, Record<string, string>> {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
     return raw as Record<string, Record<string, string>>;
   }
@@ -301,7 +301,7 @@ function parseEntitlements(raw: unknown): Record<string, Record<string, string>>
   }
 }
 
-function entitlementsJson(raw: unknown): string {
+export function entitlementsJson(raw: unknown): string {
   const o = parseEntitlements(raw);
   return Object.keys(o).length ? JSON.stringify(o) : "";
 }
@@ -695,7 +695,7 @@ function slimEntitlements(raw: unknown): { ents: Record<string, unknown>; hasSca
   return { ents: out, hasScan: !!String(scan.url || "").trim() };
 }
 
-function rowToApi(r: Record<string, unknown>, opts?: { slim?: boolean }) {
+export function rowToApi(r: Record<string, unknown>, opts?: { slim?: boolean }) {
   const slim = !!opts?.slim;
   const packed = slim ? slimEntitlements(r.entitlements) : null;
   const ents = packed ? packed.ents : parseEntitlements(r.entitlements);
@@ -797,7 +797,7 @@ export async function guardHrCompanyIds(body: Record<string, unknown>) {
   return null;
 }
 
-async function nextLeaveNo(): Promise<number> {
+export async function nextLeaveNo(): Promise<number> {
   const { data, error } = await sb().from("hr_leave_requests").select("num")
     .eq("company", currentCompany())
     .not("num", "is", null).order("num", { ascending: false }).limit(1);
@@ -1081,7 +1081,8 @@ export async function handleGetHrLeaveRequests(auth?: AuthOk, body?: Record<stri
     : await loadHrLeaveListForStaff(timing, t0);
   timing.list = Date.now() - t0;
   const users = await usersP;
-  let out = data.map((raw) => applyResolvedAssignee(rowToApi(raw, { slim: true }), raw, users));
+  // pending_hr = a line manager's request HR has not approved yet: only in the Request leave tab (handlers_hr_line_request.ts).
+  let out = data.filter((raw) => raw.status !== "pending_hr").map((raw) => applyResolvedAssignee(rowToApi(raw, { slim: true }), raw, users));
   if (auth && isDirectorOnly(auth)) {
     out = out.filter((r) => {
       const s = String(r.status || "").trim().toLowerCase();
