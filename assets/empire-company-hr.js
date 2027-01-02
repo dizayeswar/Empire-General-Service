@@ -445,10 +445,20 @@
       var list = typeof _hrEmployees !== 'undefined' && Array.isArray(_hrEmployees) ? _hrEmployees : [];
       var p = code ? list.filter(function (x) { return String(x.code) === String(code); })[0] : null;
       input.value = p && p.daysBalance != null && p.daysBalance !== '' ? String(p.daysBalance) : '';
+      input.setAttribute('data-was', input.value);
       hint(input);
       return out;
     };
     wrapped.__days = true;
     window.hrEditEmployee_ = wrapped;
+    // Tell the server which number was in the box when the form opened. If HR did not touch it, a leave paper
+    // confirmed in the meantime keeps its days.
+    var post = window.fetchJSONRetry;
+    if (typeof post !== 'function') return;
+    window.fetchJSONRetry = function (body) {
+      var box = body && body.action === 'saveHrEmployee' && body.prevCode ? document.getElementById('hrEmpEditDays') : null;
+      if (box && box.hasAttribute('data-was')) body.daysWas = box.getAttribute('data-was');
+      return post.apply(this, arguments);
+    };
   };
 })();
