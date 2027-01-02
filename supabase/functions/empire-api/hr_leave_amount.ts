@@ -32,14 +32,87 @@ export function withDayWord(daysOut: unknown): string {
 export function roundDays(n: number): number {
   return Math.round(n * 10000) / 10000;
 }
-/** The days a paper takes. 0 when the text has no number. */
+/** One letter wrong, missing or extra, or two swapped: "daya", "gay", "dya". */
+function almost(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const x = a.slice(i), y = b.slice(i);
+  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) ||
+    (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+/** Days in one unit word, 0 when it is not a unit. A week is 7 days (user, 2027-01-02). */
+function unitDays(word: string): number {
+  if (/^(d|ds)$/.test(word)) return 1;
+  if (/^(h|hs|hr|hrs)$/.test(word)) return 1 / HOURS_PER_DAY;
+  if (/^(w|wk|wks)$/.test(word)) return 7;
+  if (["day", "days"].some((u) => almost(word, u))) return 1;
+  if (["hour", "hours"].some((u) => almost(word, u))) return 1 / HOURS_PER_DAY;
+  if (["week", "weeks"].some((u) => almost(word, u))) return 7;
+  return 0;
+}
+const NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+/** HR can type the days box by hand, so this reads the usual ways of writing it: "3", "3 days", "half day",
+ *  "2h", "2 hours (due to lateness)", "1 day 2 hours", "1 and half day", "1 week". Words after the amount and
+ *  anything in brackets are a note. null = no amount in it (the paper is then stopped, not taken as 0). */
+export function readLeaveDays(daysOut: unknown): number | null {
+  const s = withDayWord(daysOut).toLowerCase()
+    .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x660))
+    .replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x6f0))
+    .replace(/\([^)]*\)?/g, " ")
+    .replace(/(\d)[,\u066b](\d)/g, "$1.$2")
+    .replace(/\bh(?:al|la|l)f\b/g, "half")
+    .replace(/(\d+) 1\/2\b/g, (_m, n) => n + ".5").replace(/\b1\/2\b|\u00bd/g, "half")
+    .replace(new RegExp("\\b(" + NUMBER_WORDS.join("|") + ")\\b", "g"), (w) => String(NUMBER_WORDS.indexOf(w)))
+    .replace(/\s+/g, " ").trim()
+    .replace(/^an? (?!half)/, "1 ");
+  // "2 hours per day" does not say how much it is altogether.
+  if (/\b(per|each|every|daily)\b/.test(s)) return null;
+  if (/^\d+(\.\d+)?\.?$/.test(s)) return roundDays(parseFloat(s));
+  // Amounts one after another from the first number on: "1 day and 3 hours", "2 days and a half".
+  const first = s.search(/\d|\bhalf\b/);
+  if (first < 0) return null;
+  let rest = s.slice(first);
+  let total = 0;
+  const used: number[] = [];
+  const half = (r: string) => r.match(/^(?:an? )?half\b(?: an?\b)?/);
+  for (;;) {
+    rest = rest.replace(/^(?:\s|,|\+|&|and\b)+/, "");
+    let n: number, len: number;
+    const h = half(rest);
+    if (h) {
+      n = 0.5;
+      len = h[0].length;
+    } else {
+      const d = rest.match(/^(\d+(?:\.\d+)?)\.?/);
+      if (!d) break;
+      n = Number(d[1]);
+      len = d[0].length;
+      const more = rest.slice(len).match(/^ (?:and|&|\+) (?:an? )?half\b/); // "1 and half day"
+      if (more) {
+        n += 0.5;
+        len += more[0].length;
+      }
+    }
+    const word = rest.slice(len).match(/^ ?([a-z]+)\b/);
+    let unit = word ? unitDays(word[1]) : 0;
+    if (unit) len += word![0].length;
+    else if (h && used.length) unit = used[used.length - 1]; // "2 days and a half"
+    else if (h && !rest.slice(len).trim()) unit = 1; // "half"
+    else break;
+    // The same unit twice ("2 days, 1 day") is not clear.
+    if (used.includes(unit) && !h) return null;
+    used.push(unit);
+    total += n * unit;
+    rest = rest.slice(len);
+  }
+  return used.length ? roundDays(total) : null;
+}
+/** The days a paper takes. 0 when the text has no amount. */
 export function leaveDaysOf(daysOut: unknown): number {
-  const s = withDayWord(daysOut).toLowerCase();
-  if (/^half\b/.test(s)) return 0.5;
-  const m = s.match(/^(?:(\d+) days? and )?(\d+(?:\.\d+)?) hours?$/);
-  if (m) return roundDays(Number(m[1] || 0) + Number(m[2]) / HOURS_PER_DAY);
-  const d = s.match(/\d+(?:\.\d+)?/);
-  return d ? roundDays(Number(d[0])) : 0;
+  return readLeaveDays(daysOut) ?? 0;
 }
 /** What papers took before 2026-12-31: the first number, to one decimal ("2 hours" took 2 days).
  *  Only for giving back days of a paper with no saved __daysTaken. */

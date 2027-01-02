@@ -13,7 +13,7 @@ import {
   normalizeWorkerId,
   parseModuleAccess,
 } from "./helpers.ts";
-import { daysLeftWords, leaveDaysOf, leaveDaysOldRule, roundDays } from "./hr_leave_amount.ts";
+import { daysLeftWords, leaveDaysOf, leaveDaysOldRule, readLeaveDays, roundDays } from "./hr_leave_amount.ts";
 
 export const LEAVE_TYPES = [
   "Lateness",
@@ -1288,9 +1288,7 @@ export async function handleDeleteHrLeaveRequest(body: Record<string, unknown>, 
   const { error } = await sb().from("hr_leave_requests").delete().eq("id", id);
   if (error) throw error;
   await logPaperDeleted(String(auth.username || ""), ex);
-  if (leaveDaysCharged(ex)) {
-    await applyLeaveDays(String(ex.emp_code || "").trim(), -takenDays(ex), String(auth.username || ""), "Leave paper " + paperLabel(ex) + " deleted");
-  }
+  await giveBackDays(ex, String(auth.username || ""), "Leave paper " + paperLabel(ex) + " deleted");
   return { ok: true, success: true, id, trashed: true };
 }
 
@@ -1635,6 +1633,8 @@ export async function handleConfirmHrLeaveRequest(body: Record<string, unknown>,
   }
 
   if (staff && !directorOnly && !isLockedStatus(status) && status !== "line_approved") {
+    const problem = leaveDaysProblem(ex, await readHrEmployees());
+    if (problem) return { ok: false, success: false, error: "days_problem", message: problem + " Then send the paper again." };
     const existing = parseEntitlements(ex.entitlements) as Record<string, unknown>;
     if (wantsSkipLine(body)) {
       existing.__assign = { skipLine: true };
@@ -1716,8 +1716,14 @@ export async function handleConfirmHrLeaveRequest(body: Record<string, unknown>,
     if (!directorSig) {
       return { ok: false, success: false, error: "missing_signature", message: "Your e-signature is not on this account yet. Ask admin to upload it on Users, or place it on the Director box once." };
     }
+    if (String(paper.status || "") !== "pending_director") {
+      return { ok: false, success: false, error: "bad_status", message: "This paper is not waiting for the director." };
+    }
+    const problem = leaveDaysProblem(paper, await readHrEmployees());
+    if (problem) return { ok: false, success: false, error: "days_problem", message: daysProblemForDirector(problem) };
     const patch = directorConfirmPatch(paper, directorSig, auth, body);
-    const saved = await saveDirectorConfirm_(paper, patch, String(auth.username || ""));
+    const by = String(auth.username || "");
+    const saved = await saveDirectorConfirm_(paper, patch, by, await takeLeaveDays(chargeOf(paper), by));
     if (!saved) {
       return { ok: false, success: false, error: "bad_status", message: "This paper is not waiting for the director." };
     }
@@ -1875,18 +1881,43 @@ export async function handleConfirmHrLeaveRequests(body: Record<string, unknown>
     scanPlace: body.scanPlace,
   };
   const confirmed: string[] = [];
-  const charges: DaysCharge[] = [];
+  const failed: Array<{ id: string; message: string }> = [];
   const by = String(auth.username || "");
+  const people = await readHrEmployees();
+  const ready = pending.filter((ex) => {
+    const problem = leaveDaysProblem(ex, people);
+    if (problem) failed.push({ id: String(ex.id || ""), message: paperLabel(ex) + ": " + problem });
+    return !problem;
+  });
+  // Leave days for all these papers in one Employees save, then the papers.
+  const taken = await takeLeaveDays(ready.flatMap(chargeOf), by);
   // Save the papers in small parallel groups (fast, without flooding the database).
-  for (let i = 0; i < pending.length; i += 20) {
-    await Promise.all(pending.slice(i, i + 20).map(async (ex) => {
+  for (let i = 0; i < ready.length; i += 20) {
+    await Promise.all(ready.slice(i, i + 20).map(async (ex) => {
       const patch = directorConfirmPatch(ex, directorSig, auth, extra);
-      const saved = await saveDirectorConfirm_(ex, patch, by, charges);
-      if (saved) confirmed.push(String(ex.id || ""));
+      try {
+        if (await saveDirectorConfirm_(ex, patch, by, taken)) confirmed.push(String(ex.id || ""));
+      } catch (err) {
+        console.error("director confirm failed", err);
+        failed.push({ id: String(ex.id || ""), message: paperLabel(ex) + ": could not be saved, confirm it again." });
+      }
     }));
   }
-  // Leave days for all confirmed papers in one Employees write.
-  await applyLeaveDaysBatch(charges, by);
+  if (failed.length) {
+    // Not ok, so the page shows this message and loads the list again: the papers left are still there.
+    const n = confirmed.length;
+    return {
+      ok: false,
+      success: false,
+      error: "some_not_confirmed",
+      message: (n ? n + (n === 1 ? " paper" : " papers") + " confirmed. " : "") + "Not confirmed: " +
+        failed.slice(0, 3).map((f) => f.message).join(" ") + (failed.length > 3 ? " And " + (failed.length - 3) + " more." : "") +
+        " Tell HR.",
+      confirmed: n,
+      ids: confirmed,
+      failed,
+    };
+  }
   return { ok: true, success: true, confirmed: confirmed.length, ids: confirmed };
 }
 
@@ -1907,7 +1938,6 @@ export async function handleRejectHrLeaveRequest(body: Record<string, unknown>, 
     ? { ...(existing.__sigs as Record<string, string>) }
     : {};
   existingSigs.director = "";
-  const restoreDays = leaveDaysCharged(ex);
   const merged: Record<string, unknown> = { ...existing, __sigs: existingSigs, __daysCharged: false };
   if (existing.__scan && typeof existing.__scan === "object" && !Array.isArray(existing.__scan)) {
     const scan = { ...(existing.__scan as Record<string, unknown>) };
@@ -1924,8 +1954,8 @@ export async function handleRejectHrLeaveRequest(body: Record<string, unknown>, 
   };
   const { data: rejected, error } = await sb().from("hr_leave_requests").update(patch).eq("id", id).eq("status", "pending_director").select("id");
   if (error) throw error;
-  if (restoreDays && rejected && rejected.length) {
-    await applyLeaveDays(String(ex.emp_code || "").trim(), -takenDays(ex), String(auth.username || ""), "Director rejected paper " + paperLabel(ex));
+  if (rejected && rejected.length) {
+    await giveBackDays(ex, String(auth.username || ""), "Director rejected paper " + paperLabel(ex));
   }
   return { ok: true, success: true, id, row: rowToApi({ ...ex, ...patch }, { slim: true }) };
 }
@@ -2208,12 +2238,19 @@ function asHrPerson(raw: Record<string, unknown>): HrPerson {
 
 export async function readHrEmployees(): Promise<HrPerson[]> {
   const key = companyKey(HR_EMPLOYEES_KEY);
-  const { data, error } = await sb().from("ui_settings").select("settings").eq("key", key).maybeSingle();
+  return (await loadEmployeeList(key)).people;
+}
+
+type EmployeeList = { key: string; people: HrPerson[]; settings: Record<string, unknown>; exists: boolean; stamp: string | null };
+
+async function loadEmployeeList(key = companyKey(HR_EMPLOYEES_KEY)): Promise<EmployeeList> {
+  const { data, error } = await sb().from("ui_settings").select("settings,updated_at").eq("key", key).maybeSingle();
   if (error) throw error;
-  const settings = data?.settings as Record<string, unknown> | undefined;
-  const stored = settings && Array.isArray(settings.people) ? settings.people as Record<string, unknown>[] : null;
+  const settings = (data?.settings || {}) as Record<string, unknown>;
+  const stored = Array.isArray(settings.people) ? settings.people as Record<string, unknown>[] : null;
+  const list = { key, settings, exists: !!data, stamp: data?.updated_at ? String(data.updated_at) : null };
   // E3 has its own list: no E2 seed, no E2 fixes, no E2 days-left table.
-  if (currentCompany() !== "E2") return stored ? stored.map((row) => asHrPerson(row)) : [];
+  if (currentCompany() !== "E2") return { ...list, people: stored ? stored.map((row) => asHrPerson(row)) : [] };
   if (stored) {
     const people = stored.map((row) => asHrPerson(row));
     const fixed = people.map((person) => {
@@ -2226,20 +2263,62 @@ export async function readHrEmployees(): Promise<HrPerson[]> {
       }
       return withDaysLeft(next);
     });
-    if (fixed.some((person, i) => person.name !== people[i].name || person.route !== people[i].route || person.managerCode !== people[i].managerCode || person.daysBalance !== people[i].daysBalance)) {
-      const installedOn = typeof settings?.installedOn === "string" ? settings.installedOn : "2026-09-26";
-      const { error: upErr } = await sb().from("ui_settings").upsert({
-        key: HR_EMPLOYEES_KEY,
-        settings: { people: fixed, installedOn },
-        updated_at: isoNow(),
-      });
-      if (upErr) throw upErr;
-    }
-    return fixed;
+    // Saved with the next change of the list; until then every read corrects it the same way.
+    return { ...list, people: fixed };
   }
   // The first-install list (names of every employee) was removed from GitHub on 2026-11-30.
   // The saved list has existed since 2026-09-26, so an empty answer here means the row is missing.
-  return [];
+  return { ...list, people: [] };
+}
+
+/** Saves the list only when nobody else saved it after it was read. false = somebody did. */
+async function saveEmployeeList(list: EmployeeList, people: HrPerson[], extra: Record<string, unknown>): Promise<boolean> {
+  const settings = { ...list.settings, ...extra, people };
+  const old = list.stamp ? Date.parse(list.stamp) : NaN;
+  const updated_at = new Date(Number.isFinite(old) ? Math.max(Date.now(), old + 1) : Date.now()).toISOString();
+  if (!list.exists) {
+    const { error } = await sb().from("ui_settings").insert({ key: list.key, settings, updated_at });
+    if (error && String((error as { code?: string }).code || "") === "23505") return false;
+    if (error) throw error;
+    return true;
+  }
+  const q = sb().from("ui_settings").update({ settings, updated_at }).eq("key", list.key);
+  const { data, error } = await (list.stamp ? q.eq("updated_at", list.stamp) : q.is("updated_at", null)).select("key");
+  if (error) throw error;
+  return Array.isArray(data) && data.length > 0;
+}
+
+/** Papers whose days were taken: [paper id, employee code, days]. Saved in the same row as the days left,
+ *  so a confirm that is tried again can never take the days twice. */
+type TakenMark = [string, string, number];
+const TAKEN_MARKS_KEPT = 400;
+
+/** The only way to change the Employees list (2027-01-02). Two people saving at the same moment: the second
+ *  one reads the list again and makes its change on top, so nothing is lost. Short connection faults are retried.
+ *  `change` may run more than once: it must only work on what it is given. */
+async function changeHrEmployees<T>(
+  change: (people: HrPerson[], taken: TakenMark[]) => { save: boolean; out: T },
+): Promise<T> {
+  let fault: unknown = null;
+  let sent: { rev: string; out: T } | null = null;
+  for (let turn = 0; turn < 8; turn++) {
+    if (turn) await new Promise((r) => setTimeout(r, Math.min(1000, 30 * 2 ** turn) * (0.5 + Math.random() / 2)));
+    try {
+      const list = await loadEmployeeList();
+      // The last save was written although its answer never came back.
+      if (sent && list.settings.rev === sent.rev) return sent.out;
+      const taken = (Array.isArray(list.settings.taken) ? list.settings.taken : []) as TakenMark[];
+      const { save, out } = change(list.people, taken);
+      if (!save) return out;
+      sent = { rev: crypto.randomUUID(), out };
+      if (await saveEmployeeList(list, list.people, { taken: taken.slice(-TAKEN_MARKS_KEPT), rev: sent.rev })) return out;
+      sent = null;
+      fault = null;
+    } catch (err) {
+      fault = err;
+    }
+  }
+  throw fault || new Error("The Employees list is busy. Try again.");
 }
 
 function leaveDaysCharged(ex: Record<string, unknown>): boolean {
@@ -2256,54 +2335,119 @@ function markDaysCharged(entitlements: unknown, days?: number): string {
   return entitlementsJson(ents);
 }
 
-type DaysCharge = { code: string; days: number; note: string };
+type DaysCharge = { id: string; code: string; days: number; note: string };
 
-/* Many papers at once: read the Employees list once, take all the days off, write it once.
- * (Doing it per paper in parallel let the writes overwrite each other and lose deductions.)
- * Each paper still gets its own "Days left" line in the Report. */
-async function applyLeaveDaysBatch(charges: DaysCharge[], by = "") {
-  const list = charges.filter((c) => c.code && roundDays(Number(c.days)));
-  if (!list.length) return;
-  const people = await readHrEmployees();
-  const logs: Array<{ person: HrPerson; from: number; to: number; note: string }> = [];
-  for (const c of list) {
-    const person = people.find((row) => row.code === c.code && row.active);
-    if (!person || person.daysBalance == null) continue;
-    const from = person.daysBalance;
-    person.daysBalance = roundDays(person.daysBalance - Number(c.days));
-    logs.push({ person: { ...person }, from, to: person.daysBalance, note: c.note });
+/* Takes the days of these papers off the Employees list, all in one save. Done BEFORE the papers are saved as
+ * confirmed: if that save fails, the papers still wait for the director and the next try does not take the days
+ * again (TakenMark). Gives back the days taken per paper id. */
+async function takeLeaveDays(charges: DaysCharge[], by = ""): Promise<Map<string, number>> {
+  const list = charges.filter((c) => c.code && c.days);
+  if (!list.length) return new Map();
+  const done = await changeHrEmployees((people, taken) => {
+    const days = new Map<string, number>();
+    const logs: Array<{ person: HrPerson; from: number; to: number; note: string }> = [];
+    for (const c of list) {
+      const mark = taken.find((m) => m[0] === c.id);
+      if (mark) {
+        days.set(c.id, mark[2]);
+        continue;
+      }
+      const person = people.find((row) => row.code === c.code && row.active);
+      if (!person || person.daysBalance == null) continue;
+      const from = person.daysBalance;
+      person.daysBalance = roundDays(from - c.days);
+      taken.push([c.id, c.code, c.days]);
+      days.set(c.id, c.days);
+      logs.push({ person: { ...person }, from, to: person.daysBalance, note: c.note });
+    }
+    return { save: logs.length > 0, out: { days, logs } };
+  });
+  for (const l of done.logs) {
+    await logEmployeeChange(by, "days", l.person, [{ field: "Days left", from: daysLeftWords(l.from), to: daysLeftWords(l.to) }], l.note);
   }
-  if (!logs.length) return;
-  await writeHrEmployees(people);
-  await Promise.all(logs.map((l) =>
-    logEmployeeChange(by, "days", l.person, [{ field: "Days left", from: daysLeftWords(l.from), to: daysLeftWords(l.to) }], l.note)
-  ));
+  return done.days;
 }
 
+/** A paper that is deleted or rejected gives back exactly the days it took (nothing when it took none). */
+async function giveBackDays(ex: Record<string, unknown>, by: string, note: string) {
+  const id = String(ex.id || "");
+  const log = await changeHrEmployees((people, taken) => {
+    const at = taken.findIndex((m) => m[0] === id);
+    const mark = at >= 0 ? taken[at] : null;
+    if (at >= 0) taken.splice(at, 1);
+    const days = leaveDaysCharged(ex) ? takenDays(ex) : mark ? mark[2] : 0;
+    const code = String(ex.emp_code || "").trim() || (mark ? mark[1] : "");
+    const person = days ? people.find((row) => row.code === code && row.active) : undefined;
+    if (!person || person.daysBalance == null) return { save: !!mark, out: null };
+    const from = person.daysBalance;
+    person.daysBalance = roundDays(from + days);
+    return { save: true, out: { person: { ...person }, from, to: person.daysBalance } };
+  });
+  if (log) await logEmployeeChange(by, "days", log.person, [{ field: "Days left", from: daysLeftWords(log.from), to: daysLeftWords(log.to) }], note);
+}
+
+/** Why this paper cannot take its days ("" = it can). E2 only: E3 does not keep days left for everyone. */
+export function leaveDaysProblem(ex: Record<string, unknown>, people: HrPerson[]): string {
+  if (currentCompany() !== "E2" || leaveDaysCharged(ex)) return "";
+  const code = String(ex.emp_code || "").trim();
+  const name = String(ex.emp_name || "").trim() || "This employee";
+  if (!code) return name + " has no employee code on this paper.";
+  const person = people.find((row) => row.code === code && row.active);
+  if (!person) return name + " (code " + code + ") is not on the Employees list. Add this employee, or correct the code on the paper.";
+  if (person.daysBalance == null) return person.name + " has no days left number. Write it on the Employees list first.";
+  const text = String(ex.days_out || "").trim();
+  if (readLeaveDays(text) == null) {
+    return (text ? "The app cannot read \u201c" + text + "\u201d as days." : "The number of days is empty.") +
+      " Write it like: 3 days, half day, 2 hours, or 2 days and 3 hours.";
+  }
+  return "";
+}
+function daysProblemForDirector(problem: string): string {
+  return problem + " The paper is still waiting for you. Tell HR, or reject it so HR can correct it.";
+}
+
+/** Saves one confirmed paper whose days were already taken. */
 async function saveDirectorConfirm_(
   ex: Record<string, unknown>,
   patch: Record<string, unknown>,
   by: string,
-  deferDays?: DaysCharge[],
+  taken: Map<string, number>,
 ): Promise<boolean> {
-  const charge = !leaveDaysCharged(ex);
-  const days = leaveDaysOf(ex.days_out);
-  patch.entitlements = markDaysCharged(patch.entitlements, charge ? days : undefined);
   const id = String(ex.id || "").trim();
-  const { data, error } = await sb()
-    .from("hr_leave_requests")
-    .update(patch)
-    .eq("id", id)
-    .eq("status", "pending_director")
-    .select("id");
-  if (error) throw error;
-  const saved = Array.isArray(data) && data.length > 0;
-  if (saved && charge) {
-    const c = { code: String(ex.emp_code || "").trim(), days, note: "Director confirmed paper " + paperLabel(ex) };
-    if (deferDays) deferDays.push(c);
-    else await applyLeaveDays(c.code, c.days, by, c.note);
+  patch.entitlements = markDaysCharged(patch.entitlements, leaveDaysCharged(ex) ? undefined : taken.get(id) ?? leaveDaysOf(ex.days_out));
+  let fault: unknown = null;
+  for (let turn = 0; turn < 3; turn++) {
+    if (turn) await new Promise((r) => setTimeout(r, 150 * turn));
+    const { data, error } = await sb()
+      .from("hr_leave_requests")
+      .update(patch)
+      .eq("id", id)
+      .eq("status", "pending_director")
+      .select("id");
+    if (!error && Array.isArray(data) && data.length > 0) return true;
+    fault = error;
+    const now = await sb().from("hr_leave_requests").select("status,updated_at").eq("id", id).maybeSingle();
+    if (now.error) continue;
+    const status = String(now.data?.status || "");
+    if (status === "pending_director") continue;
+    if (FILE_COMPLETED.has(status)) {
+      // Ours, when only the answer was lost; otherwise somebody confirmed it a moment earlier.
+      return !!error && Date.parse(String(now.data?.updated_at)) === Date.parse(String(patch.updated_at));
+    }
+    // Rejected or deleted while it was being confirmed.
+    await giveBackDays({ ...ex, entitlements: JSON.stringify({ __daysCharged: false }) }, by, "Paper " + paperLabel(ex) + " was not confirmed");
+    return false;
   }
-  return saved;
+  throw fault || new Error("Could not save. Try again.");
+}
+
+function chargeOf(ex: Record<string, unknown>): DaysCharge[] {
+  return leaveDaysCharged(ex) ? [] : [{
+    id: String(ex.id || "").trim(),
+    code: String(ex.emp_code || "").trim(),
+    days: leaveDaysOf(ex.days_out),
+    note: "Director confirmed paper " + paperLabel(ex),
+  }];
 }
 
 const DAYS_ON_CONFIRM_KEY = "hr_days_on_director_confirm";
@@ -2337,8 +2481,7 @@ async function healUnconfirmedLeaveDays() {
   const rows = await selectAllRows<Record<string, unknown>>("hr_leave_requests", {
     columns: "id,status,emp_code,days_out,entitlements",
   });
-  const people = await readHrEmployees();
-  let dirty = false;
+  const back: Array<{ code: string; days: number }> = [];
   for (const row of rows) {
     const ents = parseEntitlements(row.entitlements) as Record<string, unknown>;
     if (Object.prototype.hasOwnProperty.call(ents, "__daysCharged")) continue;
@@ -2355,12 +2498,17 @@ async function healUnconfirmedLeaveDays() {
     const code = String(row.emp_code || "").trim();
     const days = leaveDaysOldRule(row.days_out);
     if (!code || !days) continue;
-    const person = people.find((p) => p.code === code && p.active);
-    if (!person || person.daysBalance == null) continue;
-    person.daysBalance = roundDays(person.daysBalance + days);
-    dirty = true;
+    back.push({ code, days });
   }
-  if (dirty) await writeHrEmployees(people);
+  if (back.length) {
+    await changeHrEmployees((people) => {
+      for (const b of back) {
+        const person = people.find((p) => p.code === b.code && p.active);
+        if (person && person.daysBalance != null) person.daysBalance = roundDays(person.daysBalance + b.days);
+      }
+      return { save: true, out: null };
+    });
+  }
   const { error: doneErr } = await sb().from("ui_settings").upsert({
     key: DAYS_ON_CONFIRM_KEY,
     settings: { done: true },
@@ -2373,13 +2521,14 @@ async function healUnconfirmedLeaveDays() {
 async function applyLeaveDays(code: string, delta: number, by = "", note = "") {
   const days = roundDays(Number(delta));
   if (!code || !days) return;
-  const people = await readHrEmployees();
-  const person = people.find((row) => row.code === code && row.active);
-  if (!person || person.daysBalance == null) return;
-  const before = person.daysBalance;
-  person.daysBalance = roundDays(person.daysBalance - days);
-  await writeHrEmployees(people);
-  await logEmployeeChange(by, "days", person, [{ field: "Days left", from: daysLeftWords(before), to: daysLeftWords(person.daysBalance) }], note);
+  const log = await changeHrEmployees((people) => {
+    const person = people.find((row) => row.code === code && row.active);
+    if (!person || person.daysBalance == null) return { save: false, out: null };
+    const from = person.daysBalance;
+    person.daysBalance = roundDays(from - days);
+    return { save: true, out: { person: { ...person }, from, to: person.daysBalance } };
+  });
+  if (log) await logEmployeeChange(by, "days", log.person, [{ field: "Days left", from: daysLeftWords(log.from), to: daysLeftWords(log.to) }], note);
 }
 
 function paperLabel(ex: Record<string, unknown>): string {
@@ -2449,15 +2598,6 @@ function diffHrPerson(prev: HrPerson, next: HrPerson, all: HrPerson[]): HrChange
   if (prev.daysBalance !== next.daysBalance) add("Days left", daysLeftWords(prev.daysBalance), daysLeftWords(next.daysBalance));
   add("Joining date", prev.joiningDate || "", next.joiningDate || "");
   return out;
-}
-
-async function writeHrEmployees(people: HrPerson[]) {
-  const { error } = await sb().from("ui_settings").upsert({
-    key: companyKey(HR_EMPLOYEES_KEY),
-    settings: { people },
-    updated_at: isoNow(),
-  });
-  if (error) throw error;
 }
 
 /** Joining date: saved on the person (E2 dates were copied into the saved list on 2026-11-30). */
@@ -2954,29 +3094,41 @@ export async function handleSaveHrEmployee(body: Record<string, unknown>, auth: 
   if (next.route === "line" && next.managerCode === next.code) {
     return { ok: false, success: false, error: "bad_manager", message: "A person cannot be their own line manager." };
   }
-  const people = await readHrEmployees();
-  if (next.route === "line" && !people.some((row) => row.code === next.managerCode && row.active && row.code !== prevCode)) {
-    return { ok: false, success: false, error: "bad_manager", message: "Choose a line manager from the employee list, or send the leave to the director." };
-  }
-  if (people.some((row) => row.code === next.code && row.code !== prevCode)) {
-    return { ok: false, success: false, error: "duplicate_code", message: "That employee code is already on the list." };
-  }
   next.updatedAt = isoNow().slice(0, 10);
   next.active = true;
-  const idx = people.findIndex((row) => row.code === prevCode);
-  const prev = idx >= 0 ? { ...people[idx] } : null;
-  // The Edit form does not send a joining date: keep the saved one unless a new one is sent.
-  if (body.joiningDate === undefined && prev) next.joiningDate = prev.joiningDate || "";
-  // A page opened before 2026-12-31 shows and sends days left with one decimal (17.8 for 17.75): that is not an edit.
-  if (prev && prev.daysBalance != null && next.daysBalance === Math.round(prev.daysBalance * 10) / 10) next.daysBalance = prev.daysBalance;
-  if (idx >= 0) people[idx] = next;
-  else people.push(next);
-  if (prevCode !== next.code) {
-    people.forEach((row) => {
-      if (row.managerCode === prevCode) row.managerCode = next.code;
-    });
-  }
-  await writeHrEmployees(people);
+  const typed = { ...next };
+  type SaveOut =
+    | { fail: { ok: false; success: false; error: string; message: string } }
+    | { next: HrPerson; prev: HrPerson | null; people: HrPerson[] };
+  const done = await changeHrEmployees<SaveOut>((people) => {
+    const stop = (error: string, message: string) => ({ save: false, out: { fail: { ok: false as const, success: false as const, error, message } } });
+    const next = { ...typed };
+    if (next.route === "line" && !people.some((row) => row.code === next.managerCode && row.active && row.code !== prevCode)) {
+      return stop("bad_manager", "Choose a line manager from the employee list, or send the leave to the director.");
+    }
+    if (people.some((row) => row.code === next.code && row.code !== prevCode)) {
+      return stop("duplicate_code", "That employee code is already on the list.");
+    }
+    const idx = people.findIndex((row) => row.code === prevCode);
+    const prev = idx >= 0 ? { ...people[idx] } : null;
+    // The Edit form does not send a joining date: keep the saved one unless a new one is sent.
+    if (body.joiningDate === undefined && prev) next.joiningDate = prev.joiningDate || "";
+    // A page opened before 2026-12-31 shows and sends days left with one decimal (17.8 for 17.75): that is not an edit.
+    if (prev && prev.daysBalance != null && next.daysBalance === Math.round(prev.daysBalance * 10) / 10) next.daysBalance = prev.daysBalance;
+    // HR did not touch the days box: keep the number saved now (a paper may have been confirmed since the form was opened).
+    if (prev && body.daysWas !== undefined && parseDaysBalance(body.daysWas) === typed.daysBalance) next.daysBalance = prev.daysBalance;
+    if (idx >= 0) people[idx] = next;
+    else people.push(next);
+    if (prevCode !== next.code) {
+      people.forEach((row) => {
+        if (row.managerCode === prevCode) row.managerCode = next.code;
+      });
+    }
+    return { save: true, out: { next, prev, people } };
+  });
+  if ("fail" in done) return done.fail;
+  const { prev, people } = done;
+  Object.assign(next, done.next);
   if (prev && prev.active) {
     const changes = diffHrPerson(prev, next, people);
     if (changes.length) await logEmployeeChange(auth.username, "edited", next, changes);
@@ -3013,14 +3165,16 @@ export async function handleRemoveHrEmployee(body: Record<string, unknown>, auth
     return { ok: false, success: false, error: "not_allowed", message: "Not allowed." };
   }
   const code = cleanPersonText(body.code);
-  const people = await readHrEmployees();
-  const idx = people.findIndex((row) => row.code === code && row.active);
-  if (idx < 0) {
+  const gone = await changeHrEmployees((people) => {
+    const idx = people.findIndex((row) => row.code === code && row.active);
+    if (idx < 0) return { save: false, out: null };
+    people[idx] = { ...people[idx], active: false, updatedAt: isoNow().slice(0, 10) };
+    return { save: true, out: people[idx] };
+  });
+  if (!gone) {
     return { ok: false, success: false, error: "not_found", message: "That employee is not on the list." };
   }
-  people[idx] = { ...people[idx], active: false, updatedAt: isoNow().slice(0, 10) };
-  await writeHrEmployees(people);
-  await logEmployeeChange(auth.username, "removed", people[idx], []);
+  await logEmployeeChange(auth.username, "removed", gone, []);
   return { ok: true, success: true, code };
 }
 

@@ -19,6 +19,7 @@ import {
   entitlementsJson,
   findPersonForAccount,
   grantHrLineAccess,
+  leaveDaysProblem,
   type HrPerson,
   LEAVE_TYPES,
   nextLeaveNo,
@@ -252,8 +253,11 @@ export async function handleDecideHrLineRequest(body: Record<string, unknown>, a
   ents.__hrReview = { by: me, at: now, decision };
   let status = decision === "approve" ? "pending_director" : "rejected";
   let manager = { username: "", name: "" };
+  const people = decision === "approve" ? await readHrEmployees() : [];
+  const problem = decision === "approve" ? leaveDaysProblem(ex, people) : "";
+  if (problem) return fail("days_problem", problem + " Then approve it again.");
   if (decision === "approve" && isOwn(ex)) {
-    const mgr = nextManager(await readHrEmployees(), ex);
+    const mgr = nextManager(people, ex);
     if (mgr) {
       const to = await resolveAssignee({ lineManagerName: mgr.name });
       if (!to.ok) return fail("missing_assignee", to.message);
